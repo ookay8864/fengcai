@@ -566,6 +566,29 @@ const WKS = ['日', '一', '二', '三', '四', '五', '六'];
 const md = ts => { const d = new Date(ts); return `${d.getMonth() + 1}/${d.getDate()}`; };
 const FLOWER_BG = `<svg class="cd-fl" viewBox="-10 -10 20 20" aria-hidden="true">${[0, 72, 144, 216, 288].map(g => `<circle cx="${(5 * Math.cos((g - 90) * Math.PI / 180)).toFixed(1)}" cy="${(5 * Math.sin((g - 90) * Math.PI / 180)).toFixed(1)}" r="4.7"/>`).join('')}<circle r="3.2" class="cd-fl-c"/></svg>`;
 
+// ---------- 月份收合（旅行包、日常、孩子共用；蜂巢徽章樣式） ----------
+// 預設只打開最新的月份；使用者點過的開／關記在手機（每頁分開）
+const moState = pg => { try { return JSON.parse(getSetting('mopen-' + pg, '{}')) || {}; } catch (e) { return {}; } };
+const moSet = (pg, mk, on) => { const st = moState(pg); st[mk] = on; setSetting('mopen-' + pg, JSON.stringify(st)); };
+function moSec(pg, mo, first, sum, inner) {
+  const st = moState(pg), open = mo.mk in st ? st[mo.mk] : first;
+  return `<section class="tl-sec mo-sec${open ? ' open' : ''}" data-mo="${mo.mk}" data-pg="${pg}">
+    <button class="mo-h" aria-expanded="${open}"><span class="mo-hex">${mo.m + 1}</span><span class="mo-t"><b>${mo.y} 年 ${mo.m + 1} 月</b><small>${sum}</small></span><span class="mo-cv">${icon('back')}</span></button>
+    <div class="tl-rows mo-body">${inner}</div></section>`;
+}
+function bindMonths(root) {
+  root.querySelectorAll('.mo-h').forEach(b => b.onclick = () => { const sec = b.closest('.mo-sec'), on = !sec.classList.contains('open'); sec.classList.toggle('open', on); b.setAttribute('aria-expanded', on); moSet(sec.dataset.pg, sec.dataset.mo, on); });
+}
+// 讓某個元素看得到（它所在的月份打開），再捲過去閃一下
+function revealFlash(el, flashEl) {
+  if (!el) return false;
+  const sec = el.closest('.mo-sec');
+  if (sec && !sec.classList.contains('open')) { sec.classList.add('open'); sec.querySelector('.mo-h').setAttribute('aria-expanded', true); moSet(sec.dataset.pg, sec.dataset.mo, true); }
+  const f = flashEl || el;
+  setTimeout(() => { f.scrollIntoView({ behavior: 'smooth', block: 'center' }); f.classList.remove('flash'); void f.offsetWidth; f.classList.add('flash'); }, 30);
+  return true;
+}
+
 async function trips() {
   const ts = await store.listTrips();
   const mode = getMode(), act = getActiveId();
@@ -583,10 +606,6 @@ async function trips() {
       if (!o.ids.includes(n.t.id)) o.ids.push(n.t.id);
     }
   });
-  all.forEach(x => x.cs.forEach(c => {
-    if (!isDaily(x.t) || !isAdult(c)) return;
-    const o = mk(dayKey(c.ts)); o.dly = true; o.daily = true;
-  }));
   const capsOpened = await openedCapsules();
   const capDays = await capsuleDays();
   Object.entries(capDays).forEach(([k, n]) => { mk(k).cap = +n || 1; });
@@ -611,12 +630,9 @@ async function trips() {
       <div class="calhead c3"><span class="calsp"></span><span class="calmid"><button class="calnav" data-mv="-1" aria-label="上個月">${icon('back')}</button><button class="calym" id="calym" aria-label="選擇年月"></button><button class="calnav nx" data-mv="1" aria-label="下個月">${icon('back')}</button></span><span class="calsp"></span></div>
       <div class="calgrid wk">${WKS.map(w => `<span>${w}</span>`).join('')}</div>
       <div class="calgrid c2" id="calgrid"></div>
-      <div class="callegend c2"><span><i class="lg2"><i class="chl c0 s e"></i></i>旅行</span><span><i class="lg2"><i class="cdot"></i></i>日常</span><span><i class="lg2"><i class="chx"></i></i>時光蜂巢</span><span><i class="lg2 ring"></i>今天</span><button class="linkbtn" id="caltoday">回到本月</button></div>
+      <div class="callegend c2"><span><i class="lg2"><i class="chl c0 s e"></i></i>旅行</span><span><i class="lg2"><i class="chx"></i></i>時光蜂巢</span><span><i class="lg2 ring"></i>今天</span><button class="linkbtn" id="caltoday">回到本月</button></div>
     </section>
-    ${entries.length ? `<div class="tl-top"><h2 class="h2" style="margin:0">時間軸</h2><span class="tl-btns">${tripCount ? `<button class="btn sm" id="expall">${icon('flower')}全部展開</button>` : ''}</span></div>
-      ${months.map(mo => { const dn = dailyOf(mo.y, mo.m); return `<section class="tl-sec">
-        <div class="tl-sec-h"><h3>${mo.y} 年 ${mo.m + 1} 月</h3></div>
-        <div class="tl-rows">${mo.items.map(e => entryHTML(e, curTrip)).join('')}</div></section>`; }).join('')}`
+    ${entries.length ? `<div class="mo-list">${months.map((mo, i) => { const nt = mo.items.filter(e => e.kind === 'trip').length, nc = mo.items.filter(e => e.kind === 'cap').length; return moSec('trips', mo, i === 0, [nt ? `${nt} 趟旅行` : '', nc ? `${nc} 格時光蜂巢` : ''].filter(Boolean).join('・'), mo.items.map(e => entryHTML(e, curTrip)).join('')); }).join('')}</div>`
       : '<p class="empty">還沒有旅行包。在打卡頁把開關滑到「旅行」，或按「開始旅行」。日常的打卡在「日常」分頁。</p>'}`;
 
   const drawCal = () => {
@@ -632,7 +648,7 @@ async function trips() {
         hl = `<i class="chl c${o.tc}${prev ? '' : ' s'}${next ? '' : ' e'}"></i>`;
       }
       const cap = o?.cap ? (o.cap > 1 ? '<i class="chx two1"></i><i class="chx two2"></i>' : '<i class="chx"></i>') : '';
-      const dot = o?.daily ? '<i class="cdot"></i>' : '';
+      const dot = '';
       h += `<button class="cd2${o ? ' on' : ''}${k === today ? ' today' : ''}" data-dk="${k}" ${o ? '' : 'tabindex="-1"'} aria-label="${m + 1}月${d}日">${hl}${cap}<span class="cn">${d}</span>${dot}</button>`;
     }
     $('#calgrid').innerHTML = h;
@@ -656,19 +672,16 @@ async function trips() {
     const o = marks[k];
     if (!o) { toast('這天沒有紀錄'); return; }
     if (!o.ids.length) {
-      if (o.dly) { const [yy, mm] = k.split('-').map(Number); dailyYM = [yy, mm - 1]; dailyOpenDay = k; location.hash = 'daily'; return; }
+      // 打開時光蜂巢的那天：捲到時間軸上那張卡；還沒到期的蜂巢沒有卡，才去時光蜂巢
+      const cc = view.querySelector(`.tl-caprow[data-dk="${k}"]`);
+      if (cc) { revealFlash(cc, cc.querySelector('.tl-capcard')); return; }
       if (o.cap) { location.hash = 'hive'; return; }
-    }
-    const id = o.ids[0], el = view.querySelector(`.tnode[data-node="${id}"]`);
-    if (!el) {
-      const row = view.querySelector(`.tl-dayrow[data-dk="${k}"]`);
-      if (row) { row.scrollIntoView({ behavior: 'smooth', block: 'center' }); const c = row.querySelector('.tl-daycard'); c.classList.remove('flash'); void c.offsetWidth; c.classList.add('flash'); }
       return;
     }
+    const id = o.ids[0], el = view.querySelector(`.tnode[data-node="${id}"]`);
+    if (!el) return;
     setOpen(el, true);
-    const day = el.querySelector(`.tn-day[data-dk="${k}"]`) || el;
-    day.scrollIntoView({ behavior: 'smooth', block: 'center' });
-    day.classList.remove('flash'); void day.offsetWidth; day.classList.add('flash');
+    revealFlash(el, el.querySelector(`.tn-day[data-dk="${k}"]`) || el);
   };
   const setOpen = (el, on) => {
     el.classList.toggle('open', on);
@@ -682,6 +695,7 @@ async function trips() {
   if ($('#expall')) $('#expall').onclick = () => { const open = !$('#expall').dataset.all; view.querySelectorAll('.tnode').forEach(e => { if (e.querySelector('.tn-pc') || !open) setOpen(e, open); }); syncExp(); };
   view.querySelectorAll('.tn-head').forEach(b => b.addEventListener('click', syncExp));
   syncExp();
+  bindMonths(view);
   drawCal();
   view.querySelectorAll('.tnode.open .tn-pc').forEach(el => fillPostcard(el, el.dataset.pc));
   fillMemThumbs(view, capsOpened);
@@ -692,6 +706,7 @@ async function trips() {
   const doSearch = q => {
     q = norm(q.trim());
     view.querySelector('.calbox').hidden = !!q;
+    view.classList.toggle('mo-searching', !!q);
     let any = false;
     view.querySelectorAll('.tl-sec').forEach(sec => {
       let vis = 0;
@@ -765,8 +780,7 @@ async function dailyView() {
       <div class="calgrid" id="calgrid"></div>
       <div class="callegend"><span><i class="lg-dot ring"></i>有打卡</span><span><i class="lg-dot ph"></i>有拍照</span><button class="linkbtn" id="caltoday">回到本月</button></div>
     </section>
-    <div id="dayopen"></div>
-    ${timeline.length ? `<div class="tl-top"><h2 class="h2" style="margin:0">時間軸</h2></div><div id="dlist"></div>
+    ${timeline.length ? `<div id="dlist" class="mo-list"></div>
       ${days.length ? `<div class="row" style="margin-top:18px"><button class="linkbtn" id="dmv">${icon('trip')}把某幾天搬進旅行包</button></div>` : ''}` : '<p class="empty">還沒有日常打卡。打卡頁的開關在「日常」時打卡，就會出現在這裡。</p>'}
     </div>`;
   const stopRow = c => `<a class="tn-stop" href="#c/${c.id}"><span class="dstop-dot"></span><span class="tn-tm">${fmtTime(c.ts)}</span><b>${esc(cleanName(c.placeName))}</b>${chipsOf(c)}${vis[c.id].length ? `<span class="dstop-ph">${icon('camera')}${vis[c.id].length}</span>` : ''}</a>`;
@@ -775,7 +789,7 @@ async function dailyView() {
   const wk = t => `週${'日一二三四五六'[new Date(t).getDay()]}`;
   const timelineDate = ts => { const d = new Date(ts); return `<div class="tl-date"><b>${d.getDate()}</b><span>${wk(ts)}</span></div>`; };
   const drawDays = () => {
-    const h = months.map(mo => `<section class="tl-sec"><div class="tl-sec-h"><h3>${mo.y} 年 ${mo.m + 1} 月</h3></div><div class="tl-rows">${mo.items.map(e => {
+    const h = months.map((mo, mi) => moSec('daily', mo, mi === 0, `${mo.items.length} 天・${mo.items.reduce((s, e) => s + e.d.cs.length, 0)} 個地方`, mo.items.map(e => {
       const d = e.d;
       if (d.ph.length) {
         // 照片：1 整張、2 左右、3 一大兩小、4 田字格、5 張以上一整排左右滑（每張一樣大）
@@ -792,8 +806,9 @@ async function dailyView() {
       }
       const rows = d.cs.map(c => `<div class="dtl-row"><span class="dtl-t">${fmtTime(c.ts)}</span><span class="dtl-n"><a href="#c/${c.id}">${esc(cleanName(c.placeName))}</a></span>${chipsOf(c)}</div>`).join('');
       return `<div class="tl-row tl-dayrow" data-dk="${d.k}">${timelineDate(d.ts)}<div class="tl-daycard"><div class="dc-top"><p class="tl-dc-h">${icon('flower')}日常 · ${d.cs.length} 站</p><a class="dc-map" href="#map/day-${d.k}">${icon('map')}地圖</a></div><div class="dtl">${rows}</div></div></div>`;
-    }).join('')}</div></section>`).join('');
+    }).join(''))).join('');
     $('#dlist').innerHTML = h;
+    bindMonths($('#dlist'));
     bindVchips($('#dlist'), allAud);
     $('#dlist').querySelectorAll('[data-more]').forEach(b => b.onclick = () => { const card = b.closest('.dcard'); const open = card.classList.toggle('open'); b.innerHTML = open ? `收起 ${icon('back', 'up')}` : `還有 ${byK[b.dataset.more].cs.length - 3} 個地方 ${icon('back', 'dn')}`; });
     $('#dlist').querySelectorAll('[data-dph]').forEach(b => b.onclick = () => { const d = byK[b.dataset.dph]; viewer(d.ph[+b.dataset.i], d.ph, { oneStar: true }); });
@@ -830,13 +845,12 @@ async function dailyView() {
     $('#calgrid').innerHTML = h;
     $('#calgrid').querySelectorAll('.cd').forEach(b => b.onclick = () => openDay(b.dataset.dk));
   };
+  // 點月曆：打開那個月，捲到那天的卡片（和旅行包、孩子一樣）
   const openDay = k => {
-    const o = byK[k];
-    if (!o) { toast('這天沒有日常打卡'); return; }
-    dailyOpenDay = dailyOpenDay === k ? null : k;
-    $('#dayopen').innerHTML = dailyOpenDay ? `<div class="dayopen"><p class="tn-dt">${fmtDate(o.ts)}</p>${o.cs.map(stopRow).join('')}</div>` : '';
-    bindVchips($('#dayopen'), allAud);
-    drawCal();
+    if (!byK[k]) { toast('這天沒有日常打卡'); return; }
+    dailyOpenDay = k; drawCal();
+    const row = $('#dlist')?.querySelector(`.tl-dayrow[data-dk="${k}"]`);
+    if (row) revealFlash(row, row.querySelector('.dcard,.tl-daycard'));
   };
   const move = k => { let [y, m] = dailyYM; m += k; if (m < 0) { m = 11; y--; } if (m > 11) { m = 0; y++; } dailyYM = [y, m]; drawCal(); };
   view.querySelectorAll('[data-mv]').forEach(b => b.onclick = () => move(+b.dataset.mv));
@@ -863,7 +877,7 @@ async function dailyView() {
 
 function entryHTML(e, curTrip) {
   const d = new Date(e.ts), date = `<div class="tl-date"><b>${d.getDate()}</b><span>週${'日一二三四五六'[d.getDay()]}</span></div>`;
-  if (e.kind === 'cap') return `<div class="tl-row">${date}<div class="tl-capcard"><p class="tl-cap-h"><i class="cd-cap lg"></i>打開了一格時光蜂巢</p>${memHTML(e.c)}</div></div>`;
+  if (e.kind === 'cap') return `<div class="tl-row tl-caprow" data-dk="${dayKey(e.ts)}">${date}<div class="tl-capcard"><p class="tl-cap-h"><i class="cd-cap lg"></i>打開了一格時光蜂巢</p>${memHTML(e.c)}</div></div>`;
   if (e.kind === 'trip') return `<div class="tl-row">${date}${nodeHTML(e.n, curTrip && curTrip.t.id === e.n.t.id)}</div>`;
   return `<div class="tl-row tl-dayrow" data-dk="${e.k}">${date}<div class="tl-daycard"><p class="tl-dc-h">${icon('flower')}日常 · ${e.cs.length} 站</p>
     ${e.cs.map((c, i) => `<a class="tn-stop" href="#c/${c.id}"><svg width="28" height="28" viewBox="-24 -24 48 48" aria-hidden="true">${markerSVG(0, 0, c, i + 1, 1.3, '', null, 'center')}</svg><span class="tn-tm">${fmtTime(c.ts)}</span><b>${esc(c.placeName.replace(/（模擬）/g, ''))}</b></a>`).join('')}</div></div>`;
@@ -1630,7 +1644,7 @@ async function kidsView() {
       <div id="klist"></div>` : `<p class="empty">${all ? '還沒有孩子的打卡。' : `還沒有${esc(one.name)}的打卡。${one.age === 'big' ? `請${esc(one.name)}在自己的手機點左上角的蜜蜂 →「傳給爸媽」，再到「設定 → 備份 → 加入孩子的打卡」。` : '用爸媽的手機刷孩子的吊飾蓋章，就會出現在這裡。'}`}</p>`}
     </div>
   </div>`;
-  const flash = day => { const el = view.querySelector(`[data-day="${day}"]`); if (el) { el.scrollIntoView({ behavior: 'smooth', block: 'center' }); el.classList.remove('flash'); void el.offsetWidth; el.classList.add('flash'); } };
+  const flash = day => revealFlash(view.querySelector(`[data-day="${day}"]`));
   const doKidSearch = q => {
     q = norm(q.trim());
     $('#kmain').hidden = !!q;
@@ -1697,10 +1711,10 @@ async function kidsView() {
   });
   // 時間軸：每天一張卡，站點是那一站遇到的夥伴
   const L = $('#klist');
-  let h = '', lastM = '';
-  days.forEach(d => {
-    const dt = new Date(d.ts), mk = `${dt.getFullYear()} 年 ${dt.getMonth() + 1} 月`;
-    if (mk !== lastM) { h += `<h3 class="dmonth">${mk}</h3>`; lastM = mk; }
+  const kms = [];
+  days.forEach(d => { const dt = new Date(d.ts), mk = `${dt.getFullYear()}-${dt.getMonth()}`; let mo = kms[kms.length - 1]; if (!mo || mo.mk !== mk) kms.push(mo = { mk, y: dt.getFullYear(), m: dt.getMonth(), ds: [] }); mo.ds.push(d); });
+  const cardOf = d => {
+    let h = '';
     const rows = d.its.map(it => { const b = budOf(it.c, it.k), a = auds(it); return `<div class="dtl-row kp-row" style="--kc:${colorHex(it.k)}"><span class="kp-bud">${buddySVG(b.theme, b.idx)}</span><span class="dtl-t">${fmtTime(tsOf(it))}</span><span class="dtl-n">${esc(cleanName(it.c.placeName))}${all ? ` <small class="kp-tag">${esc(it.k.name)}</small>` : ''}</span>${stars(it)}${feel(it)}${a.length ? `<button class="kp-au" data-au="${a[0].id}" aria-label="聽錄音">${icon('mic')}</button>` : ''}</div>`; }).join('');
     const head = `<div class="dc-b"><div class="dc-top"><p class="dc-d">${md2(d.ts)} <span>${wk(d.ts)}・${d.its.length} 個地方</span></p></div><div class="dtl kp-dtl">${rows}</div></div>`;
     if (d.ph.length) {
@@ -1708,8 +1722,11 @@ async function kidsView() {
       const phs = d.ph.map((m, i) => `<button class="dc-tile" data-dph="${d.k}" data-i="${i}" aria-label="看照片"><img src="${ou(m.thumb || m.blob)}" alt="" loading="lazy"${fpos(m)}>${vb(m)}${m.added && m.added.length ? `<span class="kp-ok">${icon('check')}</span>` : ''}</button>`).join('');
       h += `<div class="dcard kp-card" data-day="${d.k}"><div class="dc-phw"><div class="dc-ph ${strip ? 'strip' : 'n' + n}">${phs}</div></div>${head}</div>`;
     } else h += `<div class="dcard kp-card nophoto" data-day="${d.k}">${head}</div>`;
-  });
-  L.innerHTML = h;
+    return h;
+  };
+  L.innerHTML = kms.map((mo, i) => moSec('kids', mo, i === 0, `${mo.ds.length} 天・${mo.ds.reduce((s, d) => s + d.its.length, 0)} 個地方`, mo.ds.map(cardOf).join(''))).join('');
+  L.classList.add('mo-list');
+  bindMonths(L);
   L.querySelectorAll('[data-dph]').forEach(b => b.onclick = () => { const d = byK[b.dataset.dph]; viewer(d.ph[+b.dataset.i], d.ph, { add }); });
   L.querySelectorAll('[data-au]').forEach(b => b.onclick = () => playKidAudio(b.dataset.au, media, csAll, add));
 }
