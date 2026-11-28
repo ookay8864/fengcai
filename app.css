@@ -1255,8 +1255,8 @@ body:has(.pv) .toast{bottom:calc(env(safe-area-inset-bottom) + 150px)}
 .mo-list{margin-top:16px}
 .mo-sec{margin:0 0 6px}
 .mo-sec .tl-sec-h{display:none}
-.mo-h{display:flex;align-items:center;gap:12px;width:100%;border:0;background:transparent;padding:8px 2px;text-align:left;font-family:var(--font);color:var(--ink);cursor:pointer;-webkit-tap-highlight-color:transparent}
-.mo-hex{flex:0 0 40px;width:40px;height:44px;display:flex;align-items:center;justify-content:center;clip-path:polygon(50% 0,100% 25%,100% 75%,50% 100%,0 75%,0 25%);background:var(--honey-soft,#FFE9A8);color:var(--honey-deep,#D98A00);font:800 17px var(--font-num,var(--font));transition:background .2s,color .2s}
+.mo-h{display:flex;align-items:center;gap:12px;width:100%;border:0;background:transparent;padding:8px 0;text-align:left;font-family:var(--font);color:var(--ink);cursor:pointer;-webkit-tap-highlight-color:transparent}
+.mo-hex{flex:0 0 44px;width:44px;height:48px;display:flex;align-items:center;justify-content:center;clip-path:polygon(50% 0,100% 25%,100% 75%,50% 100%,0 75%,0 25%);background:var(--honey-soft,#FFE9A8);color:var(--honey-deep,#D98A00);font:800 22px var(--font-num,var(--font));transition:background .2s,color .2s}
 .mo-sec.open .mo-hex{background:var(--honey,#F7B500);color:#fff}
 .mo-t{flex:1;min-width:0;display:flex;flex-direction:column}
 .mo-t b{font-size:16px;font-weight:800}
@@ -1265,6 +1265,9 @@ body:has(.pv) .toast{bottom:calc(env(safe-area-inset-bottom) + 150px)}
 .mo-cv{flex:0 0 28px;width:28px;height:28px;border-radius:50%;border:1.2px solid #D3C29C;color:var(--ink-soft);display:flex;align-items:center;justify-content:center;transition:transform .25s,border-color .2s,color .2s}
 .mo-cv .ic{width:14px;height:14px;transform:rotate(-90deg)}
 .mo-sec.open .mo-cv{border-color:var(--honey-deep,#D98A00);color:var(--honey-deep,#D98A00);transform:rotate(180deg)}
-.mo-body{display:none;position:relative;margin-left:20px;padding:4px 0 8px 14px;border-left:1.5px dotted #E2C98F}
+.mo-body{display:none;position:relative;margin:4px 0 8px;padding:0}
 .mo-sec.open .mo-body,.mo-searching .mo-body{display:block}
 .mo-searching .mo-cv{visibility:hidden}
+/* v0.27.1 孩子頁也用同一條時間線和日期欄 */
+.tl-row .kp-card{flex:1;min-width:0;margin-bottom:0}
+.kp-card .dc-d span{margin-left:0}

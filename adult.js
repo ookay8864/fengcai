@@ -1716,13 +1716,14 @@ async function kidsView() {
   const cardOf = d => {
     let h = '';
     const rows = d.its.map(it => { const b = budOf(it.c, it.k), a = auds(it); return `<div class="dtl-row kp-row" style="--kc:${colorHex(it.k)}"><span class="kp-bud">${buddySVG(b.theme, b.idx)}</span><span class="dtl-t">${fmtTime(tsOf(it))}</span><span class="dtl-n">${esc(cleanName(it.c.placeName))}${all ? ` <small class="kp-tag">${esc(it.k.name)}</small>` : ''}</span>${stars(it)}${feel(it)}${a.length ? `<button class="kp-au" data-au="${a[0].id}" aria-label="聽錄音">${icon('mic')}</button>` : ''}</div>`; }).join('');
-    const head = `<div class="dc-b"><div class="dc-top"><p class="dc-d">${md2(d.ts)} <span>${wk(d.ts)}・${d.its.length} 個地方</span></p></div><div class="dtl kp-dtl">${rows}</div></div>`;
+    const head = `<div class="dc-b"><div class="dc-top"><p class="dc-d"><span>${d.its.length} 個地方</span></p></div><div class="dtl kp-dtl">${rows}</div></div>`;
     if (d.ph.length) {
       const n = d.ph.length, strip = n >= 4;
       const phs = d.ph.map((m, i) => `<button class="dc-tile" data-dph="${d.k}" data-i="${i}" aria-label="看照片"><img src="${ou(m.thumb || m.blob)}" alt="" loading="lazy"${fpos(m)}>${vb(m)}${m.added && m.added.length ? `<span class="kp-ok">${icon('check')}</span>` : ''}</button>`).join('');
       h += `<div class="dcard kp-card" data-day="${d.k}"><div class="dc-phw"><div class="dc-ph ${strip ? 'strip' : 'n' + n}">${phs}</div></div>${head}</div>`;
     } else h += `<div class="dcard kp-card nophoto" data-day="${d.k}">${head}</div>`;
-    return h;
+    const dt = new Date(d.ts);
+    return `<div class="tl-row tl-dayrow" data-dk="${d.k}"><div class="tl-date"><b>${dt.getDate()}</b><span>${wk(d.ts)}</span></div>${h}</div>`;
   };
   L.innerHTML = kms.map((mo, i) => moSec('kids', mo, i === 0, `${mo.ds.length} 天・${mo.ds.reduce((s, d) => s + d.its.length, 0)} 個地方`, mo.ds.map(cardOf).join(''))).join('');
   L.classList.add('mo-list');
