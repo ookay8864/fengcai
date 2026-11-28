@@ -326,25 +326,36 @@ function bindModeBar() {
 
 // ---------- 打卡流程 ----------
 let activeRec = null;
-function openSheet(html) { sb.innerHTML = html; sheet.hidden = false; document.body.classList.add('noscroll'); }
+function openSheet(html) { sb.innerHTML = html; sheet.classList.remove('ck'); sheet.hidden = false; document.body.classList.add('noscroll'); }
+// 打卡面板：只佔畫面三分之二；點上面暗的地方、按 ✕、或往下拉都可以關掉
+function openCk(html) { openSheet(html); sheet.classList.add('ck'); }
+sheet.addEventListener('click', e => { if (e.target === sheet && sheet.classList.contains('ck')) closeSheet(); });
+{
+  let y0 = null;
+  const card = sheet.querySelector('.sheet-card');
+  card.addEventListener('touchstart', e => { y0 = sheet.classList.contains('ck') && card.scrollTop <= 0 ? e.touches[0].clientY : null; }, { passive: true });
+  card.addEventListener('touchmove', e => { if (y0 == null) return; const dy = e.touches[0].clientY - y0; card.style.transform = dy > 0 ? `translateY(${dy}px)` : ''; }, { passive: true });
+  card.addEventListener('touchend', e => { if (y0 == null) return; const dy = e.changedTouches[0].clientY - y0; y0 = null; card.style.transform = ''; if (dy > 110) closeSheet(); });
+}
 async function closeSheet() {
   if (activeRec) { try { await activeRec.stop(); } catch (e) {} activeRec = null; }
-  sheet.hidden = true; sb.innerHTML = ''; document.body.classList.remove('noscroll');
+  sheet.hidden = true; sheet.classList.remove('ck'); sb.innerHTML = ''; document.body.classList.remove('noscroll');
   rerender();
 }
 $('#sheetx').onclick = closeSheet;
+sb.addEventListener('click', e => { if (e.target.closest('[data-ckx]')) closeSheet(); });
 
 async function startCheckin() {
-  openSheet(`<div class="center"><div class="spin">${icon('bee', 'big')}</div><p class="big-n">正在找你在哪裡…</p></div>`);
+  openCk(`<div class="ck-top"><button class="ck-x" data-ckx aria-label="先不打卡">${icon('close')}</button><b>打卡</b><span></span></div><div class="center"><div class="spin">${icon('bee', 'big')}</div><p class="big-n">正在找你在哪裡…</p></div>`);
   let pos;
   try { pos = await getPosition(); } catch (e) {
-    sb.innerHTML = `<h2 class="h2">定位沒有成功</h2><p class="err">${esc(e.message)}</p>
+    sb.innerHTML = `<div class="ck-top"><button class="ck-x" data-ckx aria-label="先不打卡">${icon('close')}</button><b>打卡</b><span></span></div><h2 class="h2">定位沒有成功</h2><p class="err">${esc(e.message)}</p>
       <div class="stack"><button class="btn main" id="retry">再試一次</button><button class="btn" id="manual">不定位，直接輸入地點名稱</button></div>`;
     $('#retry').onclick = startCheckin;
     $('#manual').onclick = () => pickPlace({ lat: null, lng: null, acc: null }, []);
     return;
   }
-  sb.innerHTML = `<div class="center"><div class="spin">${icon('bee', 'big')}</div><p class="big-n">找到了！正在看附近有什麼…</p><p class="muted">誤差約 ${pos.acc} 公尺</p></div>`;
+  sb.innerHTML = `<div class="ck-top"><button class="ck-x" data-ckx aria-label="先不打卡">${icon('close')}</button><b>打卡</b><span></span></div><div class="center"><div class="spin">${icon('bee', 'big')}</div><p class="big-n">找到了！正在看附近有什麼…</p><p class="muted">誤差約 ${pos.acc} 公尺</p></div>`;
   let list = [];
   try { list = await nearby(pos.lat, pos.lng); } catch (e) { toast(e.message); }
   pickPlace(pos, list);
@@ -374,28 +385,36 @@ function bindPlaceSearch(input, box, near, onChoose, onType) {
 
 function pickPlace(pos, list) {
   const L = list.slice(0, 15);
-  const noKey = false;
-  let chosen = null;
-  openSheet(`<h2 class="h2">你在哪裡？</h2>
-    <input id="manual" class="inp" placeholder="輸入地點名稱搜尋，例如：寶安圖書館" autocomplete="off" enterkeyhint="search">
-    <div class="sugs" id="sugs"></div>
-    <p class="chosen" id="chosen" hidden></p>
-    <p class="lbl" style="margin-top:14px">附近的地點${pos.acc ? `<small class="muted">　定位誤差約 ${pos.acc} 公尺${isDemo() ? '（模擬）' : ''}</small>` : ''}</p>
-    ${L.length ? `<div class="places">${L.map((p, i) => `<label class="place"><input type="radio" name="pl" value="${i}" ${i === 0 ? 'checked' : ''}><span class="pl-ic">${icon(BADGES[badgeOf(p.type)].icon)}</span><span class="pl-t">${esc(p.name)}<small>${esc(shortType(p.type))}${p.dist ? ` · ${p.dist} 公尺` : ''}</small></span></label>`).join('')}</div>`
-      : `<p class="note">${noKey && pos.lat != null ? '還沒設定高德地圖金鑰，所以沒有附近地點清單（可到「設定」填寫）。' : '附近找不到地點資料。'}請在上面輸入地點名稱。</p>`}
-    <div class="row sheet-act"><button class="btn main" id="ok">${icon('check')}確認打卡</button>${pos.lat != null ? '<button class="btn" id="relo">重新定位</button>' : ''}</div>`);
+  let cur = L[0] || null, typed = '';
+  const icOf = p => icon(p && p.type != null ? BADGES[badgeOf(p.type)].icon : 'pin');
+  const dist = d => d == null || d === '' ? '' : d < 1000 ? `${d}m` : `${(d / 1000).toFixed(1)}km`;
+  openCk(`<div class="ck-top"><button class="ck-x" data-ckx aria-label="先不打卡">${icon('close')}</button><b>打卡</b>${pos.lat != null ? `<button class="ck-relo" id="relo">${icon('pin')}重新定位</button>` : '<span></span>'}</div>
+    <div class="ck-hero"><div class="ck-map"><i></i></div><div class="ck-pl" id="ckpl"></div></div>
+    <button class="ck-go" id="ok">${icon('check')}就是這裡，打卡</button>
+    <label class="ck-srch">${icon('search')}<input id="manual" placeholder="不是？搜尋地點" autocomplete="off" enterkeyhint="search"></label>
+    <div class="sugs ck-sugs" id="sugs"></div>
+    <div id="cklist"></div>
+    ${pos.acc ? `<p class="ck-acc">定位誤差約 ${pos.acc} 公尺${isDemo() ? '（模擬）' : ''}</p>` : ''}`);
+  const draw = () => {
+    const man = typed.trim();
+    const show = man && !(cur && cur.name === man) ? { name: man, type: null, mine: true } : cur;
+    $('#ckpl').innerHTML = show
+      ? `<span class="ck-ic">${icOf(show)}</span><span class="ck-pt"><small>${show.mine ? '用你輸入的名稱' : '你在這裡嗎？'}</small><b>${esc(show.name)}</b>${!show.mine && cur.dist ? `<em>${dist(cur.dist)}</em>` : ''}</span>`
+      : `<span class="ck-ic">${icon('pin')}</span><span class="ck-pt"><small>附近找不到地點</small><b>請在下面搜尋地點名稱</b></span>`;
+    $('#ok').disabled = !show;
+    const rest = L.filter(p => p !== cur);
+    $('#cklist').innerHTML = rest.length ? `<p class="ck-lbl">附近</p><div class="ck-list">${rest.map(p => `<button class="ck-it" data-i="${L.indexOf(p)}"><span class="ck-ic sm">${icOf(p)}</span><span class="ck-pt"><b>${esc(p.name)}</b><small>${esc(shortType(p.type))}${p.dist ? `・${dist(p.dist)}` : ''}</small></span>${icon('back', 'ck-chev')}</button>`).join('')}</div>` : '';
+    $('#cklist').querySelectorAll('[data-i]').forEach(b => b.onclick = () => { cur = L[+b.dataset.i]; typed = ''; $('#manual').value = ''; $('#sugs').innerHTML = ''; draw(); sb.querySelector('.sheet-card, .ck-hero')?.scrollIntoView?.({ behavior: 'smooth', block: 'start' }); });
+  };
+  draw();
   if ($('#relo')) $('#relo').onclick = startCheckin;
-  const showChosen = () => { const el = $('#chosen'); el.hidden = !chosen; if (chosen) el.innerHTML = `${icon('check')}已選：<b>${esc(chosen.name)}</b>${chosen.address ? `<small>${esc(chosen.address)}</small>` : ''}`; };
-  bindPlaceSearch($('#manual'), $('#sugs'), pos, p => { chosen = p; sb.querySelectorAll('input[name=pl]').forEach(x => { x.checked = false; }); showChosen(); },
-    () => { chosen = null; showChosen(); if ($('#manual').value.trim()) sb.querySelectorAll('input[name=pl]').forEach(x => { x.checked = false; }); });
-  sb.querySelectorAll('input[name=pl]').forEach(x => x.addEventListener('change', () => { chosen = null; $('#manual').value = ''; $('#sugs').innerHTML = ''; showChosen(); }));
+  bindPlaceSearch($('#manual'), $('#sugs'), pos, p => { cur = p; typed = ''; $('#manual').value = ''; draw(); }, () => { typed = $('#manual').value; draw(); });
   $('#ok').onclick = async () => {
-    const man = $('#manual').value.trim();
-    const sel = sb.querySelector('input[name=pl]:checked');
-    const p = chosen && chosen.name === man ? chosen : man ? { name: man, type: '', id: '' } : sel ? L[+sel.value] : null;
+    const man = typed.trim();
+    const p = man && !(cur && cur.name === man) ? { name: man, type: '', id: '' } : cur;
     if (!p) { toast('請選一個地點，或輸入名稱'); return; }
     // 從搜尋選的地點：用那個地點的準確位置
-    if (p === chosen && chosen.lat != null) pos = { lat: chosen.lat, lng: chosen.lng, acc: 0 };
+    if (p && p.lat != null && !L.includes(p)) pos = { lat: p.lat, lng: p.lng, acc: 0 };
     const t = await ensureActiveTrip();
     // 孩子剛在這裡蓋過章：合成同一站
     const merge = await findMergeTarget(t.id, p, pos, 'adult');
@@ -2185,5 +2204,9 @@ route().then(() => {
   if (params.has('tap')) {
     history.replaceState(null, '', location.pathname + (params.has('demo') ? '?demo=1' : '') + location.hash);
     startCheckin();
+  } else if ((!location.hash || location.hash === '#') && !sessionStorage.getItem('fc-ckauto')) {
+    // 從桌面圖示或書籤打開首頁：直接跳出打卡面板（同一個分頁重新整理不會再跳）
+    startCheckin();
   }
+  try { sessionStorage.setItem('fc-ckauto', '1'); } catch (e) {}
 });
