@@ -77,6 +77,7 @@ async function idle() {
       <p class="ktip">到了新地方，碰一下吊飾，再按上面的大按鈕</p>
       ${isDemo() ? '<p class="ktip sm">（現在是模擬模式）</p>' : ''}
       <div class="khome2"><button id="book"><i>📖</i>收集冊<small>${(await allMine()).length} 個章</small></button><button id="gd"><i>${BUDDY_THEMES[curSer()].icon || '🌼'}</i>${esc(SN(curSer()))}<small>${(await gotOf(curSer())).size} / ${buddyList(curSer()).length} 隻</small></button></div>
+      ${await miniScene(curSer())}
     </section>
     <div id="kdue"></div>
     <button class="kfuture" id="kcap"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.5l8 4.6v9.8l-8 4.6-8-4.6V7.1z" fill="var(--cap-wax)" stroke="var(--cap-rim)" stroke-width="1.6"/></svg>給未來的自己</button>
@@ -85,6 +86,7 @@ async function idle() {
   $('#kme').onclick = () => (big ? meMenu() : book());
   $('#book').onclick = book;
   $('#gd').onclick = () => seriesView(curSer());
+  if ($('#kmini')) $('#kmini').onclick = () => seriesView(curSer());
   $('#kcap').onclick = capHome;
   dueBanner();
 }
@@ -384,6 +386,11 @@ function confirmPlace(c, p, back, again) {
 }
 
 // ---------- v0.30.0 夥伴系列：大圖卡＝花園 ----------
+// 首頁下方：現在系列的大圖卡縮小版（點了打開大圖卡）
+async function miniScene(sid) {
+  const got = await gotOf(sid), L = buddyList(sid);
+  return `<button class="kscene sc-${sid} mini khmini" id="kmini" aria-label="看${esc(SN(sid))}大圖卡">${L.map((b, i) => { const p = spotOf(sid, i), has = got.has(i); return `<span style="left:${p.x}%;top:${p.y}%">${buddySVG(sid, i, '', !has)}</span>`; }).join('')}<i class="khmini-t">${got.size} / ${L.length}・點我看大圖卡 ›</i></button>`;
+}
 // 蓋章結果下面的一行：森林系 8/18；集滿了就跳慶祝
 async function serLine(c) {
   const sid = serOf(c), n = buddyList(sid).length, got = await gotOf(sid);

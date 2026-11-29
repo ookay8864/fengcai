@@ -1424,3 +1424,8 @@ body:has(.pv) .toast{bottom:calc(env(safe-area-inset-bottom) + 150px)}
 .rt-kinds .chip{border:1.5px solid var(--line,#eadfc8);border-radius:20px;padding:6px 12px;background:#fff;font:600 14px var(--font)}
 .rt-kinds .chip.on{background:#FFE9A8;border-color:var(--honey,#F5A623);color:var(--honey-deep,#B86E00)}
 .rt-e{font-size:26px;width:36px;text-align:center}
+
+/* ===== v0.31.1 孩子首頁下方的系列圖卡 ===== */
+.kscene.khmini{display:block;width:100%;max-width:420px;border:3px solid var(--kc,var(--honey));padding:0;margin:14px auto 0}
+.khmini>span .bemo{font-size:24px}.khmini>span svg.buddy{width:30px;height:30px}
+.khmini-t{position:absolute;right:8px;bottom:8px;font-style:normal;background:#fffc;border-radius:10px;padding:2px 8px;font:700 12px var(--font);color:var(--ink,#3a2a10)}
