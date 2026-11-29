@@ -11,6 +11,7 @@ import { makeVideo, estimate, canMakeVideo, selectVisuals, layoutItems, stopDura
 import { TRACKS } from './music.js';
 import { $, esc, toast, confirmDlg, inputDlg, fmtTime, fmtDate, dayKey, uid, icon } from './ui.js';
 import { loadBee, beeSVG } from './bee.js';
+import { ROUTINE_KINDS, ROUTINE_R, getRoutines, addRoutine, updateRoutine, removeRoutine, matchRoutine, routineOf } from './routines.js';
 import { themeOfKid, buddyList, buddySVG, buddyName, BUDDY_THEMES } from './buddies.js';
 import { kidHead, planMerge, applyMerge, findStrays, moveStrays, kidData, myStopsOn, copyToMine, addBees } from './kidsync.js';
 import { initCapsule, hiveView, createView, checkDue, capsuleDays, memHTML, fillMemThumbs, viewCapsule, openedCapsules, anniversaryToday, dismissAnniversary, yearWord } from './capsule.js';
@@ -447,6 +448,9 @@ function pickPlace(pos, list) {
     const dup = (await store.listCheckins(t.id)).find(c => isAdult(c) && c.placeName === p.name && Date.now() - c.ts < 30 * 60e3);
     if (dup && !(await confirmDlg(`30 分鐘內已經在「${p.name}」打過卡了，還要再打一次嗎？`, '再打一次', '不用了'))) { closeSheet(); return; }
     const c = { id: uid(), tripId: t.id, ts: Date.now(), lat: pos.lat, lng: pos.lng, acc: pos.acc, placeName: p.name, placeType: p.type || '', poiId: p.id || '', by: 'adult', adult: true, kid: false, confirmed: true, note: '' };
+    // 日常打卡在例行地點附近：自動記成例行（例如健身）
+    const rt = isDaily(t) ? matchRoutine(c) : null;
+    if (rt) c.rt = rt.id;
     await store.saveCheckin(c);
     askPersist();
     afterCheckin(c);
@@ -454,7 +458,8 @@ function pickPlace(pos, list) {
 }
 
 function afterCheckin(c) {
-  openSheet(`<div class="center"><div class="bloom">${icon('flower', 'big')}</div><h2 class="h2" style="justify-content:center">打卡成功！</h2><p>${esc(c.placeName)} · ${fmtTime(c.ts)}</p></div>
+  const rt = routineOf(c);
+  openSheet(`<div class="center"><div class="bloom">${icon('flower', 'big')}</div><h2 class="h2" style="justify-content:center">打卡成功！</h2><p>${esc(c.placeName)} · ${fmtTime(c.ts)}</p>${rt ? `<p class="rt-ok" id="rtok">${rt.e} 已記成${esc(rt.name)} ✓ <button class="linkbtn" id="rtno">不是</button></p>` : ''}</div>
     <div class="stack">
       <label class="btn main file">${icon('camera')}加照片／影片<input type="file" accept="image/*,video/*" multiple id="f"></label>
       <button class="btn" id="rec">${icon('mic')}錄一段聲音</button>
@@ -463,6 +468,46 @@ function afterCheckin(c) {
   $('#f').onchange = async e => { await addFiles(c.id, e.target.files); await closeSheet(); location.hash = `c/${c.id}`; };
   $('#rec').onclick = () => recordSheet(c.id);
   $('#later').onclick = closeSheet;
+  if ($('#rtno')) $('#rtno').onclick = async () => { c.rt = 'none'; await store.saveCheckin(c); $('#rtok').textContent = '好，這次算一般日常'; };
+}
+// ---------- 例行地點（v0.31.0） ----------
+// 每個月：例行打卡的次數，例如「健身 12 次・補習 8 次」
+const rtSum = list => { const o = {}; list.forEach(c => { const r = routineOf(c); if (r) (o[r.id] = o[r.id] || { r, n: 0 }).n++; }); return Object.values(o); };
+async function dailyAll() { let cs = []; for (const t of (await store.listTrips()).filter(isDaily)) cs = cs.concat(await store.listCheckins(t.id)); return cs.filter(isAdult).sort((a, b) => a.ts - b.ts); }
+// 某個月（或全部）的例行打卡列表
+async function routineSheet(y, m) {
+  const cs = (await dailyAll()).filter(c => routineOf(c) && (y == null || (new Date(c.ts).getFullYear() === y && new Date(c.ts).getMonth() === m)));
+  const groups = rtSum(cs);
+  openSheet(`<h2 class="h2" style="margin-top:0">🔁 ${y == null ? '全部' : `${y} 年 ${m + 1} 月`}例行</h2>
+    ${groups.map(g => `<h3 class="rt-h">${g.r.e} ${esc(g.r.name)} <small>${g.n} 次</small></h3><div class="dsh-list">${cs.filter(c => c.rt === g.r.id).reverse().map(c => `<a class="tn-stop" href="#c/${c.id}"><span class="dstop-dot"></span><span class="tn-tm">${fmtDate(c.ts).replace(/ 週.$/, '')} ${fmtTime(c.ts)}</span><b>${esc(cleanName(c.placeName))}</b></a>`).join('')}</div>`).join('') || '<p class="muted">這個月沒有例行打卡。</p>'}
+    <p class="muted sm">例行的打卡不會出現在日常的月曆、時間軸和地圖上。要新增或取消例行地點，到「設定 → 例行地點」。</p>
+    <div class="row"><button class="btn" id="rtx">關閉</button></div>`);
+  sb.querySelectorAll('a').forEach(a => a.addEventListener('click', () => closeSheet()));
+  $('#rtx').onclick = closeSheet;
+}
+// 在一次打卡上「設為例行」：選類別（或自己取名），以前在附近的日常打卡也一起歸進去
+async function routineSetSheet(c) {
+  let pick = ROUTINE_KINDS[0];
+  const draw = () => {
+    openSheet(`<h2 class="h2" style="margin-top:0">🔁 設為例行地點</h2>
+      <p class="muted sm">「${esc(cleanName(c.placeName))}」設成例行之後，在這附近（${ROUTINE_R} 公尺內）打卡都會自動歸類，不會出現在日常的月曆、時間軸和地圖上。</p>
+      <div class="chips rt-kinds">${ROUTINE_KINDS.map((k, i) => `<button class="chip${pick === k ? ' on' : ''}" data-k="${i}">${k.e} ${k.name}</button>`).join('')}<button class="chip${pick.custom ? ' on' : ''}" id="rtc">✏️ 自己取名</button></div>
+      ${pick.custom ? `<input id="rtn" class="inp" maxlength="8" placeholder="例如：游泳課" value="${esc(pick.name)}">` : ''}
+      <div class="row"><button class="btn main" id="rtsave">${icon('check')}設為例行</button><button class="btn sm" id="rtx">取消</button></div>`);
+    sb.querySelectorAll('[data-k]').forEach(b => b.onclick = () => { pick = ROUTINE_KINDS[+b.dataset.k]; draw(); });
+    $('#rtc').onclick = () => { pick = { name: '', e: '🔁', custom: true }; draw(); $('#rtn').focus(); };
+    if ($('#rtn')) $('#rtn').oninput = e => { pick.name = e.target.value; };
+    $('#rtx').onclick = closeSheet;
+    $('#rtsave').onclick = async () => {
+      const name = (pick.name || '').trim(); if (!name) { toast('請取個名字'); return; }
+      const r = addRoutine({ name, e: pick.e, lat: c.lat, lng: c.lng, place: c.placeName });
+      let n = 0;
+      for (const x of await dailyAll()) if (!x.rt && matchRoutine(x)?.id === r.id) { x.rt = r.id; await store.saveCheckin(x); n++; }
+      if (!c.rt || c.rt === 'none') { c.rt = r.id; await store.saveCheckin(c); }
+      await closeSheet(); toast(`已設為例行「${name}」${n > 1 ? `，以前的 ${n} 次也一起歸進去` : ''}`); rerender();
+    };
+  };
+  draw();
 }
 
 async function addFiles(cid, fileList) {
@@ -785,6 +830,9 @@ async function dailyView() {
   let cs = [];
   for (const t of ts) cs = cs.concat(await store.listCheckins(t.id));
   cs.sort((a, b) => a.ts - b.ts);
+  // 例行打卡（健身、補習…）另外收成每個月一行
+  const rcs = cs.filter(c => routineOf(c));
+  cs = cs.filter(c => !routineOf(c));
   const vis = {}, auds = {}, allAud = [];
   for (const c of cs) { const ms = await store.listMedia(c.id); vis[c.id] = ms.filter(m => m.kind !== 'audio' && (m.thumb || m.kind === 'photo')); auds[c.id] = ms.filter(m => m.kind === 'audio'); allAud.push(...auds[c.id]); }
   const chipsOf = c => auds[c.id].slice(0, 1).map(vchip).join('');
@@ -800,6 +848,11 @@ async function dailyView() {
     if (!m || m.mk !== mk) months.push(m = { mk, y: dt.getFullYear(), m: dt.getMonth(), items: [] });
     m.items.push(e);
   });
+  // 只有例行打卡的月份也要有一段
+  const rtMo = {}; rcs.forEach(c => { const d = new Date(c.ts), mk = `${d.getFullYear()}-${d.getMonth()}`; (rtMo[mk] = rtMo[mk] || []).push(c); });
+  for (const mk of Object.keys(rtMo)) if (!months.find(m => m.mk === mk)) { const [y, mm] = mk.split('-').map(Number); months.push({ mk, y, m: mm, items: [] }); }
+  months.sort((a, b) => (b.y - a.y) || (b.m - a.m));
+  const rtRow = mo => { const g = rtSum(rtMo[mo.mk] || []); return g.length ? `<button class="rt-row" data-rty="${mo.y}" data-rtm="${mo.m}"><span>🔁 這個月例行：${g.map(x => `${x.r.e} ${esc(x.r.name)} ${x.n} 次`).join(' · ')}</span><b>›</b></button>` : ''; };
   // 地方：同名合在一起
   const places = {};
   cs.forEach(c => { const n = cleanName(c.placeName); (places[n] = places[n] || { name: n, cs: [] }).cs.push(c); });
@@ -816,7 +869,7 @@ async function dailyView() {
       <div class="calgrid" id="calgrid"></div>
       <div class="callegend c2"><span><i class="lg-dot ring"></i>有打卡</span><span><i class="lg-dot ph"></i>有拍照</span><span><i class="lg2 ring"></i>今天</span><button class="linkbtn" id="caltoday">回到本月</button></div>
     </section>
-    ${timeline.length ? `<div id="dlist" class="mo-list"></div>
+    ${months.length ? `<div id="dlist" class="mo-list"></div>
       ${days.length ? `<div class="row" style="margin-top:18px"><button class="linkbtn" id="dmv">${icon('trip')}把某幾天搬進旅行包</button></div>` : ''}` : '<p class="empty">還沒有日常打卡。打卡頁的開關在「日常」時打卡，就會出現在這裡。</p>'}
     </div>`;
   const stopRow = c => `<a class="tn-stop" href="#c/${c.id}"><span class="dstop-dot"></span><span class="tn-tm">${fmtTime(c.ts)}</span><b>${esc(cleanName(c.placeName))}</b>${chipsOf(c)}${vis[c.id].length ? `<span class="dstop-ph">${icon('camera')}${vis[c.id].length}</span>` : ''}</a>`;
@@ -825,7 +878,7 @@ async function dailyView() {
   const wk = t => `週${'日一二三四五六'[new Date(t).getDay()]}`;
   const timelineDate = ts => { const d = new Date(ts); return `<div class="tl-date"><b>${d.getDate()}</b><span>${wk(ts)}</span></div>`; };
   const drawDays = () => {
-    const h = months.map((mo, mi) => moSec('daily', mo, mi === 0, `${mo.items.length} 天・${mo.items.reduce((s, e) => s + e.d.cs.length, 0)} 個地方`, mo.items.map(e => {
+    const h = months.map((mo, mi) => moSec('daily', mo, mi === 0, `${mo.items.length} 天・${mo.items.reduce((s, e) => s + e.d.cs.length, 0)} 個地方${(rtMo[mo.mk] || []).length ? `・例行 ${rtMo[mo.mk].length} 次` : ''}`, rtRow(mo) + mo.items.map(e => {
       const d = e.d;
       if (d.ph.length) {
         // 照片：1 整張、2 左右、3 一大兩小、4 田字格、5 張以上一整排左右滑（每張一樣大）
@@ -845,6 +898,7 @@ async function dailyView() {
     }).join(''))).join('');
     $('#dlist').innerHTML = h;
     bindMonths($('#dlist'));
+    $('#dlist').querySelectorAll('[data-rtm]').forEach(b => b.onclick = () => routineSheet(+b.dataset.rty, +b.dataset.rtm));
     bindVchips($('#dlist'), allAud);
     $('#dlist').querySelectorAll('[data-more]').forEach(b => b.onclick = () => { const card = b.closest('.dcard'); const open = card.classList.toggle('open'); b.innerHTML = open ? `收起 ${icon('back', 'up')}` : `還有 ${byK[b.dataset.more].cs.length - 3} 個地方 ${icon('back', 'dn')}`; });
     $('#dlist').querySelectorAll('[data-dph]').forEach(b => b.onclick = () => { const d = byK[b.dataset.dph]; viewer(d.ph[+b.dataset.i], d.ph, { oneStar: true }); });
@@ -864,7 +918,7 @@ async function dailyView() {
     sb.querySelectorAll('a').forEach(a => a.addEventListener('click', () => closeSheet()));
     bindVchips(sb, allAud);
   };
-  if (timeline.length) drawDays();
+  if (months.length) drawDays();
   if ($('#dmv')) $('#dmv').onclick = () => {
     // 用月曆正在看的那個月
     const [y, m] = dailyYM, did = dailyId(new Date(y, m, 1)), t = ts.find(x => x.id === did);
@@ -1111,7 +1165,7 @@ async function mapView(id) {
   if (id && id.startsWith('day-')) {
     const k = id.slice(4);
     let cs = [];
-    for (const t of (await store.listTrips()).filter(isDaily)) cs = cs.concat((await store.listCheckins(t.id)).filter(c => dayKey(c.ts) === k));
+    for (const t of (await store.listTrips()).filter(isDaily)) cs = cs.concat((await store.listCheckins(t.id)).filter(c => dayKey(c.ts) === k && !routineOf(c)));
     cs.sort((a, b) => a.ts - b.ts);
     if (!cs.length) { location.hash = 'daily'; return; }
     view.innerHTML = `<div class="row between"><h1 class="h1">採蜜地圖</h1><span class="muted sm">${cs.length} 個地點</span></div>
@@ -1142,7 +1196,7 @@ async function mapView(id) {
   if (id) {
     const t = await store.getTrip(id);
     if (!t) { location.hash = 'map'; return; }
-    const cs = await addBees((await store.listCheckins(t.id)).filter(isAdult));
+    const cs = await addBees((await store.listCheckins(t.id)).filter(c => isAdult(c) && !routineOf(c)));
     if (isDaily(t)) {
       await page({ back: '#daily', backTxt: '日常', title: t.name, sub: `${cs.length} 次打卡`, cs, kind: 'daily', opt: { seed: t.id, cluster: true, onPick: pick } });
       return;
@@ -1171,7 +1225,7 @@ async function mapView(id) {
   }
   const daily = what === 'daily', mine = ts.filter(t => daily === isDaily(t));
   let all = [];
-  for (const t of mine) all = all.concat((await store.listCheckins(t.id)).filter(isAdult));
+  for (const t of mine) all = all.concat((await store.listCheckins(t.id)).filter(c => isAdult(c) && !routineOf(c)));
   all.sort((p, q) => p.ts - q.ts);
   all = await addBees(all);
   const trips = {}, tripPal = {};
@@ -1927,10 +1981,11 @@ async function checkin(id) {
   const b = BADGES[badgeOf(c.placeType)];
   const pending = isKid(c) && !c.confirmed;
   const inDaily = isDaily(t) || dailyId_(c.tripId);
+  const myRt = routineOf(c);
   view.innerHTML = `<a class="back" href="${inDaily ? '#daily' : `#trip/${c.tripId}`}">${icon('back')}${inDaily ? '日常' : esc(t?.name || '旅行包')}</a>
     <div class="detail-head"><div class="card-ic lg">${icon(b.icon)}</div><div><h1 class="h1">${esc(c.placeName)}</h1><p class="muted">${fmtDate(c.ts)} ${fmtTime(c.ts)}${c.acc ? ` · 誤差約 ${c.acc} 公尺` : ''}</p>${isKid(c) && isAdult(c) ? '<span class="tag kid">孩子＋大人一起打卡</span>' : ''}</div></div>
     ${pending ? `<div class="kidbox">${icon('honey')}<div><b>這是孩子蓋的章（${esc(b.name)}）</b><p>系統自動選了最近的地點，請確認是否正確。</p><div class="row"><button class="btn main sm" id="conf">${icon('check')}地點正確</button><button class="btn sm" id="ren">${icon('pin')}修改地點</button></div></div></div>` : ''}
-    <div class="row">${pending ? '' : `<button class="btn sm" id="ren">${icon('pin')}修改地點</button>`}<button class="btn sm" id="retime">${icon('clock')}改時間</button>${inDaily ? '' : `<button class="btn sm" id="todaily">${icon('flower')}移到日常</button>`}${c.lat != null ? `<a class="btn sm" href="${amapLink(c.lat, c.lng, c.placeName)}" target="_blank" rel="noopener">${icon('map')}在高德地圖開啟</a>` : ''}</div>
+    <div class="row">${pending ? '' : `<button class="btn sm" id="ren">${icon('pin')}修改地點</button>`}<button class="btn sm" id="retime">${icon('clock')}改時間</button>${inDaily && isAdult(c) ? (myRt ? `<button class="btn sm" id="rtoff">${myRt.e} ${esc(myRt.name)}・改回日常</button>` : `<button class="btn sm" id="rton">🔁 設為例行</button>`) : ''}${inDaily ? '' : `<button class="btn sm" id="todaily">${icon('flower')}移到日常</button>`}${c.lat != null ? `<a class="btn sm" href="${amapLink(c.lat, c.lng, c.placeName)}" target="_blank" rel="noopener">${icon('map')}在高德地圖開啟</a>` : ''}</div>
     <h2 class="h2">照片與影片 <small>${vis.length}/${MAX}・影片最多 ${MAX_VIDEOS} 支</small></h2>
     <div class="grid">
       ${vis.map(x => `<div class="tile${x.star ? ' star' : ''}"><button class="tile-v" data-v="${x.id}" aria-label="查看">${x.thumb ? `<img src="${ou(x.thumb)}" alt=""${fpos(x)}>` : `<span class="vph">${icon('play')}</span>`}${vb(x)}</button><button class="tile-s" data-s="${x.id}" aria-pressed="${x.star ? 'true' : 'false'}" aria-label="精選"><span class="star-badge">${icon('star')}</span></button>${x.focus ? `<i class="focus-dot" style="left:${(x.focus.x * 100).toFixed(1)}%;top:${(x.focus.y * 100).toFixed(1)}%"></i>` : ''}</div>`).join('')}
@@ -1947,6 +2002,8 @@ async function checkin(id) {
 
   $('#ren').onclick = () => editPlaceSheet(c);
   $('#retime').onclick = () => editTimeSheet(c, inDaily);
+  if ($('#rton')) $('#rton').onclick = () => { const r = matchRoutine(c); if (r) { c.rt = r.id; store.saveCheckin(c).then(() => { toast(`已記成${r.name}`); rerender(); }); } else routineSetSheet(c); };
+  if ($('#rtoff')) $('#rtoff').onclick = async () => { c.rt = 'none'; await store.saveCheckin(c); toast('這次改回一般日常'); rerender(); };
   if ($('#conf')) $('#conf').onclick = async () => { c.confirmed = true; await store.saveCheckin(c); toast('已確認'); rerender(); };
   if ($('#f')) $('#f').onchange = async e => { await addFiles(id, e.target.files); rerender(); };
   if ($('#rec')) $('#rec').onclick = () => recordSheet(id);
@@ -2103,10 +2160,7 @@ async function settings() {
   let persisted = false;
   try { persisted = await navigator.storage?.persisted?.(); } catch (e) {}
   view.innerHTML = `<a class="back" href="#">${icon('back')}回到打卡</a>${topbar(false)}
-    <section class="sec">
-      <h2 class="h2">試用</h2>
-      <label class="switch"><span><b>模擬模式</b><br><span class="muted sm">不用出門，用雲南的示範地點試玩打卡流程</span></span><input type="checkbox" id="demo" ${getSetting('demo') === '1' ? 'checked' : ''}></label>
-    </section>
+    <p class="sgrp">家人</p>
     <section class="sec">
       <h2 class="h2">家人與吊飾</h2>
       <p class="muted sm">每個人一個吊飾網址，按「複製」再用「NFC Tools」App 寫進吊飾。</p>
@@ -2120,12 +2174,14 @@ async function settings() {
       <div class="row"><button class="btn sm" id="kadd">${icon('plus')}新增孩子</button></div>
       <p class="muted sm">用自己手機的孩子：用他的手機碰吊飾（或打開網址），之後再「加入主畫面」。以後換手機，只要改上面的選項，以前的資料不用搬。</p>` : ''}
     </section>
-    <section class="sec">
-      <h2 class="h2">地圖樣式</h2>
-      <p class="muted sm">會用在採蜜地圖和一鍵短片。夜空在短片和明信片裡最明顯。</p>
-      ${styleSeg()}
-    </section>
     ${kidOn() && !getKids().length ? `<section class="sec"><h2 class="h2">孩子吊飾（還沒分是哪個孩子）</h2><div class="copyrow"><code>${esc(kidUrl0)}</code><button class="btn sm" data-copy="${esc(kidUrl0)}">複製</button></div></section>` : ''}
+    <section class="sec">
+      <h2 class="h2">例行地點</h2>
+      <p class="muted sm">健身房、補習班這類常去的地方。在那裡打一次卡，打開那一站按「🔁 設為例行」；之後在附近打卡就會自動歸類，日常裡每個月收成一行，不會洗版。</p>
+      ${getRoutines().length ? `<div class="cards">${getRoutines().map(r => `<div class="card rt-card" style="align-items:center"><span class="rt-e">${r.e}</span><div class="card-main"><div class="card-t">${esc(r.name)}</div><small class="muted">${esc(cleanName(r.place))}・這個月 <b data-rtn="${r.id}">…</b> 次</small></div><button class="btn sm" data-rted="${r.id}">改名</button><button class="icon-btn" data-rtdel="${r.id}" aria-label="取消例行">${icon('trash')}</button></div>`).join('')}</div>
+      <div class="row"><button class="btn sm" id="rtall">看全部例行打卡</button></div>` : '<p class="muted">還沒有例行地點。</p>'}
+    </section>
+    <p class="sgrp">地圖</p>
     <section class="sec">
       <h2 class="h2">高德地圖（真實地圖、附近地點）</h2>
       <p class="muted sm">在中國大陸使用：到高德開放平台建立「Web 端（JS API）」應用後，把 Key 和安全密鑰貼在這裡。只存在這支手機上。<br>沒填的話，或在台灣、港澳和國外，會自動用免費的開放地圖（OpenStreetMap）；大陸的地點資料高德比較齊全。</p>
@@ -2135,6 +2191,12 @@ async function settings() {
       <p id="keyres" class="keyres" hidden></p>
     </section>
     <section class="sec">
+      <h2 class="h2">地圖樣式</h2>
+      <p class="muted sm">會用在採蜜地圖和一鍵短片。夜空在短片和明信片裡最明顯。</p>
+      ${styleSeg()}
+    </section>
+    <p class="sgrp">資料</p>
+    <section class="sec">
       <h2 class="h2">備份</h2>
       <p class="muted sm">資料只存在這支手機的 Safari 裡。${usage ? `${usage}${persisted ? '，已設定為不自動清除' : ''}。` : ''}</p>
       <div class="bkinfo" id="bkinfo">讀取中…</div>
@@ -2142,12 +2204,6 @@ async function settings() {
       <div class="row"><label class="btn sm file">從備份還原<input type="file" id="imp" multiple></label>${kidOn() ? `<label class="btn sm file">${icon('honey')}加入孩子的打卡<input type="file" id="kimp"></label>` : ''}</div>
       ${kidOn() ? '<p class="muted sm">「加入孩子的打卡」：孩子傳來的檔案或孩子手機的備份都可以。會放在「孩子」分頁，不跟你的旅行混在一起。<b>只會加進來，不會覆蓋你的資料。</b></p>' : ''}
       <p class="muted sm">存的時候選「儲存到檔案」，放在 iCloud 雲碟的「蜂采備份」資料夾。還原時可以把資料夾裡的檔案一次全選。做過完整備份後，之前的小檔案就可以刪掉。</p>
-    </section>
-    <section class="sec"${kidOn() ? '' : ' hidden'}>
-      <h2 class="h2">自訂花園主題</h2>
-      <p class="muted sm">做好的主題會出現在孩子的「今天是什麼冒險？」選單裡。</p>
-      <div class="cards">${listCustom().map(t => `<div class="card" style="align-items:center">${themeIcon(t, 44)}<div class="card-main"><div class="card-t">${esc(t.name)}</div></div><button class="btn sm" data-ced="${esc(t.id)}">編輯</button><button class="icon-btn" data-cdel="${esc(t.id)}" aria-label="刪除主題">${icon('trash')}</button></div>`).join('') || '<p class="muted">還沒有自訂主題。</p>'}</div>
-      <div class="row"><button class="btn sm" id="cnew">${icon('plus')}新增自訂主題</button></div>
     </section>
     <section class="sec">
       <h2 class="h2">隱私與安全</h2>
@@ -2157,6 +2213,17 @@ async function settings() {
         <li>原始照片仍保留在你的 iPhone 相簿，蜂采只存一份較小的副本。</li>
         <li>注意：清除 Safari 網站資料，或太久沒有打開蜂采，資料可能會被系統清掉，請記得備份。</li>
       </ul>
+    </section>
+    <p class="sgrp">進階</p>
+    <section class="sec">
+      <h2 class="h2">試用</h2>
+      <label class="switch"><span><b>模擬模式</b><br><span class="muted sm">不用出門，用雲南的示範地點試玩打卡流程</span></span><input type="checkbox" id="demo" ${getSetting('demo') === '1' ? 'checked' : ''}></label>
+    </section>
+    <section class="sec"${kidOn() ? '' : ' hidden'}>
+      <h2 class="h2">自訂花園主題</h2>
+      <p class="muted sm">做好的主題會出現在孩子的「今天是什麼冒險？」選單裡。</p>
+      <div class="cards">${listCustom().map(t => `<div class="card" style="align-items:center">${themeIcon(t, 44)}<div class="card-main"><div class="card-t">${esc(t.name)}</div></div><button class="btn sm" data-ced="${esc(t.id)}">編輯</button><button class="icon-btn" data-cdel="${esc(t.id)}" aria-label="刪除主題">${icon('trash')}</button></div>`).join('') || '<p class="muted">還沒有自訂主題。</p>'}</div>
+      <div class="row"><button class="btn sm" id="cnew">${icon('plus')}新增自訂主題</button></div>
     </section>
     <section class="sec">
       <h2 class="h2">危險區</h2>
@@ -2169,6 +2236,10 @@ async function settings() {
   view.querySelectorAll('[data-style]').forEach(b => b.onclick = () => { setSetting('mapStyle', b.dataset.style); view.querySelectorAll('[data-style]').forEach(x => x.classList.toggle('on', x === b)); toast(`地圖樣式：${b.textContent}`); });
   if ($('#kadd')) $('#kadd').onclick = () => kidEditor(null);
   view.querySelectorAll('[data-kedit]').forEach(b => b.onclick = () => kidEditor(kidById(b.dataset.kedit)));
+  (async () => { const cs = await dailyAll(), now = new Date(); view.querySelectorAll('[data-rtn]').forEach(el => { el.textContent = cs.filter(c => c.rt === el.dataset.rtn && new Date(c.ts).getMonth() === now.getMonth() && new Date(c.ts).getFullYear() === now.getFullYear()).length; }); })();
+  if ($('#rtall')) $('#rtall').onclick = () => routineSheet(null, null);
+  view.querySelectorAll('[data-rted]').forEach(b => b.onclick = async () => { const r = getRoutines().find(x => x.id === b.dataset.rted); if (!r) return; const n = await inputDlg('例行地點的名字', r.name, '例如：健身'); if (n && n.trim()) { updateRoutine({ ...r, name: n.trim().slice(0, 8) }); rerender(); } });
+  view.querySelectorAll('[data-rtdel]').forEach(b => b.onclick = async () => { const r = getRoutines().find(x => x.id === b.dataset.rtdel); if (!r) return; if (!(await confirmDlg(`取消例行「${r.name}」？以前的打卡會回到一般日常（不會刪掉）。`, '取消例行', '不要'))) return; for (const c of await dailyAll()) if (c.rt === r.id) { delete c.rt; await store.saveCheckin(c); } removeRoutine(r.id); toast('已取消'); rerender(); });
   view.querySelectorAll('[data-kph]').forEach(b => b.onclick = () => { const [id, a] = b.dataset.kph.split(':'); const kk = kidById(id); if (kk && kk.age !== a) { upsertKid({ ...kk, age: a }); rerender(); } });
   $('#kidm').onchange = e => { setSetting('kidMode', e.target.checked ? 'on' : 'off'); toast(e.target.checked ? '已開啟孩子打卡' : '已關閉孩子打卡，紀錄都還在'); rerender(); };
   $('#demo').checked = isDemo();
