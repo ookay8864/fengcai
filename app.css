@@ -1453,3 +1453,18 @@ body:has(.pv) .toast{bottom:calc(env(safe-area-inset-bottom) + 150px)}
 .rt-lock{margin:16px 0 6px;padding:10px 12px;border-radius:12px;background:#f6f0e2;color:var(--muted,#8a7a60);font-size:13px}
 .rt-pickg{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;max-height:55vh;overflow:auto}
 .rt-pickg button{border:0;padding:0;background:none;text-align:center}.rt-pickg img{width:100%;aspect-ratio:1;object-fit:cover;border-radius:8px;display:block}.rt-pickg small{font-size:10px;color:var(--muted,#8a7a60)}
+
+/* ===== v0.32.1 例行：日常小按鈕、相簿重排 ===== */
+.rt-row{flex-wrap:wrap;justify-content:flex-start}
+.rt-chip{border:1.5px solid var(--honey,#F5A623);background:#fff;border-radius:20px;padding:5px 12px;font:700 13.5px var(--font);color:var(--honey-deep,#B86E00)}
+.rt-chip b{font-size:16px}
+.calbox .rt-cal{margin:6px 0}
+.rt-visits{margin-top:14px;display:flex;flex-direction:column;gap:8px}
+.rt-visit{display:flex;gap:10px;align-items:center;background:var(--card,#fff);border-radius:14px;padding:8px 10px}
+.rt-vd{flex:0 0 64px;text-decoration:none;color:inherit;text-align:center}
+.rt-vd b{display:block;font-size:24px;color:var(--honey-deep,#B86E00)}.rt-vd span{font-size:11.5px;color:var(--muted,#8a7a60)}
+.rt-vph{flex:1;display:flex;gap:6px;overflow-x:auto}
+.rt-vph button{flex:0 0 72px;height:72px;border:0;padding:0;border-radius:10px;overflow:hidden}
+.rt-vph img{width:100%;height:100%;object-fit:cover;display:block}
+.rt-vadd{display:inline-flex;align-items:center;gap:4px;font:600 13px var(--font);color:var(--muted,#8a7a60);text-decoration:none;padding:6px 10px;border:1.5px dashed var(--line,#d8c9a6);border-radius:10px}
+.rt-vadd .ic{width:16px;height:16px}
