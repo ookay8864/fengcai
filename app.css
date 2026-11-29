@@ -1363,3 +1363,17 @@ body:has(.pv) .toast{bottom:calc(env(safe-area-inset-bottom) + 150px)}
 .kcv-del{position:fixed;right:18px;bottom:calc(18px + env(safe-area-inset-bottom));width:52px;height:52px;border-radius:50%;border:2px solid #e0b4a8;background:#fff;display:grid;place-items:center;color:#b2452f;box-shadow:0 2px 8px #0002}
 .kcv-del .ic{width:24px;height:24px}
 .seg.kphone{margin:6px 0 2px}
+
+/* ===== v0.29.1 錄影按鈕被擠出畫面、收集冊看照片改成三分之二面板 ===== */
+.kcam video{flex:1 1 0;min-height:0;height:0}
+.kcam-bar{flex:0 0 auto;position:relative;z-index:2}
+.kbn button{border:0;background:none;padding:0;font:inherit;color:inherit}
+.kcvov{position:fixed;inset:0;z-index:60;background:rgba(30,18,4,.45);display:flex;align-items:flex-end;animation:kfade .18s}
+.kcvp{position:relative;width:100%;height:68vh;background:var(--bg,#FFFBF0);border-radius:22px 22px 0 0;padding:8px 14px calc(14px + env(safe-area-inset-bottom));display:flex;flex-direction:column;animation:kup .22s ease-out}
+.kcv-grab{display:block;width:42px;height:5px;border-radius:3px;background:#d8c9a6;margin:0 auto 8px}
+.kcvp .kcv-st{flex:1;min-height:0;border-radius:16px;overflow:hidden;background:#fff;display:grid;place-items:center}
+.kcvp .kcv-st img,.kcvp .kcv-st video{width:100%;height:100%;max-height:none;object-fit:contain;background:#000}
+.kcv-t{text-align:center;font:900 19px var(--font);margin:6px 0 0}
+.kcvp .kcv-del{position:absolute;right:14px;bottom:calc(14px + env(safe-area-inset-bottom))}
+@keyframes kup{from{transform:translateY(40%)}to{transform:none}}
+@keyframes kfade{from{opacity:0}to{opacity:1}}

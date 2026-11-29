@@ -225,50 +225,59 @@ async function book() {
   };
   k.innerHTML = `<header class="ktop"><button class="kbtn ghost" id="home" style="min-height:46px;font-size:17px">${icon('back')}回去</button><span class="kname" style="text-align:right">${esc(myName)}</span></header>
     <p class="kbig" style="text-align:center">我的收集冊</p>
-    <div class="kbn"><div><b>${all.length}</b><span>🐝 章</span></div><div><b>${ph}</b><span>📷 照片影片</span></div><div><b>${au}</b><span>🎤 說的話</span></div></div>
+    <div class="kbn"><button data-kb="stamps"><b>${all.length}</b><span>🐝 章</span></button><button data-kb="media"><b>${ph}</b><span>📷 照片影片</span></button><button data-kb="voice"><b>${au}</b><span>🎤 說的話</span></button></div>
     <div class="krow" style="margin:6px 0 4px"><button class="kbtn" id="dex">${buddySVG(theme, 0, 'kbtn-ic')}夥伴圖鑑</button></div>
     ${groups.map(g => `<p class="kday">${esc(g.l)}</p><div class="khxw">${g.cs.map(cell).join('')}</div>`).join('') || '<p class="ktip" style="text-align:center">還沒有章，快去蓋第一個！</p>'}
     ${big && all.length ? '<p class="ktip sm" style="text-align:center;margin-top:14px">✓ 是已經傳給爸媽的，你的手機裡還會留著</p>' : ''}`;
   $('#home').onclick = idle;
   $('#dex').onclick = () => dex(book);
   k.querySelectorAll('[data-c]').forEach(bt => bt.onclick = () => { const c = all.find(x => x.id === bt.dataset.c); if (c) cellView(c); });
+  k.querySelectorAll('[data-kb]').forEach(bt => bt.onclick = () => { const t = bt.dataset.kb; if (t === 'stamps') { const w = k.querySelector('.kday'); if (w) w.scrollIntoView({ behavior: 'smooth' }); } else statView(t, all.slice().reverse()); });
 }
-// 點一格：照片／影片／錄音一頁一頁滑；右下角垃圾桶刪「現在這一頁」
+// 點一格：從下面升起三分之二的面板，照片／影片／錄音左右滑；點外面就關。右下角垃圾桶刪「現在這一頁」
 async function cellView(c, at = 0) {
   await stopRec();
+  document.querySelector('.kcvov')?.remove();
   const ms = await myMedia(c), bi = (c.buddy || {})[KK];
   const pages = [...ms.filter(m => m.kind === 'photo'), ...ms.filter(m => m.kind === 'video'), ...ms.filter(m => m.kind === 'audio')];
   if (!pages.length) pages.push({ kind: 'stamp' });
-  let i = Math.min(at, pages.length - 1), url = null;
+  let i = Math.min(at, pages.length - 1);
+  const urls = pages.map(m => (m.blob ? URL.createObjectURL(m.blob) : null));
   const L = KID_LIMITS, room = ms.filter(m => m.kind === 'photo').length < L.photos || !ms.some(m => m.kind === 'video') || !ms.some(m => m.kind === 'audio');
-  const draw = () => {
-    if (url) URL.revokeObjectURL(url); url = null;
-    const m = pages[i];
-    let stage;
-    if (m.kind === 'photo') { url = URL.createObjectURL(m.blob); stage = `<img src="${url}" alt="">`; }
-    else if (m.kind === 'video') { url = URL.createObjectURL(m.blob); stage = `<video src="${url}" controls playsinline></video>`; }
-    else if (m.kind === 'audio') { url = URL.createObjectURL(m.blob); stage = `<div class="kcv-au">${icon('mic', 'huge')}${m.q ? `<p>${esc(m.q)}</p>` : ''}<button class="kbtn main" id="kplay">${icon('play')}聽我說</button></div>`; }
-    else stage = `<div class="kcv-au">${bi != null ? buddySVG(theme, bi, 'big') : beeSVG('huge')}<p>這一站沒有照片和錄音</p></div>`;
-    k.innerHTML = `<header class="ktop"><button class="kbtn ghost" id="home" style="min-height:46px;font-size:17px">${icon('back')}回去</button></header>
-      <div class="kcv"><div class="kcv-st" id="kst">${stage}</div>
-      ${pages.length > 1 ? `<div class="kcv-nav"><button id="kpv" ${i ? '' : 'disabled'} aria-label="上一個">‹</button><span>${pages.map((_, j) => j === i ? '●' : '○').join(' ')}</span><button id="knx" ${i < pages.length - 1 ? '' : 'disabled'} aria-label="下一個">›</button></div>` : ''}
-      <p class="kbig" style="text-align:center;margin:8px 0 0">${esc(c.placeName.replace(/（模擬）/, ''))}</p>
-      <p class="ktip" style="text-align:center">${dayLabel(c.kidTs || c.ts)} ${fmtTime(c.kidTs || c.ts)}${bi != null ? `・遇到 ${esc(buddyName(theme, bi))}` : ''}</p>
-      <div class="krow">${room ? `<button class="kbtn" id="kmore">${icon('camera')}補拍</button>` : ''}<button class="kbtn ghost" id="kfx">${icon('pin')}地點不對？</button></div></div>
-      <button class="kcv-del" id="kdel" aria-label="刪掉">${icon('trash')}</button>`;
-    $('#home').onclick = () => { if (url) URL.revokeObjectURL(url); book(); };
-    if ($('#kpv')) $('#kpv').onclick = () => { if (i) { i--; draw(); } };
-    if ($('#knx')) $('#knx').onclick = () => { if (i < pages.length - 1) { i++; draw(); } };
-    if ($('#kplay')) { const a = new Audio(url); $('#kplay').onclick = () => a.play(); }
-    if ($('#kmore')) $('#kmore').onclick = () => bigResult(c, null, () => cellView(c));
-    $('#kfx').onclick = () => fixPlace(c, () => cellView(c, i));
-    $('#kdel').onclick = () => askDelete(c, m, () => cellView(c, i));
-    // 左右滑
-    let x0 = null; const st = $('#kst');
-    st.ontouchstart = e => { x0 = e.touches[0].clientX; };
-    st.ontouchend = e => { if (x0 == null) return; const dx = e.changedTouches[0].clientX - x0; x0 = null; if (Math.abs(dx) < 50) return; if (dx < 0 && i < pages.length - 1) i++; else if (dx > 0 && i) i--; else return; draw(); };
+  const ov = document.createElement('div');
+  ov.className = 'kcvov';
+  ov.innerHTML = `<div class="kcvp" role="dialog"><i class="kcv-grab"></i>
+    <div class="kcv-st" id="kst"></div>
+    <div class="kcv-nav" id="knav"></div>
+    <p class="kcv-t">${esc(c.placeName.replace(/（模擬）/, ''))}</p>
+    <p class="ktip" style="text-align:center;margin:0">${dayLabel(c.kidTs || c.ts)} ${fmtTime(c.kidTs || c.ts)}${bi != null ? `・遇到 ${esc(buddyName(theme, bi))}` : ''}</p>
+    <div class="krow" style="margin-top:8px">${room ? `<button class="kbtn" id="kmore">${icon('camera')}補拍</button>` : ''}<button class="kbtn ghost" id="kfx">${icon('pin')}地點不對？</button></div>
+    <button class="kcv-del" id="kdel" aria-label="刪掉">${icon('trash')}</button></div>`;
+  document.body.appendChild(ov);
+  const close = () => { ov.querySelectorAll('video,audio').forEach(v => v.pause()); urls.forEach(u => u && URL.revokeObjectURL(u)); ov.remove(); };
+  let aud = null;
+  const show = () => {
+    if (aud) { aud.pause(); aud = null; }
+    const m = pages[i], u = urls[i];
+    ov.querySelector('#kst').innerHTML = m.kind === 'photo' ? `<img src="${u}" alt="">`
+      : m.kind === 'video' ? `<video src="${u}" controls playsinline></video>`
+      : m.kind === 'audio' ? `<div class="kcv-au">${icon('mic', 'huge')}${m.q ? `<p>${esc(m.q)}</p>` : ''}<button class="kbtn main" id="kplay">${icon('play')}聽我說</button></div>`
+      : `<div class="kcv-au">${bi != null ? buddySVG(theme, bi, 'big') : beeSVG('huge')}<p>這一站沒有照片和錄音</p></div>`;
+    ov.querySelector('#knav').innerHTML = pages.length > 1 ? `<button id="kpv" ${i ? '' : 'disabled'} aria-label="上一個">‹</button><span>${pages.map((_, j) => j === i ? '●' : '○').join(' ')}</span><button id="knx" ${i < pages.length - 1 ? '' : 'disabled'} aria-label="下一個">›</button>` : '';
+    const pv = ov.querySelector('#kpv'), nx = ov.querySelector('#knx'), pl = ov.querySelector('#kplay');
+    if (pv) pv.onclick = () => { if (i) { i--; show(); } };
+    if (nx) nx.onclick = () => { if (i < pages.length - 1) { i++; show(); } };
+    if (pl) { aud = new Audio(u); pl.onclick = () => aud.play(); }
   };
-  draw();
+  show();
+  ov.onclick = e => { if (e.target === ov) { close(); } };
+  const more = ov.querySelector('#kmore');
+  if (more) more.onclick = () => { close(); bigResult(c, null, book); };
+  ov.querySelector('#kfx').onclick = () => { close(); fixPlace(c, book); };
+  ov.querySelector('#kdel').onclick = () => { const m = pages[i]; close(); askDelete(c, m, () => cellView(c, i)); };
+  let x0 = null; const st = ov.querySelector('#kst');
+  st.ontouchstart = e => { x0 = e.touches[0].clientX; };
+  st.ontouchend = e => { if (x0 == null) return; const dx = e.changedTouches[0].clientX - x0; x0 = null; if (Math.abs(dx) < 50) return; if (dx < 0 && i < pages.length - 1) i++; else if (dx > 0 && i) i--; else return; show(); };
 }
 // 刪之前問一次：照片、影片、錄音各自刪；沒有檔案的格子＝刪掉整個章
 function askDelete(c, m, back) {
@@ -277,9 +286,9 @@ function askDelete(c, m, back) {
   k.innerHTML = `<section class="kcenter"><div style="font-size:64px">🗑️</div><p class="kbig">${what ? `要刪掉${what}嗎？` : '要刪掉這個章嗎？'}</p>
     <p class="ktip">${what ? '刪掉以後，可以在這一站「補拍」新的。' : `${esc(c.placeName.replace(/（模擬）/, ''))}的章${bi != null ? `和「${esc(buddyName(theme, bi))}」` : ''}都會不見。`}${big ? '<br>已經傳給爸媽的，爸媽那邊不會不見。' : ''}</p>
     <div class="kcol"><button class="kbtn danger" id="kyes">${icon('trash')}刪掉</button><button class="kbtn ghost" id="kno">不要刪</button></div></section>`;
-  $('#kno').onclick = back;
+  $('#kno').onclick = async () => { await book(); back(); };
   $('#kyes').onclick = async () => {
-    if (what) { await store.deleteMedia(m.id); toastKid('刪掉了'); back(); }
+    if (what) { await store.deleteMedia(m.id); toastKid('刪掉了'); await book(); back(); }
     else { await removeMine(c); toastKid('刪掉了'); book(); }
   };
 }
