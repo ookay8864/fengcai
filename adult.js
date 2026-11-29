@@ -86,7 +86,7 @@ function cardHTML({ c, m }) {
     ${aud.length ? `<span class="aud">${icon('mic')}${aud.length}</span>` : ''}
   </a>`;
 }
-const topbar = (gear = true) => `<header class="top"><img src="./logo.svg" class="logo" alt=""><div><h1>蜂采</h1><p class="sub">飛到哪，甜到哪</p></div>${gear ? `<a class="topgear" href="#settings" aria-label="設定">${icon('gear')}</a>` : ''}</header>`;
+const topbar = (gear = true) => `<header class="top">${smallKids().length ? `<button class="ck-logo top-logo" data-cklogo aria-label="換${esc(smallKids()[0].name)}蓋章"><img src="./logo.svg" class="logo" alt=""><i style="background:${colorHex(smallKids()[0])}"></i></button>` : '<img src="./logo.svg" class="logo" alt="">'}<div><h1>蜂采</h1><p class="sub">飛到哪，甜到哪</p></div>${gear ? `<a class="topgear" href="#settings" aria-label="設定">${icon('gear')}</a>` : ''}</header>`;
 
 // ---------- 孩子打卡：可以開或關（沒有孩子的人就看不到孩子相關的東西） ----------
 const kidOn = () => getSetting('kidMode') !== 'off';
@@ -343,7 +343,9 @@ async function closeSheet() {
   rerender();
 }
 $('#sheetx').onclick = closeSheet;
-sb.addEventListener('click', e => { if (e.target.closest('[data-ckx]')) closeSheet(); const lg = e.target.closest('[data-cklogo]'); if (lg) goSmallKid(lg); });
+sb.addEventListener('click', e => { if (e.target.closest('[data-ckx]')) closeSheet(); });
+// 蜂采 Logo（打卡首頁左上、打卡面板左上）：按了轉一圈，換小童蓋章
+document.addEventListener('click', e => { const lg = e.target.closest('[data-cklogo]'); if (lg) { e.preventDefault(); goSmallKid(lg); } });
 
 async function startCheckin() {
   openCk(`${ckTop()}<div class="center"><div class="spin">${icon('bee', 'big')}</div><p class="big-n">正在找你在哪裡…</p></div>`);
@@ -686,7 +688,7 @@ async function trips() {
       h += `<button class="cd2${o ? ' on' : ''}${k === today ? ' today' : ''}" data-dk="${k}" ${o ? '' : 'tabindex="-1"'} aria-label="${m + 1}月${d}日">${hl}${cap}<span class="cn">${d}</span>${dot}</button>`;
     }
     $('#calgrid').innerHTML = h;
-    $('#calgrid').querySelectorAll('.cd2').forEach(b => b.onclick = () => goDay(b.dataset.dk));
+    $('#calgrid').querySelectorAll('.cd2').forEach(b => b.onclick = () => { if (marks[b.dataset.dk]) { $('#calgrid').querySelectorAll('.cd2.sel').forEach(x => x.classList.remove('sel')); b.classList.add('sel'); } goDay(b.dataset.dk); });
   };
   const move = k => { let [y, m] = calYM; m += k; if (m < 0) { m = 11; y--; } if (m > 11) { m = 0; y++; } calYM = [y, m]; drawCal(); };
   view.querySelectorAll('[data-mv]').forEach(b => b.onclick = () => move(+b.dataset.mv));
@@ -812,7 +814,7 @@ async function dailyView() {
       <div class="calhead c3"><span class="calsp"></span><span class="calmid"><button class="calnav" data-mv="-1" aria-label="上個月">${icon('back')}</button><button class="calym" id="calym" aria-label="選擇年月"></button><button class="calnav nx" data-mv="1" aria-label="下個月">${icon('back')}</button></span><span class="calsp"></span></div>
       <div class="calgrid wk">${WKS.map(w => `<span>${w}</span>`).join('')}</div>
       <div class="calgrid" id="calgrid"></div>
-      <div class="callegend"><span><i class="lg-dot ring"></i>有打卡</span><span><i class="lg-dot ph"></i>有拍照</span><button class="linkbtn" id="caltoday">回到本月</button></div>
+      <div class="callegend c2"><span><i class="lg-dot ring"></i>有打卡</span><span><i class="lg-dot ph"></i>有拍照</span><span><i class="lg2 ring"></i>今天</span><button class="linkbtn" id="caltoday">回到本月</button></div>
     </section>
     ${timeline.length ? `<div id="dlist" class="mo-list"></div>
       ${days.length ? `<div class="row" style="margin-top:18px"><button class="linkbtn" id="dmv">${icon('trip')}把某幾天搬進旅行包</button></div>` : ''}` : '<p class="empty">還沒有日常打卡。打卡頁的開關在「日常」時打卡，就會出現在這裡。</p>'}
@@ -1706,7 +1708,7 @@ async function kidsView() {
       h += `<button class="cd2${o ? ' on' : ''}${k === today ? ' today' : ''}" data-dk="${k}" ${o ? '' : 'tabindex="-1"'}><span class="cn">${d}</span>${o ? `<span class="kdots">${o.who.slice(0, 3).map(kk => `<i style="background:${colorHex(kk)}"></i>`).join('')}</span>` : ''}</button>`;
     }
     $('#calgrid').innerHTML = h;
-    $('#calgrid').querySelectorAll('.cd2.on').forEach(b => b.onclick = () => flash(b.dataset.dk));
+    $('#calgrid').querySelectorAll('.cd2.on').forEach(b => b.onclick = () => { $('#calgrid').querySelectorAll('.cd2.sel').forEach(x => x.classList.remove('sel')); b.classList.add('sel'); flash(b.dataset.dk); });
   };
   const move = k => { let [y, m] = kidsYM; m += k; if (m < 0) { m = 11; y--; } if (m > 11) { m = 0; y++; } kidsYM = [y, m]; drawCal(); };
   view.querySelectorAll('[data-mv]').forEach(b => b.onclick = () => move(+b.dataset.mv));

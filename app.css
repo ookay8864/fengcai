@@ -1318,3 +1318,16 @@ body:has(.pv) .toast{bottom:calc(env(safe-area-inset-bottom) + 150px)}
 .ck-logo i{position:absolute;right:-1px;bottom:1px;width:12px;height:12px;border-radius:50%;border:2px solid #FFFCF5}
 .ck-logo.spin1 img{animation:ckspin .65s cubic-bezier(.4,1.4,.6,1)}
 @keyframes ckspin{from{transform:rotate(0) scale(1)}50%{transform:rotate(200deg) scale(1.15)}to{transform:rotate(360deg) scale(1)}}
+.top-logo{width:auto;height:auto;flex-shrink:0}
+.top-logo img.logo{width:48px;height:48px}
+.top-logo.spin1 img{animation:ckspin .65s cubic-bezier(.4,1.4,.6,1)}
+
+/* v0.28.3 三頁月曆統一：今天＝淡蜂蜜實心圓；剛點的那天＝蜂蜜色細圈 */
+.cd2.today{color:#B86E00}
+.cd2.today .cn::before{border:0;background:#FFE9A8;width:32px;height:32px;margin:-16px 0 0 -16px}
+.cd.today{color:#B86E00;font-weight:800}
+.cd.today span::before,.cd.has-trip.today span::before{background:#FFE9A8;width:32px;height:32px;margin:-16px 0 0 -16px}
+.lg2.ring::before{border:0;background:#FFE9A8;width:16px;height:16px;left:2px;top:0}
+.cd.sel{outline:none}
+.cd.sel span::after,.cd2.sel .cn::after{content:"";position:absolute;left:50%;top:50%;width:34px;height:34px;margin:-17px 0 0 -17px;border-radius:50%;border:1.5px solid var(--honey,#F7B500);box-sizing:border-box;pointer-events:none}
+.cd2 .cn{position:absolute}
