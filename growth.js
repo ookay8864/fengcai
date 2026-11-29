@@ -36,8 +36,11 @@ function drawIcon(g, info, x, y, size) {
 export async function makeGrowthVideo(photos, info, onProgress = () => {}, opt = {}) {
   const mime = pickMime();
   if (mime == null || !HTMLCanvasElement.prototype.captureStream) throw new Error('這支手機不能在網頁裡做短片');
-  const imgs = [];
-  for (let i = 0; i < photos.length; i++) { imgs.push(await loadImg(photos[i].blob)); onProgress(i / photos.length * 0.3); }
+  // 一張一張讀：只留目前和後面幾張在記憶體裡，照片多也不會閃退
+  const imgs = { length: photos.length }, cache = {};
+  const ensure = i => { if (i < photos.length && !cache[i]) { cache[i] = 'loading'; loadImg(photos[i].blob).then(im => { cache[i] = im; }).catch(() => { cache[i] = null; }); } };
+  for (let i = 0; i < Math.min(4, photos.length); i++) { cache[i] = await loadImg(photos[i].blob); onProgress((i + 1) / 4 * 0.3); }
+  let lastImg = null;
   const per = photos.length > 20 ? 0.3 : photos.length > 8 ? 0.45 : 0.7; // 張數多就切快一點
   const introS = 1.6, outroS = 3.2, total = introS + per * imgs.length + outroS;
   const cv = document.createElement('canvas'); cv.width = W; cv.height = H;
@@ -54,7 +57,10 @@ export async function makeGrowthVideo(photos, info, onProgress = () => {}, opt =
     }
     const k = Math.floor((t - introS) / per);
     if (k < imgs.length) {
-      cover(g, imgs[k], photos[k].focus);
+      for (let j = 1; j <= 3; j++) ensure(k + j);
+      if (k >= 2) delete cache[k - 2];
+      const im = cache[k] instanceof Image ? cache[k] : lastImg;
+      if (im) { cover(g, im, (cache[k] instanceof Image ? photos[k] : {}).focus); lastImg = im; }
       // 下方日期＋第幾次
       const grd = g.createLinearGradient(0, H - 420, 0, H); grd.addColorStop(0, 'rgba(0,0,0,0)'); grd.addColorStop(1, 'rgba(0,0,0,.7)');
       g.fillStyle = grd; g.fillRect(0, H - 420, W, 420);

@@ -573,18 +573,41 @@ async function rtAlbum(id) {
 }
 // 紀錄短片面板（底片拉桿，v0.34.2）：佔四分之三；照片大、底片左右滑；拖黃框兩邊選範圍
 // 「自己選」彈出日期滾輪；音樂點了直接試聽
+// 試聽：用網頁音效播 8 秒（iPhone 靜音時不會出聲，面板上有說明）
 let gsAudio = null;
-const stopPreview = () => { if (gsAudio) { try { gsAudio.src.stop(); } catch (e) {} gsAudio = null; } };
 const preBufs = {};
+const stopPreview = () => { if (gsAudio) { try { gsAudio.src.stop(); } catch (e) {} gsAudio = null; } };
 async function playPreview(kind) {
   stopPreview();
   if (kind === 'none') return;
-  const ac = gsAudio?.ac || playPreview.ac || (playPreview.ac = new (window.AudioContext || window.webkitAudioContext)());
+  const ac = playPreview.ac || (playPreview.ac = new (window.AudioContext || window.webkitAudioContext)());
   try { ac.resume(); } catch (e) {}
   const buf = preBufs[kind] || (preBufs[kind] = await renderMusic(kind, 8));
   const src = ac.createBufferSource(); src.buffer = buf; src.connect(ac.destination); src.start();
-  gsAudio = { src, ac }; src.onended = () => { if (gsAudio && gsAudio.src === src) gsAudio = null; };
+  gsAudio = { src }; src.onended = () => { if (gsAudio && gsAudio.src === src) gsAudio = null; };
 }
+const preparePreviews = () => { ['power', 'bright', 'gentle'].forEach(async k => { if (!preBufs[k]) { try { preBufs[k] = await renderMusic(k, 8); } catch (e) {} } }); };
+// 日期範圍寫法：同月「11 月 5 日 – 30 日」、跨月「11 月 25 日 – 12 月 3 日」、跨年才寫年
+function fmtRange(t0, t1) {
+  const a = new Date(t0), b = new Date(t1), y = a.getFullYear() !== b.getFullYear() || a.getFullYear() !== new Date().getFullYear();
+  const A = `${y ? `${a.getFullYear()} 年 ` : ''}${a.getMonth() + 1} 月 ${a.getDate()} 日`;
+  if (dayKey(t0) === dayKey(t1)) return A;
+  const B = y ? `${b.getFullYear()} 年 ${b.getMonth() + 1} 月 ${b.getDate()} 日` : a.getMonth() === b.getMonth() ? `${b.getDate()} 日` : `${b.getMonth() + 1} 月 ${b.getDate()} 日`;
+  return `${A} – ${B}`;
+}
+// 超過 60 張：平均挑 60 張（手機才跑得動）
+const GROWTH_MAX = 60;
+const evenPick = (arr, n) => arr.length <= n ? arr : Array.from({ length: n }, (_, i) => arr[Math.round(i * (arr.length - 1) / (n - 1))]);
+// 超過上限時怎麼挑：先放精選（每次打卡最多算一張），剩下的名額從其他照片平均挑；照時間排好
+function growthPick(list, n) {
+  if (list.length <= n) return list;
+  const seen = new Set(), stars = [];
+  list.forEach(x => { if (x.star && !seen.has(x.cid)) { seen.add(x.cid); stars.push(x); } });
+  if (stars.length >= n) return evenPick(stars, n);
+  const rest = list.filter(x => !stars.includes(x));
+  return [...stars, ...evenPick(rest, n - stars.length)].sort((p, q) => p.ts - q.ts);
+}
+const starCnt = list => new Set(list.filter(x => x.star).map(x => x.cid)).size;
 function growthSheet(r, cs, ph, y, m, prev) {
   const N = ph.length, inMo = x => { const d = new Date(x.ts); return d.getFullYear() === y && d.getMonth() === m; };
   let a = ph.findIndex(inMo), b = N - 1 - ph.slice().reverse().findIndex(inMo), mode = 'month';
@@ -592,10 +615,10 @@ function growthSheet(r, cs, ph, y, m, prev) {
   const md = t => { const d = new Date(t); return `${d.getMonth() + 1}/${d.getDate()}`; };
   let mus = getSetting('rtMusic') || 'power';
   openSheet(`<div class="gs"><h2 class="h2" style="margin:0">${rIcon(r)}${esc(r.name)}紀錄短片</h2><p class="gs-sub">左右滑看照片，拖黃色框的兩邊選範圍</p>
-    <div class="gs-chips"><button data-gm="month">整個月</button><button data-gm="two">最近 2 週</button><button data-gm="own">自己選</button></div>
+    <div class="gs-chips"><button data-gm="month">整個月</button><button data-gm="week">最近一週</button><button data-gm="own">自己選</button></div>
     <div class="gs-filmw" id="gfw"><div class="gs-film" id="gfilm" style="width:${N * 25}%">${ph.map((x, i) => `<i data-gi="${i}" style="background-image:url(${ou(x.thumb || x.blob)})"><em>${md(x.ts)}</em></i>`).join('')}<div class="gs-hdl" id="ghdl"><b class="l"></b><b class="r"></b></div></div></div>
-    <div class="gs-sum2"><div class="d" id="gr">–</div><div class="n"><div><b id="gc">0</b>去了幾次</div><div><b id="gn">0</b>拍了幾張</div><div><b id="gs">0 秒</b>長度</div></div></div>
-    <p class="gs-lbl">音樂</p><div class="gs-chips gs-mus">${[['power', '💪 動感'], ['bright', '🎵 輕快'], ['gentle', '🌙 溫柔'], ['none', '🔇 不要']].map(([k, n]) => `<button data-mu="${k}" class="${k === mus ? 'on' : ''}">${n}</button>`).join('')}</div>
+    <div class="gs-sum2"><div class="d" id="gr">–</div><div class="gs-cap" id="gcap" hidden></div><div class="n"><div><b id="gc">0</b>去了幾次</div><div><b id="gn">0</b>拍了幾張</div><div><b id="gs">0 秒</b>長度</div></div></div>
+    <p class="gs-lbl">音樂</p><div class="gs-chips gs-mus">${[['power', '💪 動感'], ['bright', '🎵 輕快'], ['gentle', '🌙 溫柔'], ['none', '🔇 不要']].map(([k, n]) => `<button data-mu="${k}" class="${k === mus ? 'on' : ''}">${n}</button>`).join('')}</div><p class="gs-note">點一下可以試聽；iPhone 靜音模式下聽不到試聽（做出來的短片還是有音樂）。</p>
     <button class="btn main gs-go" id="ggo">開始製作</button><p class="muted sm" id="gst" style="text-align:center"></p></div>`);
   sheet.classList.add('gsheet');
   const fw = $('#gfw'), film = $('#gfilm'), hdl = $('#ghdl');
@@ -603,38 +626,60 @@ function growthSheet(r, cs, ph, y, m, prev) {
     if (a > b) [a, b] = [b, a];
     const w = 100 / N; hdl.style.left = `${a * w}%`; hdl.style.width = `${(b - a + 1) * w}%`;
     film.querySelectorAll('i').forEach((el, i) => el.classList.toggle('off', i < a || i > b));
-    const n = b - a + 1, per = n > 20 ? 0.3 : n > 8 ? 0.45 : 0.7;
+    const n0 = b - a + 1, n = Math.min(n0, GROWTH_MAX), per = n > 20 ? 0.3 : n > 8 ? 0.45 : 0.7;
+    const st = starCnt(ph.slice(a, b + 1));
+    $('#gcap').hidden = n0 <= GROWTH_MAX; $('#gcap').textContent = `選了 ${n0} 張，會挑 ${GROWTH_MAX} 張：${st ? `先放 ${Math.min(st, GROWTH_MAX)} 張精選，` : ''}其他平均挑`;
     const f0 = new Date(ph[a].ts), f1 = new Date(ph[b].ts); f0.setHours(0, 0, 0, 0); f1.setHours(23, 59, 59, 999);
     $('#gc').textContent = cs.filter(c => c.ts >= f0.getTime() && c.ts <= f1.getTime()).length;
-    $('#gn').textContent = n; $('#gr').textContent = `${md(ph[a].ts)} – ${md(ph[b].ts)}`; $('#gs').textContent = `${Math.round(1.6 + n * per + 3.2)} 秒`;
+    $('#gn').textContent = n; $('#gr').textContent = fmtRange(ph[a].ts, ph[b].ts); $('#gs').textContent = `${Math.round(1.6 + n * per + 3.2)} 秒`;
     sb.querySelectorAll('[data-gm]').forEach(x => x.classList.toggle('on', x.dataset.gm === mode));
     if (scroll) fw.scrollTo({ left: Math.max(0, film.scrollWidth * a / N - 8), behavior: 'smooth' });
   };
-  // 「自己選」：彈出日期滾輪（只列有照片的日子）
-  const days = []; ph.forEach((x, i) => { const k = dayKey(x.ts); const d = days[days.length - 1]; if (!d || d.k !== k) days.push({ k, ts: x.ts, first: i, last: i }); else d.last = i; });
-  const wheelPick = () => {
-    let fa = days.findIndex(d => d.first <= a && d.last >= a), fb = days.findIndex(d => d.first <= b && d.last >= b);
-    const ov = overlay(`<h2 class="h2" style="margin-top:0;justify-content:center">選日期</h2>
-      <div class="gw"><div><small>從</small><div class="gw-l" id="gwa">${days.map(d => `<div>${md(d.ts)}</div>`).join('')}</div></div><div><small>到</small><div class="gw-l" id="gwb">${days.map(d => `<div>${md(d.ts)}</div>`).join('')}</div></div><i class="gw-band"></i></div>
-      <div class="row" style="justify-content:center"><button class="btn main" data-a="ok">${icon('check')}確定</button><button class="btn" data-a="x">取消</button></div>`);
-    ov.classList.add('gwov');
-    const H = 40, wa = ov.querySelector('#gwa'), wb = ov.querySelector('#gwb');
-    const idx = el => Math.max(0, Math.min(days.length - 1, Math.round(el.scrollTop / H)));
-    const mark = el => { const k = idx(el); el.querySelectorAll('div').forEach((d, i) => d.classList.toggle('on', i === k)); };
-    requestAnimationFrame(() => { wa.scrollTop = Math.max(0, fa) * H; wb.scrollTop = Math.max(0, fb) * H; mark(wa); mark(wb); });
-    [wa, wb].forEach(el => el.addEventListener('scroll', () => mark(el), { passive: true }));
-    ov.onclick = e => {
-      const t = e.target.closest('[data-a]');
-      if (!t && e.target !== ov) return;
-      if (t && t.dataset.a === 'ok') { let i = idx(wa), j = idx(wb); if (i > j) [i, j] = [j, i]; a = days[i].first; b = days[j].last; mode = 'own'; upd(true); }
-      ov.remove();
+  // 「自己選」：跳出月曆，點開始那天、再點結束那天
+  const phDays = new Set(ph.map(x => dayKey(x.ts)));
+  const calPick = () => {
+    let s0 = new Date(ph[a].ts), s1 = new Date(ph[b].ts); s0.setHours(0, 0, 0, 0); s1.setHours(0, 0, 0, 0);
+    let pickingEnd = false, vy = s1.getFullYear(), vm = s1.getMonth();
+    const ov = overlay('<div id="gcal"></div>'); ov.classList.add('gwov');
+    const draw = () => {
+      const first = new Date(vy, vm, 1).getDay(), nd = new Date(vy, vm + 1, 0).getDate(), today = dayKey(Date.now());
+      let h = '<span></span>'.repeat(first);
+      for (let d = 1; d <= nd; d++) {
+        const t = new Date(vy, vm, d).getTime(), k = dayKey(t), inR = s1 && t >= s0.getTime() && t <= s1.getTime();
+        h += `<button class="gc-d${inR ? ' in' : ''}${t === s0.getTime() ? ' s' : ''}${s1 && t === s1.getTime() ? ' e' : ''}${k === today ? ' today' : ''}" data-t="${t}"><span>${d}</span>${phDays.has(k) ? '<i></i>' : ''}</button>`;
+      }
+      const e1 = s1 || s0, t0 = s0.getTime(), t1 = new Date(e1).setHours(23, 59, 59, 999);
+      const nPh = ph.filter(x => x.ts >= t0 && x.ts <= t1).length, nC = cs.filter(c => c.ts >= t0 && c.ts <= t1).length;
+      $('#gcal').innerHTML = `<h2 class="h2" style="margin-top:0;justify-content:center">選日期</h2>
+        <p class="gc-tip">${pickingEnd ? '再點<b>結束</b>那天' : '先點<b>開始</b>那天，再點結束那天'}</p>
+        <div class="gc-h"><button data-mv="-1">${icon('back')}</button><b>${vy} 年 ${vm + 1} 月</b><button data-mv="1" class="nx">${icon('back')}</button></div>
+        <div class="gc-g wk">${WKS.map(w => `<span>${w}</span>`).join('')}</div><div class="gc-g">${h}</div>
+        <div class="gc-res"><b>${fmtRange(t0, e1)}</b><small>${nC} 次・${nPh} 張照片${nPh > GROWTH_MAX ? `（會挑 ${GROWTH_MAX} 張，精選優先）` : ''}・<i class="gc-dot"></i>有照片</small></div>
+        <div class="row" style="justify-content:center"><button class="btn" data-a="x">取消</button><button class="btn main" data-a="ok" ${nPh ? '' : 'disabled'}>${icon('check')}確定</button></div>`;
     };
+    draw();
+    ov.onclick = e => {
+      const mv = e.target.closest('[data-mv]');
+      if (mv) { vm += +mv.dataset.mv; if (vm < 0) { vm = 11; vy--; } if (vm > 11) { vm = 0; vy++; } draw(); return; }
+      const d = e.target.closest('[data-t]');
+      if (d) { const t = new Date(+d.dataset.t); if (!pickingEnd) { s0 = t; s1 = null; pickingEnd = true; } else { if (t < s0) { s1 = s0; s0 = t; } else s1 = t; pickingEnd = false; } draw(); return; }
+      const bt = e.target.closest('[data-a]');
+      if (bt && bt.dataset.a === 'ok') {
+        const e1 = s1 || s0, t0 = s0.getTime(), t1 = new Date(e1).setHours(23, 59, 59, 999);
+        const i0 = ph.findIndex(x => x.ts >= t0), i1 = ph.length - 1 - ph.slice().reverse().findIndex(x => x.ts <= t1);
+        if (i0 < 0 || i1 < i0) { toast('這段時間沒有照片'); return; }
+        a = i0; b = i1; mode = 'own'; upd(true); ov.remove(); return;
+      }
+      if ((bt && bt.dataset.a === 'x') || e.target === ov) ov.remove();
+    };
+    let sx = null; ov.addEventListener('touchstart', e => { sx = e.touches[0].clientX; }, { passive: true });
+    ov.addEventListener('touchend', e => { if (sx == null) return; const dx = e.changedTouches[0].clientX - sx; sx = null; if (Math.abs(dx) > 60) { vm += dx < 0 ? 1 : -1; if (vm < 0) { vm = 11; vy--; } if (vm > 11) { vm = 0; vy++; } draw(); } });
   };
   sb.querySelectorAll('[data-gm]').forEach(x => x.onclick = () => {
-    if (x.dataset.gm === 'own') return wheelPick();
+    if (x.dataset.gm === 'own') return calPick();
     mode = x.dataset.gm;
     if (mode === 'month') { const i = ph.findIndex(inMo); if (i >= 0) { a = i; b = N - 1 - ph.slice().reverse().findIndex(inMo); } }
-    else if (mode === 'two') { const t = Date.now() - 14 * 864e5, i = ph.findIndex(p => p.ts >= t); if (i >= 0) { a = i; b = N - 1; } else toast('最近 2 週沒有照片'); }
+    else if (mode === 'week') { const t = new Date(Date.now() - 6 * 864e5).setHours(0, 0, 0, 0), i = ph.findIndex(p => p.ts >= t); if (i >= 0) { a = i; b = N - 1; } else toast('最近一週沒有照片'); }
     upd(true);
   });
   // 拖拉：按在黃框兩邊附近＝拉範圍；其他地方＝左右滑底片
@@ -651,17 +696,18 @@ function growthSheet(r, cs, ph, y, m, prev) {
   film.addEventListener('pointerup', () => { drag = null; });
   upd(true);
   // 音樂：點了就選定並直接播大約 8 秒
+  preparePreviews();
   sb.querySelectorAll('[data-mu]').forEach(x => x.onclick = () => { mus = x.dataset.mu; setSetting('rtMusic', mus); sb.querySelectorAll('[data-mu]').forEach(y => y.classList.toggle('on', y === x)); playPreview(mus).catch(() => {}); });
   $('#ggo').onclick = async () => {
     stopPreview();
     const bt = $('#ggo'); bt.disabled = true;
     // iPhone 要在按下去的當下打開聲音
     let ac = null; if (mus !== 'none') { try { ac = new (window.AudioContext || window.webkitAudioContext)(); ac.resume(); } catch (e) {} }
-    const sel = ph.slice(a, b + 1), from = new Date(ph[a].ts), to = new Date(ph[b].ts); from.setHours(0, 0, 0, 0); to.setHours(23, 59, 59, 999);
+    const sel = growthPick(ph.slice(a, b + 1), GROWTH_MAX), from = new Date(ph[a].ts), to = new Date(ph[b].ts); from.setHours(0, 0, 0, 0); to.setHours(23, 59, 59, 999);
     const count = cs.filter(c => c.ts >= from.getTime() && c.ts <= to.getTime()).length;
     const whole = mode === 'month';
     try {
-      const out = await makeGrowthVideo(sel.map(x => ({ blob: x.blob, ts: x.ts, focus: x.focus })), { title: r.name, e: r.e, count, photos: sel.length, prev: null, label: whole ? `${y} 年 ${m + 1} 月` : `${md(ph[a].ts)} – ${md(ph[b].ts)}`, span: whole ? '這個月' : '這段時間' }, p => { $('#gst').textContent = `製作中… ${Math.round(p * 100)}%（請不要切到別的 App）`; }, { music: mus, ac });
+      const out = await makeGrowthVideo(sel.map(x => ({ blob: x.blob, ts: x.ts, focus: x.focus })), { title: r.name, e: r.e, count, photos: b - a + 1, prev: null, label: whole ? `${y} 年 ${m + 1} 月` : fmtRange(ph[a].ts, ph[b].ts), span: whole ? '這個月' : '這段時間' }, p => { $('#gst').textContent = `製作中… ${Math.round(p * 100)}%（請不要切到別的 App）`; }, { music: mus, ac });
       const file = new File([out.blob], `蜂采-${r.name}-${from.getMonth() + 1}${String(from.getDate()).padStart(2, '0')}-${to.getMonth() + 1}${String(to.getDate()).padStart(2, '0')}.${out.ext}`, { type: out.blob.type });
       const u = ou(out.blob);
       openSheet(`<div class="gs"><h2 class="h2" style="margin-top:0">${rIcon(r)}${esc(r.name)}紀錄短片</h2><video src="${u}" controls playsinline autoplay style="width:100%;max-height:55vh;border-radius:14px;background:#000"></video>
