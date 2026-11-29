@@ -398,7 +398,7 @@ function goSmallKid(btn) {
   const k = sk[i]; if (sk.length > 1) setSetting('ckKidIdx', String((i + 1) % sk.length));
   btn.classList.add('spin1');
   const base = location.href.replace(/[?#].*$/, '').replace(/[^/]*$/, '');
-  setTimeout(() => { location.href = kidUrl(base, k); }, 650);
+  setTimeout(() => { location.href = kidUrl(base, k); }, 720);
 }
 function pickPlace(pos, list) {
   const L = list.slice(0, 15);

@@ -1316,11 +1316,11 @@ body:has(.pv) .toast{bottom:calc(env(safe-area-inset-bottom) + 150px)}
 .ck-logo{position:relative;width:40px;height:40px;border:0;background:transparent;padding:0;cursor:pointer;-webkit-tap-highlight-color:transparent}
 .ck-logo img{width:40px;height:40px;display:block}
 .ck-logo i{position:absolute;right:-1px;bottom:1px;width:12px;height:12px;border-radius:50%;border:2px solid #FFFCF5}
-.ck-logo.spin1 img{animation:ckspin .65s cubic-bezier(.4,1.4,.6,1)}
-@keyframes ckspin{from{transform:rotate(0) scale(1)}50%{transform:rotate(200deg) scale(1.15)}to{transform:rotate(360deg) scale(1)}}
+.ck-logo.spin1 img{animation:ckspin .7s ease-in-out}
+@keyframes ckspin{0%{transform:perspective(300px) rotateY(0) scale(1)}50%{transform:perspective(300px) rotateY(180deg) scale(1.15)}100%{transform:perspective(300px) rotateY(360deg) scale(1)}}
 .top-logo{width:auto;height:auto;flex-shrink:0}
 .top-logo img.logo{width:48px;height:48px}
-.top-logo.spin1 img{animation:ckspin .65s cubic-bezier(.4,1.4,.6,1)}
+.top-logo.spin1 img{animation:ckspin .7s ease-in-out}
 
 /* v0.28.3 三頁月曆統一：今天＝淡蜂蜜實心圓；剛點的那天＝蜂蜜色細圈 */
 .cd2.today{color:#B86E00}
