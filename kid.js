@@ -74,7 +74,7 @@ async function idle() {
     </section>
     <div id="kdue"></div>
     <button class="kfuture" id="kcap"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.5l8 4.6v9.8l-8 4.6-8-4.6V7.1z" fill="var(--cap-wax)" stroke="var(--cap-rim)" stroke-width="1.6"/></svg>給未來的自己</button>
-    ${big ? '' : '<a class="kadult" href="index.html">大人頁面</a>'}`;
+    ${big ? '' : '<a class="kadult" href="index.html?back=1">大人頁面</a>'}`;
   $('#stamp').onclick = go;
   $('#kme').onclick = () => (big ? meMenu() : book());
   $('#book').onclick = book;

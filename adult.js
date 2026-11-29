@@ -2221,8 +2221,9 @@ await loadBee();
 // 都先回到「打卡」首頁再跳出打卡面板，不管上次停在哪一頁
 const qs = params.has('demo') ? '?demo=1' : '';
 if (location.hash && location.hash !== '#') history.replaceState(null, '', location.pathname + qs);
-else if (params.has('tap')) history.replaceState(null, '', location.pathname + qs);
-route().then(() => startCheckin());
+else if (params.has('tap') || params.has('back')) history.replaceState(null, '', location.pathname + qs);
+// 從孩子頁按「大人頁面」回來（?back=1）：停在打卡首頁，不自動跳出打卡面板
+if (params.has('back')) route(); else route().then(() => startCheckin());
 // 放在背景超過 3 分鐘再回來（例如太久沒打開、切到別的 App 再回來）：也回到打卡
 // 正在補照片、做明信片／短片、封時光蜂巢時不打斷
 let hiddenAt = null;
