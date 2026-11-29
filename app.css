@@ -1509,3 +1509,20 @@ span.calym{cursor:default}
 .gs-sum b{display:block;font-size:18px;color:var(--honey-deep,#B86E00)}
 .gs-go{width:100%;background:#3a2a10!important;color:#fff!important}
 .rt-lgo{display:inline-block;width:8px;height:8px;border-radius:50%;border:1.5px solid var(--honey-deep,#B86E00);box-sizing:border-box}
+
+/* ===== v0.34.0 例行圖示（自己挑或蜂巢徽章）、標題置中、月份小字可點 ===== */
+.r-hex{display:inline-grid;place-items:center;width:1.35em;height:1.5em;background:#F5A623;color:#fff;font-weight:900;font-size:.8em;line-height:1;clip-path:polygon(50% 0,100% 25%,100% 75%,50% 100%,0 75%,0 25%);vertical-align:-.25em;margin-right:.15em}
+.r-emo{margin-right:.15em}
+.r-hex.sm{font-size:.75em}
+.rt-ln{display:inline-flex;align-items:center;margin-left:8px;font-weight:800;font-size:1.08em;color:var(--honey-deep,#B86E00);cursor:pointer;white-space:nowrap}
+.rt-ln::after{content:"›";margin-left:2px}
+.rt-hdr{display:grid;grid-template-columns:1fr auto 1fr;align-items:center;margin:4px 0 2px}
+.rt-hdr .back{margin:0}.rt-hdr .topsearch{justify-self:end;margin:0}
+.rt-t{margin:0;font:900 22px var(--font);display:flex;align-items:center;gap:4px;white-space:nowrap}
+.rt-icons{display:grid;grid-template-columns:repeat(7,1fr);gap:6px;margin:6px 0 12px}
+.rt-icons button{aspect-ratio:1;border:1.5px solid var(--line,#eadfc8);border-radius:12px;background:#fff;font-size:22px;padding:0;display:grid;place-items:center}
+.rt-icons button.on{border-color:#F5A623;background:#FFE9A8}
+.rt-icons .r-hex{font-size:16px;margin:0}
+.rt-e .r-hex{font-size:20px}
+.pv-cap{position:absolute;top:calc(env(safe-area-inset-top) + 14px);left:60px;right:60px;margin:0;text-align:center;color:#fff;z-index:3;line-height:1.3}
+.pv-cap b{display:block;font-size:17px}.pv-cap small{color:#ddd;font-size:12.5px}.pv-cap i{display:block;font-style:normal;font-size:11.5px;color:#bbb}

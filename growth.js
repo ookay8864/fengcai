@@ -38,7 +38,7 @@ export async function makeGrowthVideo(photos, info, onProgress = () => {}) {
     g.fillStyle = '#16130f'; g.fillRect(0, 0, W, H);
     g.textAlign = 'center'; g.textBaseline = 'middle';
     if (t < introS) {
-      g.fillStyle = HONEY; g.font = font(900, 150); g.fillText(info.e || '🔁', W / 2, H / 2 - 220);
+      g.fillStyle = HONEY; g.font = font(900, 150); g.fillText(info.e || [...info.title][0], W / 2, H / 2 - 220);
       g.fillStyle = '#fff'; g.font = font(900, 96); g.fillText(info.label, W / 2, H / 2 - 30);
       g.fillStyle = '#bbb'; g.font = font(700, 60); g.fillText(`${info.title}成長紀錄`, W / 2, H / 2 + 80);
       return;

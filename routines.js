@@ -8,11 +8,16 @@ import { uid } from './ui.js';
 import { distM } from './geo.js';
 
 export const ROUTINE_KINDS = [{ name: '健身', e: '🏋️' }, { name: '補習', e: '📚' }, { name: '上班', e: '💼' }, { name: '上學', e: '🏫' }, { name: '運動課', e: '⚽' }];
+// 自己取名時可以挑的圖示；不挑＝蜂巢徽章（蜂蜜色六角形＋名字第一個字）
+export const ROUTINE_ICONS = ['🏠', '🏋️', '📚', '💼', '🏫', '⚽', '🏊', '🎹', '🎨', '🧘', '🛒', '☕'];
+const escH = t => String(t ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+// 例行的圖示（HTML）：有挑圖示就用；沒有（或舊的 🔁）就用蜂巢徽章
+export const rIcon = (r, cls = '') => (r.e && r.e !== '🔁' ? `<span class="r-emo ${cls}">${r.e}</span>` : `<span class="r-hex ${cls}">${escH([...(r.name || '?')][0])}</span>`);
 export const ROUTINE_R = 120; // 幾公尺內算同一個例行地點
 const KEY = 'fc-routines';
 export function getRoutines() { try { return JSON.parse(localStorage.getItem(KEY) || '[]'); } catch (e) { return []; } }
 function save(list) { try { localStorage.setItem(KEY, JSON.stringify(list)); } catch (e) {} }
-export function addRoutine({ name, e, lat, lng, place }) { const r = { id: uid(), name, e: e || '🔁', lat, lng, place: place || '' }; save([...getRoutines(), r]); return r; }
+export function addRoutine({ name, e, lat, lng, place }) { const r = { id: uid(), name, e: e || '', lat, lng, place: place || '' }; save([...getRoutines(), r]); return r; }
 export function updateRoutine(r) { save(getRoutines().map(x => (x.id === r.id ? { ...x, ...r } : x))); }
 export function removeRoutine(id) { save(getRoutines().filter(x => x.id !== id)); }
 // 這次打卡是不是在某個例行地點：地點名稱一模一樣才算（v0.31.3，附近的餐廳不會被誤判）
