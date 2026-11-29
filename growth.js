@@ -58,7 +58,7 @@ export async function makeGrowthVideo(photos, info, onProgress = () => {}) {
     }
     // 片尾：這個月幾次
     g.fillStyle = HONEY; g.font = font(900, 260); g.fillText(`${info.count}`, W / 2, H / 2 - 160);
-    g.fillStyle = '#fff'; g.font = font(900, 84); g.fillText(`這個月${info.title} ${info.count} 次`, W / 2, H / 2 + 60);
+    g.fillStyle = '#fff'; g.font = font(900, 84); g.fillText(`${info.span || '這個月'}${info.title} ${info.count} 次`, W / 2, H / 2 + 60);
     if (info.prev != null) {
       const d = info.count - info.prev;
       g.fillStyle = '#ccc'; g.font = font(700, 56);

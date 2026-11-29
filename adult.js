@@ -329,7 +329,7 @@ function bindModeBar() {
 
 // ---------- 打卡流程 ----------
 let activeRec = null;
-function openSheet(html) { sb.innerHTML = html; sheet.classList.remove('ck'); sheet.hidden = false; document.body.classList.add('noscroll'); }
+function openSheet(html) { sb.innerHTML = html; sheet.classList.remove('ck', 'gsheet'); sheet.hidden = false; document.body.classList.add('noscroll'); }
 // 打卡面板：只佔畫面三分之二；點上面暗的地方、按 ✕、或往下拉都可以關掉
 function openCk(html) { openSheet(html); sheet.classList.add('ck'); }
 sheet.addEventListener('click', e => { if (e.target === sheet && sheet.classList.contains('ck')) closeSheet(); });
@@ -342,7 +342,7 @@ sheet.addEventListener('click', e => { if (e.target === sheet && sheet.classList
 }
 async function closeSheet() {
   if (activeRec) { try { await activeRec.stop(); } catch (e) {} activeRec = null; }
-  sheet.hidden = true; sheet.classList.remove('ck'); sb.innerHTML = ''; document.body.classList.remove('noscroll');
+  sheet.hidden = true; sheet.classList.remove('ck', 'gsheet'); sb.innerHTML = ''; document.body.classList.remove('noscroll');
   rerender();
 }
 $('#sheetx').onclick = closeSheet;
@@ -512,40 +512,56 @@ async function rtAlbum(id) {
   const wk = t => Math.floor((t - new Date(2020, 0, 6).getTime()) / (7 * 864e5)), ws = new Set(cs.map(c => wk(c.ts)));
   let streak = 0, w = wk(Date.now()); if (!ws.has(w)) w--; // 這週還沒去不算斷
   while (ws.has(w)) { streak++; w--; }
-  // 月曆
-  const first = new Date(y, m, 1).getDay(), n = new Date(y, m + 1, 0).getDate();
+  // 月曆（和日常、旅行包、孩子同一個大小）：有照片＝格子裡放照片；有去沒拍＝數字下空心小圓；今天＝淡蜂蜜圓
+  const first = new Date(y, m, 1).getDay(), n = new Date(y, m + 1, 0).getDate(), todayK = dayKey(Date.now());
   const dayPh = {}, dayGo = {};
-  moCs.forEach(c => { dayGo[new Date(c.ts).getDate()] = true; });
+  moCs.forEach(c => { dayGo[new Date(c.ts).getDate()] = c; });
   moPh.forEach(x => { const d = new Date(x.ts).getDate(); if (!dayPh[d]) dayPh[d] = x; });
   let cal = '<span></span>'.repeat(first);
-  for (let d = 1; d <= n; d++) cal += dayPh[d] ? `<button class="rtc ph" data-rp="${dayPh[d].id}"><img src="${ou(dayPh[d].thumb || dayPh[d].blob)}" alt=""><i>${d}</i></button>` : `<span class="rtc${dayGo[d] ? ' go' : ''}"><i>${d}</i></span>`;
-  // 有資料的月份（最近 6 個）
-  const mos = [...new Set(cs.map(c => { const d = new Date(c.ts); return `${d.getFullYear()}-${d.getMonth()}`; }))].reverse().slice(0, 6);
-  if (!mos.includes(`${y}-${m}`)) mos.unshift(`${y}-${m}`);
+  for (let d = 1; d <= n; d++) {
+    const k = `${y}-${m + 1}-${d}`, p = dayPh[d], go = dayGo[d];
+    cal += `<button class="cd2 rtd${go ? ' on' : ''}${p ? ' rph' : go ? ' rgo' : ''}${k === todayK ? ' today' : ''}" ${p ? `data-rp="${p.id}"` : go ? `data-rday="${d}"` : 'tabindex="-1"'}>${p ? `<img src="${ou(p.thumb || p.blob)}" alt=""${fpos(p)}>` : ''}<span class="cn">${d}</span></button>`;
+  }
   // 比一比：第一張 vs 最新一張（可以換）
   if (!rtAlbum.cmp || rtAlbum.cmp.id !== id) rtAlbum.cmp = { id, a: ph[0]?.id, b: ph[ph.length - 1]?.id };
   const A = ph.find(x => x.id === rtAlbum.cmp.a) || ph[0], B = ph.find(x => x.id === rtAlbum.cmp.b) || ph[ph.length - 1];
-  // 每一次：日期時間＋那天的照片（新的在上面）
-  const visits = moCs.slice().reverse().map(c => { const ps = moPh.filter(x => x.cid === c.id); return `<div class="rt-visit"><a class="rt-vd" href="#c/${c.id}"><b>${new Date(c.ts).getDate()}</b><span>週${'日一二三四五六'[new Date(c.ts).getDay()]} ${fmtTime(c.ts)}</span></a><div class="rt-vph">${ps.map(x => `<button data-rp="${x.id}"><img src="${ou(x.thumb || x.blob)}" alt=""${fpos(x)}></button>`).join('') || `<a class="rt-vadd" href="#c/${c.id}">${icon('camera')}加照片</a>`}</div></div>`; }).join('');
+  // 時間軸（和日常一樣）：新的在上面
+  const tlRow = c => { const ps = ph.filter(x => x.cid === c.id), d = new Date(c.ts); return `<div class="tl-row" data-rv="${d.getDate()}"><div class="tl-date"><b>${d.getDate()}</b><span>週${'日一二三四五六'[d.getDay()]}</span></div><div class="tl-daycard"><a class="rt-tlh" href="#c/${c.id}"><b>${fmtTime(c.ts)}</b><span>${esc(cleanName(c.placeName))}</span>${c.note ? `<em>${esc(c.note.slice(0, 30))}</em>` : ''}</a>${ps.length ? `<div class="rt-vph">${ps.map(x => `<button data-rp="${x.id}"><img src="${ou(x.thumb || x.blob)}" alt=""${fpos(x)}></button>`).join('')}</div>` : `<a class="rt-vadd" href="#c/${c.id}">${icon('camera')}加照片</a>`}</div></div>`; };
   view.innerHTML = `<a class="back" href="#daily">${icon('back')}日常</a>
-    <h1 class="h1">${r.e} ${esc(r.name)}</h1><p class="muted sm" style="margin-top:-6px">${esc(cleanName(r.place))}</p>
+    <div class="row between" style="margin-top:4px"><h1 class="h1" style="margin:0">${r.e} ${esc(r.name)}</h1><span class="topright"><button class="topsearch" id="rsrch" aria-label="搜尋">${icon('search')}</button></span></div>
+    <div class="srchbar" id="rbar" hidden><span>${icon('search')}</span><input id="rq" type="search" placeholder="搜尋備註，例如：腿、跑步" autocomplete="off"><button class="linkbtn" id="rqx">取消</button></div>
+    <div id="rres"></div>
+    <div id="rmain">
     <section class="calbox">
       <div class="calhead c3"><span class="calsp"></span><span class="calmid"><button class="calnav" data-rmv="-1" aria-label="上個月">${icon('back')}</button><span class="calym">${y} 年 ${m + 1} 月</span><button class="calnav nx" data-rmv="1" aria-label="下個月">${icon('back')}</button></span><span class="calsp"></span></div>
-      <div class="rt-cal">${'日一二三四五六'.split('').map(w => `<span class="w">${w}</span>`).join('')}${cal}</div>
-      <div class="callegend c2"><span><i class="lg-dot ph"></i>有照片</span><span><i class="lg-dot ring"></i>有去沒拍</span></div>
+      <div class="calgrid wk">${WKS.map(w => `<span>${w}</span>`).join('')}</div>
+      <div class="calgrid c2">${cal}</div>
+      <div class="callegend c2"><span><i class="rt-lgo"></i>有去沒拍</span></div>
     </section>
     <div class="rt-nums"><div><b>${moCs.length}</b>去了幾次</div><div><b>${moPh.length}</b>拍了幾張</div><div><b>${streak}</b>連續幾週</div></div>
-    <button class="btn main" id="rtvid" style="width:100%;margin-top:12px" ${moPh.length ? '' : 'disabled'}>🎬 做 ${m + 1} 月成長短片${moPh.length ? `（${moPh.length} 張）` : '（這個月還沒有照片）'}</button>
-    <p class="muted sm" id="rtvst"></p>
-    ${moCs.length ? `<div class="rt-visits">${visits}</div>` : `<p class="empty">${m + 1} 月沒有去${esc(r.name)}。</p>`}
+    <button class="btn main" id="rtvid" style="width:100%;margin-top:12px" ${ph.length ? '' : 'disabled'}>🎬 做紀錄短片</button>
+    ${moCs.length ? `<div class="tl-rows rt-tl">${moCs.slice().reverse().map(tlRow).join('')}</div>` : `<p class="empty">${m + 1} 月沒有去${esc(r.name)}。</p>`}
     ${ph.length >= 2 ? `<h2 class="h2">比一比</h2>
     <div class="rt-cmp"><button data-cmp="a"><img src="${ou(A.thumb || A.blob)}" alt=""${fpos(A)}><span>${fmtDate(A.ts).replace(/ 週.$/, '')}${A === ph[0] ? '・第一張' : ''}</span></button><button data-cmp="b"><img src="${ou(B.thumb || B.blob)}" alt=""${fpos(B)}><span>${fmtDate(B.ts).replace(/ 週.$/, '')}${B === ph[ph.length - 1] ? '・最新' : ''}</span></button></div>
     <p class="muted sm">點任一張可以換成別天的照片。</p>` : ''}
-    <div class="rt-lock">🔒 ${esc(r.name)}的照片只存在這支手機，只出現在這一頁：不會放進明信片、旅行短片和孩子頁，也不會傳給別人。</div>`;
+    <div class="rt-lock">🔒 ${esc(r.name)}的照片只存在這支手機，只出現在這一頁：不會放進明信片、旅行短片和孩子頁，也不會傳給別人。</div>
+    </div>`;
   view.querySelectorAll('[data-rmv]').forEach(bt => bt.onclick = () => { let yy = y, mm = m + +bt.dataset.rmv; if (mm < 0) { mm = 11; yy--; } if (mm > 11) { mm = 0; yy++; } rtYM = { id, y: yy, m: mm }; rerender(); });
   let sx = null; const cb = view.querySelector('.calbox');
   cb.addEventListener('touchstart', e => { sx = e.touches[0].clientX; }, { passive: true });
   cb.addEventListener('touchend', e => { if (sx == null) return; const dx = e.changedTouches[0].clientX - sx; sx = null; if (Math.abs(dx) > 50) view.querySelector(`[data-rmv="${dx < 0 ? 1 : -1}"]`).click(); });
+  // 點月曆上有去沒拍的那天：捲到時間軸那一天
+  view.querySelectorAll('[data-rday]').forEach(bt => bt.onclick = () => { const row = view.querySelector(`.rt-tl [data-rv="${bt.dataset.rday}"]`); if (row) revealFlash(row, row.querySelector('.tl-daycard')); });
+  // 搜尋備註和地名（全部月份）
+  const doS = q => {
+    q = norm(q.trim()); $('#rmain').hidden = !!q;
+    if (!q) { $('#rres').innerHTML = ''; return; }
+    const hit = cs.filter(c => norm(c.note).includes(q) || norm(c.placeName).includes(q)).reverse();
+    $('#rres').innerHTML = hit.length ? `<div class="dsh-list">${hit.map(c => `<a class="tn-stop" href="#c/${c.id}"><span class="dstop-dot"></span><span class="tn-tm">${fmtDate(c.ts).replace(/ 週.$/, '')} ${fmtTime(c.ts)}</span><b>${esc((c.note || cleanName(c.placeName)).slice(0, 40))}</b></a>`).join('')}</div>` : '<p class="empty">找不到。打卡後在那一站寫備註，就能搜尋到。</p>';
+  };
+  $('#rsrch').onclick = () => { const bar = $('#rbar'); bar.hidden = !bar.hidden; if (!bar.hidden) $('#rq').focus(); else { $('#rq').value = ''; doS(''); } };
+  $('#rq').oninput = e => doS(e.target.value);
+  $('#rqx').onclick = () => { $('#rq').value = ''; doS(''); $('#rbar').hidden = true; };
   view.querySelectorAll('[data-rp]').forEach(b => b.onclick = () => { const x = moPh.find(p => p.id === b.dataset.rp); viewer(x, moPh); });
   view.querySelectorAll('[data-cmp]').forEach(b => b.onclick = () => {
     const side = b.dataset.cmp;
@@ -553,19 +569,58 @@ async function rtAlbum(id) {
     $('#pkx').onclick = closeSheet;
     sb.querySelectorAll('[data-pk]').forEach(k => k.onclick = async () => { rtAlbum.cmp[side] = k.dataset.pk; await closeSheet(); rerender(); });
   });
-  $('#rtvid').onclick = async () => {
-    const bt = $('#rtvid'); bt.disabled = true;
+  $('#rtvid').onclick = () => growthSheet(r, cs, ph, y, m, prev);
+}
+// 紀錄短片面板（底片拉桿）：照片排成一條底片，拉兩個把手選範圍；快捷鍵：整個月、最近 2 週、自己選
+function growthSheet(r, cs, ph, y, m, prev) {
+  const N = ph.length, inMo = x => { const d = new Date(x.ts); return d.getFullYear() === y && d.getMonth() === m; };
+  let a = ph.findIndex(inMo), b = N - 1 - ph.slice().reverse().findIndex(inMo), mode = 'month';
+  if (a < 0) { a = 0; b = N - 1; mode = 'own'; }
+  const md = t => { const d = new Date(t); return `${d.getMonth() + 1}/${d.getDate()}`; };
+  openSheet(`<div class="gs"><h2 class="h2" style="margin:0">🎬 ${esc(r.name)}紀錄短片</h2><p class="gs-sub">拖拉黃色框的兩邊，選要放進短片的照片</p>
+    <div class="gs-chips"><button data-gm="month">整個月</button><button data-gm="two">最近 2 週</button><button data-gm="own">自己選</button></div>
+    <div class="gs-film" id="gfilm">${ph.map((x, i) => `<i data-gi="${i}" style="background-image:url(${ou(x.thumb || x.blob)})"></i>`).join('')}<div class="gs-hdl" id="ghdl"><b class="l"></b><b class="r"></b></div></div>
+    <div class="gs-tick"><span>${md(ph[0].ts)}</span><span>${md(ph[N - 1].ts)}</span></div>
+    <div class="gs-sum"><div><b id="gn">0</b>張照片</div><div><b id="gr">–</b>範圍</div><div><b id="gs">0 秒</b>長度</div></div>
+    <button class="btn main gs-go" id="ggo">開始製作</button><p class="muted sm" id="gst" style="text-align:center"></p></div>`);
+  sheet.classList.add('gsheet');
+  const film = $('#gfilm'), hdl = $('#ghdl');
+  const upd = () => {
+    if (a > b) [a, b] = [b, a];
+    const w = 100 / N; hdl.style.left = `${a * w}%`; hdl.style.width = `${(b - a + 1) * w}%`;
+    film.querySelectorAll('i').forEach((el, i) => el.classList.toggle('off', i < a || i > b));
+    const n = b - a + 1, per = n > 20 ? 0.3 : n > 8 ? 0.45 : 0.7;
+    $('#gn').textContent = n; $('#gr').textContent = `${md(ph[a].ts)} – ${md(ph[b].ts)}`; $('#gs').textContent = `${Math.round(1.6 + n * per + 3.2)} 秒`;
+    sb.querySelectorAll('[data-gm]').forEach(x => x.classList.toggle('on', x.dataset.gm === mode));
+  };
+  sb.querySelectorAll('[data-gm]').forEach(x => x.onclick = () => {
+    mode = x.dataset.gm;
+    if (mode === 'month') { const i = ph.findIndex(inMo); if (i >= 0) { a = i; b = N - 1 - ph.slice().reverse().findIndex(inMo); } }
+    else if (mode === 'two') { const t = Date.now() - 14 * 864e5, i = ph.findIndex(p => p.ts >= t); if (i >= 0) { a = i; b = N - 1; } else toast('最近 2 週沒有照片'); }
+    upd();
+  });
+  // 拖拉：靠近哪個把手就動哪個
+  const idxAt = cx => { const rc = film.getBoundingClientRect(); return Math.max(0, Math.min(N - 1, Math.floor((cx - rc.left) / rc.width * N))); };
+  let drag = null;
+  film.addEventListener('pointerdown', e => { const i = idxAt(e.clientX); drag = Math.abs(i - a) <= Math.abs(i - b) ? 'a' : 'b'; if (drag === 'a') a = i; else b = i; mode = 'own'; upd(); film.setPointerCapture(e.pointerId); });
+  film.addEventListener('pointermove', e => { if (!drag) return; const i = idxAt(e.clientX); if (drag === 'a') a = Math.min(i, b); else b = Math.max(i, a); upd(); });
+  film.addEventListener('pointerup', () => { drag = null; });
+  upd();
+  $('#ggo').onclick = async () => {
+    const bt = $('#ggo'); bt.disabled = true;
+    const sel = ph.slice(a, b + 1), from = new Date(ph[a].ts), to = new Date(ph[b].ts); from.setHours(0, 0, 0, 0); to.setHours(23, 59, 59, 999);
+    const count = cs.filter(c => c.ts >= from.getTime() && c.ts <= to.getTime()).length;
+    const whole = mode === 'month';
     try {
-      const out = await makeGrowthVideo(moPh.map(x => ({ blob: x.blob, ts: x.ts, focus: x.focus })), { title: r.name, e: r.e, count: moCs.length, prev, label: `${y} 年 ${m + 1} 月` }, p => { $('#rtvst').textContent = `製作中… ${Math.round(p * 100)}%（請不要切到別的 App）`; });
-      $('#rtvst').textContent = '做好了！';
-      const file = new File([out.blob], `蜂采-${r.name}-${y}${String(m + 1).padStart(2, '0')}.${out.ext}`, { type: out.blob.type });
+      const out = await makeGrowthVideo(sel.map(x => ({ blob: x.blob, ts: x.ts, focus: x.focus })), { title: r.name, e: r.e, count, prev: whole ? prev : null, label: whole ? `${y} 年 ${m + 1} 月` : `${md(ph[a].ts)} – ${md(ph[b].ts)}`, span: whole ? '這個月' : '這段時間' }, p => { $('#gst').textContent = `製作中… ${Math.round(p * 100)}%（請不要切到別的 App）`; });
+      const file = new File([out.blob], `蜂采-${r.name}-${from.getMonth() + 1}${String(from.getDate()).padStart(2, '0')}-${to.getMonth() + 1}${String(to.getDate()).padStart(2, '0')}.${out.ext}`, { type: out.blob.type });
       const u = ou(out.blob);
-      openSheet(`<h2 class="h2" style="margin-top:0">${r.e} ${m + 1} 月${esc(r.name)}成長短片</h2><video src="${u}" controls playsinline autoplay muted style="width:100%;max-height:60vh;border-radius:14px;background:#000"></video>
-        <div class="row"><button class="btn main" id="vsv">${icon('check')}儲存／分享</button><button class="btn sm" id="vx">關閉</button></div>`);
+      openSheet(`<div class="gs"><h2 class="h2" style="margin-top:0">${r.e} ${esc(r.name)}紀錄短片</h2><video src="${u}" controls playsinline autoplay muted style="width:100%;max-height:60vh;border-radius:14px;background:#000"></video>
+        <div class="row"><button class="btn main" id="vsv">${icon('check')}儲存／分享</button><button class="btn sm" id="vx">關閉</button></div></div>`);
+      sheet.classList.add('gsheet');
       $('#vx').onclick = closeSheet;
-      $('#vsv').onclick = async () => { try { if (navigator.canShare?.({ files: [file] })) await navigator.share({ files: [file] }); else { const a = document.createElement('a'); a.href = u; a.download = file.name; a.click(); } } catch (e) { if (e.name !== 'AbortError') toast('無法分享：' + e.message); } };
-    } catch (e) { console.error(e); $('#rtvst').textContent = '製作失敗：' + e.message; }
-    bt.disabled = false;
+      $('#vsv').onclick = async () => { try { if (navigator.canShare?.({ files: [file] })) await navigator.share({ files: [file] }); else { const el = document.createElement('a'); el.href = u; el.download = file.name; el.click(); } } catch (e) { if (e.name !== 'AbortError') toast('無法分享：' + e.message); } };
+    } catch (e) { console.error(e); $('#gst').textContent = '製作失敗：' + e.message; bt.disabled = false; }
   };
 }
 // 設定 →「新增例行地點」：從最近的日常打卡挑一個地方
@@ -946,7 +1001,7 @@ async function dailyView() {
   const rtMo = {}; rcs.forEach(c => { const d = new Date(c.ts), mk = `${d.getFullYear()}-${d.getMonth()}`; (rtMo[mk] = rtMo[mk] || []).push(c); });
   for (const mk of Object.keys(rtMo)) if (!months.find(m => m.mk === mk)) { const [y, mm] = mk.split('-').map(Number); months.push({ mk, y, m: mm, items: [] }); }
   months.sort((a, b) => (b.y - a.y) || (b.m - a.m));
-  const rtRow = mo => { const g = rtSum(rtMo[mo.mk] || []); return g.length ? `<div class="rt-row"><span>🔁 這個月例行</span>${g.map(x => `<button class="rt-chip" data-rtid="${x.r.id}" data-rty="${mo.y}" data-rtm="${mo.m}">${x.r.e} ${esc(x.r.name)} <b>${x.n}</b> 次 ›</button>`).join('')}</div>` : ''; };
+  const rtRow = mo => { const g = rtSum(rtMo[mo.mk] || []); return g.length ? `<div class="rt-line"><span>例行</span>${g.map(x => `<button class="rt-ln" data-rtid="${x.r.id}" data-rty="${mo.y}" data-rtm="${mo.m}">${x.r.e} <u>${esc(x.r.name)} ${x.n}</u></button>`).join('')}</div>` : ''; };
   // 地方：同名合在一起
   const places = {};
   cs.forEach(c => { const n = cleanName(c.placeName); (places[n] = places[n] || { name: n, cs: [] }).cs.push(c); });

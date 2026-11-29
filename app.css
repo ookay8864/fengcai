@@ -1468,3 +1468,44 @@ body:has(.pv) .toast{bottom:calc(env(safe-area-inset-bottom) + 150px)}
 .rt-vph img{width:100%;height:100%;object-fit:cover;display:block}
 .rt-vadd{display:inline-flex;align-items:center;gap:4px;font:600 13px var(--font);color:var(--muted,#8a7a60);text-decoration:none;padding:6px 10px;border:1.5px dashed var(--line,#d8c9a6);border-radius:10px}
 .rt-vadd .ic{width:16px;height:16px}
+
+/* ===== v0.33.0 四個月曆統一（旅行包、日常、孩子、例行同一個大小和位置） ===== */
+.calbox{padding:8px 10px 6px;margin:10px 0 14px}
+.calgrid:not(.wk){column-gap:0;row-gap:4px}
+.calhead.c3 .calym{font-size:15px;padding:5px 12px}
+.cd{height:46px;font-size:15px}
+.cd>span{position:absolute;left:0;right:0;top:8px;line-height:22px}
+.cd.has-daily::after{bottom:auto!important;top:34px}
+/* 例行月曆 */
+.rtd img{position:absolute;inset:2px;width:calc(100% - 4px);height:calc(100% - 4px);object-fit:cover;border-radius:10px;z-index:1}
+.rtd.rph .cn{z-index:3;color:#fff;font-weight:800;text-shadow:0 0 4px #000a}
+.rtd.rgo::after{content:"";position:absolute;left:50%;top:34px;width:7px;height:7px;margin-left:-3.5px;border-radius:50%;border:1.5px solid var(--honey-deep,#B86E00);box-sizing:border-box}
+.rtd.rph.today .cn::before{display:none}
+.rtd.rph.today img{outline:2.5px solid #F5A623;outline-offset:-1px}
+span.calym{cursor:default}
+/* 日常：例行一行小字（R3） */
+.rt-line{display:flex;flex-wrap:wrap;align-items:center;gap:4px 12px;margin:2px 0 10px 54px;padding-bottom:8px;border-bottom:1px dashed var(--line,#eadfc8);font-size:12.5px;color:var(--muted,#8a7a60)}
+.rt-ln{border:0;background:none;padding:2px 0;font:600 13px var(--font);color:var(--ink,#3a2a10)}
+.rt-ln u{text-decoration:none;color:var(--honey-deep,#B86E00)}
+/* 例行時間軸 */
+.rt-tl{margin-top:16px}
+.rt-tlh{display:flex;align-items:baseline;gap:8px;flex-wrap:wrap;text-decoration:none;color:inherit}
+.rt-tlh span{color:var(--muted,#8a7a60);font-size:13px}.rt-tlh em{flex-basis:100%;font-style:normal;font-size:12.5px;color:var(--ink-soft,#6b5d48)}
+.rt-tl .rt-vph{margin-top:6px}.rt-tl .rt-vadd{margin-top:6px}
+/* 紀錄短片面板（底片拉桿），奶油色背景 */
+.sheet.gsheet .sheet-card{background:#FFF4DC}
+.gs-sub{color:var(--muted,#8a7a60);font-size:13px;margin:4px 0 12px}
+.gs-chips{display:flex;gap:6px;margin-bottom:12px}
+.gs-chips button{border:0;border-radius:16px;padding:7px 14px;background:#F3E6C6;font:600 13px var(--font);color:var(--ink,#3a2a10)}
+.gs-chips button.on{background:#F5A623;color:#fff}
+.gs-film{position:relative;display:flex;gap:2px;padding:6px;background:#1c1814;border-radius:12px;touch-action:none;user-select:none;-webkit-user-select:none}
+.gs-film i{flex:1;min-width:0;height:58px;border-radius:4px;background:#5a4c3e center/cover;transition:opacity .15s}
+.gs-film i.off{opacity:.25}
+.gs-hdl{position:absolute;top:2px;bottom:2px;border:3px solid #F5A623;border-radius:10px;pointer-events:none;box-sizing:border-box;margin-left:4px}
+.gs-hdl b{position:absolute;top:50%;width:8px;height:26px;margin-top:-13px;border-radius:4px;background:#F5A623}
+.gs-hdl b.l{left:-6px}.gs-hdl b.r{right:-6px}
+.gs-tick{display:flex;justify-content:space-between;font-size:11px;color:var(--muted,#8a7a60);margin:6px 2px 12px}
+.gs-sum{display:flex;justify-content:space-around;background:#fff;border-radius:14px;padding:10px;margin-bottom:12px;text-align:center;font-size:11px;color:var(--muted,#8a7a60)}
+.gs-sum b{display:block;font-size:18px;color:var(--honey-deep,#B86E00)}
+.gs-go{width:100%;background:#3a2a10!important;color:#fff!important}
+.rt-lgo{display:inline-block;width:8px;height:8px;border-radius:50%;border:1.5px solid var(--honey-deep,#B86E00);box-sizing:border-box}
