@@ -11,7 +11,7 @@ import { makeVideo, estimate, canMakeVideo, selectVisuals, layoutItems, stopDura
 import { TRACKS } from './music.js';
 import { $, esc, toast, confirmDlg, inputDlg, fmtTime, fmtDate, dayKey, uid, icon } from './ui.js';
 import { loadBee, beeSVG } from './bee.js';
-import { ROUTINE_KINDS, ROUTINE_R, getRoutines, addRoutine, updateRoutine, removeRoutine, matchRoutine, routineOf } from './routines.js';
+import { ROUTINE_KINDS, ROUTINE_R, getRoutines, addRoutine, updateRoutine, removeRoutine, matchRoutine, routineOf, nearRoutine } from './routines.js';
 import { themeOfKid, buddyList, buddySVG, buddyName, BUDDY_THEMES } from './buddies.js';
 import { kidHead, planMerge, applyMerge, findStrays, moveStrays, kidData, myStopsOn, copyToMine, addBees } from './kidsync.js';
 import { initCapsule, hiveView, createView, checkDue, capsuleDays, memHTML, fillMemThumbs, viewCapsule, openedCapsules, anniversaryToday, dismissAnniversary, yearWord } from './capsule.js';
@@ -403,6 +403,13 @@ function goSmallKid(btn) {
 }
 function pickPlace(pos, list) {
   const L = list.slice(0, 15);
+  // 日常模式、人在例行地點（例如健身房）120 公尺內：直接選好那個地方，按一下就打完
+  const nr = getMode() === 'daily' ? nearRoutine(pos) : null;
+  if (nr) {
+    const i = L.findIndex(p => cleanName(p.name) === cleanName(nr.r.place));
+    const rp = i >= 0 ? L.splice(i, 1)[0] : { name: nr.r.place, type: '', id: '', lat: nr.r.lat, lng: nr.r.lng, dist: nr.d };
+    rp.rt = nr.r; L.unshift(rp);
+  }
   let cur = L[0] || null, typed = '';
   const icOf = p => icon(p && p.type != null ? BADGES[badgeOf(p.type)].icon : 'pin');
   const dist = d => d == null || d === '' ? '' : d < 1000 ? `${d}m` : `${(d / 1000).toFixed(1)}km`;
@@ -417,7 +424,7 @@ function pickPlace(pos, list) {
     const man = typed.trim();
     const show = man && !(cur && cur.name === man) ? { name: man, type: null, mine: true } : cur;
     $('#ckpl').innerHTML = show
-      ? `<span class="ck-ic">${icOf(show)}</span><span class="ck-pt"><small>${show.mine ? '用你輸入的名稱' : '你在這裡嗎？'}</small><b>${esc(show.name)}</b>${!show.mine && cur.dist ? `<em>${dist(cur.dist)}</em>` : ''}</span>`
+      ? `<span class="ck-ic">${icOf(show)}</span><span class="ck-pt"><small>${show.mine ? '用你輸入的名稱' : show.rt ? `${show.rt.e} 例行：${esc(show.rt.name)}` : '你在這裡嗎？'}</small><b>${esc(show.name)}</b>${!show.mine && cur.dist ? `<em>${dist(cur.dist)}</em>` : ''}</span>`
       : `<span class="ck-ic">${icon('pin')}</span><span class="ck-pt"><small>附近找不到地點</small><b>請在下面搜尋地點名稱</b></span>`;
     $('#ok').disabled = !show;
     const rest = L.filter(p => p !== cur);
@@ -501,7 +508,7 @@ async function routineSetSheet(c) {
   let pick = ROUTINE_KINDS[0];
   const draw = () => {
     openSheet(`<h2 class="h2" style="margin-top:0">🔁 設為例行地點</h2>
-      <p class="muted sm">「${esc(cleanName(c.placeName))}」設成例行之後，在這附近（${ROUTINE_R} 公尺內）打卡都會自動歸類，不會出現在日常的月曆、時間軸和地圖上。</p>
+      <p class="muted sm">「${esc(cleanName(c.placeName))}」設成例行之後，人在附近（${ROUTINE_R} 公尺內）打卡，打卡面板會直接選好這裡，按一下就打完；選這個地點打的卡會自動歸類，不會出現在日常的月曆、時間軸和地圖上。</p>
       <div class="chips rt-kinds">${ROUTINE_KINDS.map((k, i) => `<button class="chip${pick === k ? ' on' : ''}" data-k="${i}">${k.e} ${k.name}</button>`).join('')}<button class="chip${pick.custom ? ' on' : ''}" id="rtc">✏️ 自己取名</button></div>
       ${pick.custom ? `<input id="rtn" class="inp" maxlength="8" placeholder="例如：游泳課" value="${esc(pick.name)}">` : ''}
       <div class="row"><button class="btn main" id="rtsave">${icon('check')}設為例行</button><button class="btn sm" id="rtx">取消</button></div>`);
@@ -2188,7 +2195,7 @@ async function settings() {
     ${kidOn() && !getKids().length ? `<section class="sec"><h2 class="h2">孩子吊飾（還沒分是哪個孩子）</h2><div class="copyrow"><code>${esc(kidUrl0)}</code><button class="btn sm" data-copy="${esc(kidUrl0)}">複製</button></div></section>` : ''}
     <section class="sec">
       <h2 class="h2">例行地點</h2>
-      <p class="muted sm">健身房、補習班這類常去的地方。在那裡打一次卡，打開那一站按「🔁 設為例行」；之後在附近打卡就會自動歸類，日常裡每個月收成一行，不會洗版。</p>
+      <p class="muted sm">健身房、補習班這類常去的地方。在那裡打一次卡，打開那一站按「🔁 設為例行」；之後人在附近打卡，打卡面板會直接選好那個地方，按一下就打完並自動歸類；附近別的地方（例如樓下餐廳）照常算日常。日常裡每個月收成一行，不會洗版。</p>
       ${getRoutines().length ? `<div class="cards">${getRoutines().map(r => `<div class="card rt-card" style="align-items:center"><span class="rt-e">${r.e}</span><div class="card-main"><div class="card-t">${esc(r.name)}</div><small class="muted">${esc(cleanName(r.place))}・這個月 <b data-rtn="${r.id}">…</b> 次</small></div><button class="btn sm" data-rted="${r.id}">改名</button><button class="icon-btn" data-rtdel="${r.id}" aria-label="取消例行">${icon('trash')}</button></div>`).join('')}</div>
       <div class="row"><button class="btn sm" id="rtall">看全部例行打卡</button></div>` : '<p class="muted">還沒有例行地點。</p>'}
       <div class="row"><button class="btn main sm" id="rtadd">${icon('plus')}新增例行地點</button></div>

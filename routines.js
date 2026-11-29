@@ -15,13 +15,17 @@ function save(list) { try { localStorage.setItem(KEY, JSON.stringify(list)); } c
 export function addRoutine({ name, e, lat, lng, place }) { const r = { id: uid(), name, e: e || '🔁', lat, lng, place: place || '' }; save([...getRoutines(), r]); return r; }
 export function updateRoutine(r) { save(getRoutines().map(x => (x.id === r.id ? { ...x, ...r } : x))); }
 export function removeRoutine(id) { save(getRoutines().filter(x => x.id !== id)); }
-// 這次打卡是不是在某個例行地點（位置 120 公尺內，或同一個地名）
+// 這次打卡是不是在某個例行地點：地點名稱一模一樣才算（v0.31.3，附近的餐廳不會被誤判）
 export function matchRoutine(c) {
-  for (const r of getRoutines()) {
-    if (c.lat != null && r.lat != null && distM(c, r) <= ROUTINE_R) return r;
-    if (r.place && c.placeName === r.place) return r;
-  }
-  return null;
+  const n = (c.placeName || '').replace(/（模擬）/g, '');
+  return getRoutines().find(r => r.place && r.place.replace(/（模擬）/g, '') === n) || null;
+}
+// 打卡時人在例行地點 120 公尺內：打卡面板直接幫你選好那個地方
+export function nearRoutine(pos) {
+  if (!pos || pos.lat == null) return null;
+  let best = null, bd = Infinity;
+  for (const r of getRoutines()) { if (r.lat == null || !r.place) continue; const d = distM(pos, r); if (d <= ROUTINE_R && d < bd) { best = r; bd = d; } }
+  return best ? { r: best, d: Math.round(bd) } : null;
 }
 // 這筆打卡屬於哪個例行（沒有＝一般日常）
 export function routineOf(c) { if (!c || !c.rt || c.rt === 'none') return null; return getRoutines().find(r => r.id === c.rt) || null; }
