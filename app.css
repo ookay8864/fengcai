@@ -1278,10 +1278,11 @@ body:has(.pv) .toast{bottom:calc(env(safe-area-inset-bottom) + 150px)}
 .sheet.ck > .sheet-card > .x{display:none}
 .ck-top{display:flex;align-items:center;justify-content:space-between;margin-bottom:12px}
 .ck-top b{font-size:16px;font-weight:800}
-.ck-top > span{width:72px}
+.ck-sp{width:40px}
+.ck-r{display:flex;align-items:center;gap:6px;justify-content:flex-end;min-width:40px}
 .ck-x{width:34px;height:34px;border-radius:50%;border:0;background:#F4ECDB;color:#7A6247;display:flex;align-items:center;justify-content:center;cursor:pointer}
 .ck-x .ic{width:16px;height:16px}
-.ck-relo{border:0;background:transparent;color:#C98A12;font:700 12.5px var(--font);display:inline-flex;align-items:center;gap:3px;width:72px;justify-content:flex-end;cursor:pointer}
+.ck-relo{border:0;background:transparent;color:#C98A12;font:700 12.5px var(--font);display:inline-flex;align-items:center;gap:3px;padding:0 2px;cursor:pointer}
 .ck-relo .ic{width:14px;height:14px}
 .ck-hero{width:86%;margin:0 auto;background:#fff;border-radius:22px;overflow:hidden;box-shadow:0 8px 22px rgba(217,138,0,.16),0 0 0 1px rgba(247,181,0,.28)}
 .ck-map{position:relative;height:62px;background:#FBF3E0;background-image:linear-gradient(#F1E5C8 1px,transparent 1px),linear-gradient(90deg,#F1E5C8 1px,transparent 1px);background-size:20px 20px}
@@ -1310,3 +1311,10 @@ body:has(.pv) .toast{bottom:calc(env(safe-area-inset-bottom) + 150px)}
 .ck-it .ck-pt small{color:#A8977A}
 .ck-chev{width:14px;height:14px;color:#D8CBB0;transform:rotate(180deg);flex-shrink:0}
 .ck-acc{text-align:center;font-size:11.5px;color:#B5A58A;margin:12px 0 0}
+
+/* v0.28.1 打卡面板左上 Logo：按了轉一圈，換小童蓋章 */
+.ck-logo{position:relative;width:40px;height:40px;border:0;background:transparent;padding:0;cursor:pointer;-webkit-tap-highlight-color:transparent}
+.ck-logo img{width:40px;height:40px;display:block}
+.ck-logo i{position:absolute;right:-1px;bottom:1px;width:12px;height:12px;border-radius:50%;border:2px solid #FFFCF5}
+.ck-logo.spin1 img{animation:ckspin .65s cubic-bezier(.4,1.4,.6,1)}
+@keyframes ckspin{from{transform:rotate(0) scale(1)}50%{transform:rotate(200deg) scale(1.15)}to{transform:rotate(360deg) scale(1)}}

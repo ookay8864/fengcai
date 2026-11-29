@@ -343,19 +343,19 @@ async function closeSheet() {
   rerender();
 }
 $('#sheetx').onclick = closeSheet;
-sb.addEventListener('click', e => { if (e.target.closest('[data-ckx]')) closeSheet(); });
+sb.addEventListener('click', e => { if (e.target.closest('[data-ckx]')) closeSheet(); const lg = e.target.closest('[data-cklogo]'); if (lg) goSmallKid(lg); });
 
 async function startCheckin() {
-  openCk(`<div class="ck-top"><button class="ck-x" data-ckx aria-label="先不打卡">${icon('close')}</button><b>打卡</b><span></span></div><div class="center"><div class="spin">${icon('bee', 'big')}</div><p class="big-n">正在找你在哪裡…</p></div>`);
+  openCk(`${ckTop()}<div class="center"><div class="spin">${icon('bee', 'big')}</div><p class="big-n">正在找你在哪裡…</p></div>`);
   let pos;
   try { pos = await getPosition(); } catch (e) {
-    sb.innerHTML = `<div class="ck-top"><button class="ck-x" data-ckx aria-label="先不打卡">${icon('close')}</button><b>打卡</b><span></span></div><h2 class="h2">定位沒有成功</h2><p class="err">${esc(e.message)}</p>
+    sb.innerHTML = `${ckTop()}<h2 class="h2">定位沒有成功</h2><p class="err">${esc(e.message)}</p>
       <div class="stack"><button class="btn main" id="retry">再試一次</button><button class="btn" id="manual">不定位，直接輸入地點名稱</button></div>`;
     $('#retry').onclick = startCheckin;
     $('#manual').onclick = () => pickPlace({ lat: null, lng: null, acc: null }, []);
     return;
   }
-  sb.innerHTML = `<div class="ck-top"><button class="ck-x" data-ckx aria-label="先不打卡">${icon('close')}</button><b>打卡</b><span></span></div><div class="center"><div class="spin">${icon('bee', 'big')}</div><p class="big-n">找到了！正在看附近有什麼…</p><p class="muted">誤差約 ${pos.acc} 公尺</p></div>`;
+  sb.innerHTML = `${ckTop()}<div class="center"><div class="spin">${icon('bee', 'big')}</div><p class="big-n">找到了！正在看附近有什麼…</p><p class="muted">誤差約 ${pos.acc} 公尺</p></div>`;
   let list = [];
   try { list = await nearby(pos.lat, pos.lng); } catch (e) { toast(e.message); }
   pickPlace(pos, list);
@@ -383,12 +383,27 @@ function bindPlaceSearch(input, box, near, onChoose, onType) {
   });
 }
 
+// 打卡面板頂部：左上蜂采 Logo（有小童時，按了轉一圈→跳到小童蓋章頁）、右上 ✕
+const smallKids = () => (kidOn() ? getKids().filter(k => k.age !== 'big') : []);
+function ckTop(relo = false) {
+  const sk = smallKids();
+  return `<div class="ck-top">${sk.length ? `<button class="ck-logo" data-cklogo aria-label="換${esc(sk[0].name)}蓋章"><img src="./logo.svg" alt=""><i style="background:${colorHex(sk[0])}"></i></button>` : '<span class="ck-sp"></span>'}<b>打卡</b><span class="ck-r">${relo ? `<button class="ck-relo" id="relo">${icon('pin')}重新定位</button>` : ''}<button class="ck-x" data-ckx aria-label="先不打卡">${icon('close')}</button></span></div>`;
+}
+function goSmallKid(btn) {
+  const sk = smallKids(); if (!sk.length) return;
+  // 有好幾個小童：每按一次換下一個（記在手機）
+  let i = +getSetting('ckKidIdx', '0') || 0; if (i >= sk.length) i = 0;
+  const k = sk[i]; if (sk.length > 1) setSetting('ckKidIdx', String((i + 1) % sk.length));
+  btn.classList.add('spin1');
+  const base = location.href.replace(/[?#].*$/, '').replace(/[^/]*$/, '');
+  setTimeout(() => { location.href = kidUrl(base, k); }, 650);
+}
 function pickPlace(pos, list) {
   const L = list.slice(0, 15);
   let cur = L[0] || null, typed = '';
   const icOf = p => icon(p && p.type != null ? BADGES[badgeOf(p.type)].icon : 'pin');
   const dist = d => d == null || d === '' ? '' : d < 1000 ? `${d}m` : `${(d / 1000).toFixed(1)}km`;
-  openCk(`<div class="ck-top"><button class="ck-x" data-ckx aria-label="先不打卡">${icon('close')}</button><b>打卡</b>${pos.lat != null ? `<button class="ck-relo" id="relo">${icon('pin')}重新定位</button>` : '<span></span>'}</div>
+  openCk(`${ckTop(pos.lat != null)}
     <div class="ck-hero"><div class="ck-map"><i></i></div><div class="ck-pl" id="ckpl"></div></div>
     <button class="ck-go" id="ok">${icon('check')}就是這裡，打卡</button>
     <label class="ck-srch">${icon('search')}<input id="manual" placeholder="不是？搜尋地點" autocomplete="off" enterkeyhint="search"></label>
