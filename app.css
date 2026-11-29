@@ -1429,3 +1429,5 @@ body:has(.pv) .toast{bottom:calc(env(safe-area-inset-bottom) + 150px)}
 .kscene.khmini{display:block;width:100%;max-width:420px;border:3px solid var(--kc,var(--honey));padding:0;margin:14px auto 0}
 .khmini>span .bemo{font-size:24px}.khmini>span svg.buddy{width:30px;height:30px}
 .khmini-t{position:absolute;right:8px;bottom:8px;font-style:normal;background:#fffc;border-radius:10px;padding:2px 8px;font:700 12px var(--font);color:var(--ink,#3a2a10)}
+.rt-pick{width:100%;border:0;background:none;text-align:left;font:inherit;display:flex;gap:8px;align-items:center;padding:10px 4px;border-bottom:1px solid var(--line,#eadfc8)}
+.rt-pick b{flex:1}

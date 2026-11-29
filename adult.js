@@ -485,6 +485,17 @@ async function routineSheet(y, m) {
   sb.querySelectorAll('a').forEach(a => a.addEventListener('click', () => closeSheet()));
   $('#rtx').onclick = closeSheet;
 }
+// 設定 →「新增例行地點」：從最近的日常打卡挑一個地方
+async function routinePickSheet() {
+  const seen = new Set(), list = [];
+  for (const c of (await dailyAll()).reverse()) { const n = cleanName(c.placeName); if (routineOf(c) || seen.has(n)) continue; seen.add(n); list.push(c); if (list.length >= 15) break; }
+  openSheet(`<h2 class="h2" style="margin-top:0">🔁 哪裡是例行地點？</h2>
+    <p class="muted sm">從最近的日常打卡挑一個（例如健身房、補習班）。還沒在那裡打過卡的話，先去打一次卡再回來設定。</p>
+    ${list.length ? `<div class="dsh-list">${list.map(c => `<button class="tn-stop rt-pick" data-rp="${c.id}"><span class="dstop-dot"></span><b>${esc(cleanName(c.placeName))}</b><span class="tn-tm">${fmtDate(c.ts).replace(/ 週.$/, '')}</span></button>`).join('')}</div>` : '<p class="muted">還沒有日常打卡。打卡頁上方的開關選「日常」再打卡。</p>'}
+    <div class="row"><button class="btn sm" id="rtx">取消</button></div>`);
+  $('#rtx').onclick = closeSheet;
+  sb.querySelectorAll('[data-rp]').forEach(b => b.onclick = () => routineSetSheet(list.find(c => c.id === b.dataset.rp)));
+}
 // 在一次打卡上「設為例行」：選類別（或自己取名），以前在附近的日常打卡也一起歸進去
 async function routineSetSheet(c) {
   let pick = ROUTINE_KINDS[0];
@@ -2180,6 +2191,7 @@ async function settings() {
       <p class="muted sm">健身房、補習班這類常去的地方。在那裡打一次卡，打開那一站按「🔁 設為例行」；之後在附近打卡就會自動歸類，日常裡每個月收成一行，不會洗版。</p>
       ${getRoutines().length ? `<div class="cards">${getRoutines().map(r => `<div class="card rt-card" style="align-items:center"><span class="rt-e">${r.e}</span><div class="card-main"><div class="card-t">${esc(r.name)}</div><small class="muted">${esc(cleanName(r.place))}・這個月 <b data-rtn="${r.id}">…</b> 次</small></div><button class="btn sm" data-rted="${r.id}">改名</button><button class="icon-btn" data-rtdel="${r.id}" aria-label="取消例行">${icon('trash')}</button></div>`).join('')}</div>
       <div class="row"><button class="btn sm" id="rtall">看全部例行打卡</button></div>` : '<p class="muted">還沒有例行地點。</p>'}
+      <div class="row"><button class="btn main sm" id="rtadd">${icon('plus')}新增例行地點</button></div>
     </section>
     <p class="sgrp">地圖</p>
     <section class="sec">
@@ -2238,6 +2250,7 @@ async function settings() {
   view.querySelectorAll('[data-kedit]').forEach(b => b.onclick = () => kidEditor(kidById(b.dataset.kedit)));
   (async () => { const cs = await dailyAll(), now = new Date(); view.querySelectorAll('[data-rtn]').forEach(el => { el.textContent = cs.filter(c => c.rt === el.dataset.rtn && new Date(c.ts).getMonth() === now.getMonth() && new Date(c.ts).getFullYear() === now.getFullYear()).length; }); })();
   if ($('#rtall')) $('#rtall').onclick = () => routineSheet(null, null);
+  $('#rtadd').onclick = routinePickSheet;
   view.querySelectorAll('[data-rted]').forEach(b => b.onclick = async () => { const r = getRoutines().find(x => x.id === b.dataset.rted); if (!r) return; const n = await inputDlg('例行地點的名字', r.name, '例如：健身'); if (n && n.trim()) { updateRoutine({ ...r, name: n.trim().slice(0, 8) }); rerender(); } });
   view.querySelectorAll('[data-rtdel]').forEach(b => b.onclick = async () => { const r = getRoutines().find(x => x.id === b.dataset.rtdel); if (!r) return; if (!(await confirmDlg(`取消例行「${r.name}」？以前的打卡會回到一般日常（不會刪掉）。`, '取消例行', '不要'))) return; for (const c of await dailyAll()) if (c.rt === r.id) { delete c.rt; await store.saveCheckin(c); } removeRoutine(r.id); toast('已取消'); rerender(); });
   view.querySelectorAll('[data-kph]').forEach(b => b.onclick = () => { const [id, a] = b.dataset.kph.split(':'); const kk = kidById(id); if (kk && kk.age !== a) { upsertKid({ ...kk, age: a }); rerender(); } });
