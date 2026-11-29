@@ -1677,7 +1677,7 @@ async function kidsView() {
       <p class="kb-s">遇到的小夥伴</p>
       <div class="kb-buds">${buds.map(b => `<button class="kb-bud" data-dex="${esc(b.k.id)}" style="--kc:${colorHex(b.k)}" aria-label="${esc(buddyName(b.theme, b.idx))}">${buddySVG(b.theme, b.idx)}</button>`).join('')}${left > 0 ? `<button class="kb-bud lock" data-dex="${all ? 'all' : esc(one.id)}" aria-label="夥伴圖鑑">?</button><span class="kb-left">還有 ${left} 個<br>沒遇到</span>` : ''}</div>
     </section>
-      <div id="klist"></div>` : `<p class="empty">${all ? '還沒有孩子的打卡。' : `還沒有${esc(one.name)}的打卡。${one.age === 'big' ? `請${esc(one.name)}在自己的手機點左上角的蜜蜂 →「傳給爸媽」，再到「設定 → 備份 → 加入孩子的打卡」。` : '用爸媽的手機刷孩子的吊飾蓋章，就會出現在這裡。'}`}</p>`}
+      <div id="klist"></div>` : `<p class="empty">${all ? '還沒有孩子的打卡。' : `還沒有${esc(one.name)}的打卡。${one.age === 'big' ? `請${esc(one.name)}在自己的手機點左上角的蜜蜂 →「傳給爸媽」，再到「設定 → 備份 → 加入孩子的打卡」。` : '按打卡首頁的 Logo 翻面到他的頁面蓋章，就會出現在這裡。'}`}</p>`}
     </div>
   </div>`;
   const flash = day => revealFlash(view.querySelector(`[data-day="${day}"]`));
@@ -2074,8 +2074,8 @@ function kidEditor(k) {
       <p class="lbl">蜜蜂顏色</p><div class="kcolors">${Object.entries(KID_COLORS).map(([key, c]) => `<button data-kc="${key}" class="${d.color === key ? 'on' : ''}" style="--kc:${c.hex}" aria-label="${c.name}"><span class="kidbee">${beeSVG('')}</span><small>${c.name}</small></button>`).join('')}</div>
       <p class="lbl">花園主題</p><div class="seg" role="group" aria-label="花園主題"><button data-kt="garden" class="${d.theme !== 'block' ? 'on' : ''}">花園小夥伴</button><button data-kt="block" class="${d.theme === 'block' ? 'on' : ''}">方塊冒險</button></div>
       <p class="muted sm">每蓋一個章，就會遇到一個新夥伴。${d.theme === 'block' ? '方塊冒險：像素方塊世界和方塊夥伴。' : '花園小夥伴：原本的花園和小昆蟲夥伴。'}</p>
-      <p class="lbl">年紀</p><div class="seg" role="group" aria-label="小童或大童"><button data-ka="small" class="${d.age !== 'big' ? 'on' : ''}">小童</button><button data-ka="big" class="${d.age === 'big' ? 'on' : ''}">大童</button></div>
-      <p class="muted sm">${d.age === 'big' ? '大童：用自己的 iPhone，每一站可以拍 4 張照片、錄 1 段 10 秒影片、1 段 15 秒錄音。' : '小童：用爸媽的手機刷吊飾蓋章，可以錄一句話，不能拍照。'}</p>
+      <p class="lbl">用哪支手機打卡</p><div class="seg" role="group" aria-label="用哪支手機"><button data-ka="small" class="${d.age !== 'big' ? 'on' : ''}">用爸媽的手機</button><button data-ka="big" class="${d.age === 'big' ? 'on' : ''}">用自己的手機</button></div>
+      <p class="muted sm">${d.age === 'big' ? '用自己的手機（或備用機）：碰他自己的吊飾打卡，打完再用 AirDrop 或微信傳回你的手機合併。' : '用爸媽的手機：按打卡首頁的 Logo 翻面就到他的頁面，打卡直接存在這支手機。'}每一站都可以拍 3 張照片、錄 1 段 10 秒影片、說 1 句 15 秒的話。</p>
       <div class="row"><button class="btn main" id="ksave">${icon('check')}儲存</button>${k ? `<button class="btn danger sm" id="kdel">${icon('trash')}刪除</button>` : ''}<button class="btn sm" id="kx">取消</button></div>
       ${k ? '<p class="muted sm">刪除只會拿掉這個孩子的設定；他蓋過的章和拍的照片都還在。</p>' : ''}`);
     $('#kn').oninput = e => { d.name = e.target.value; };
@@ -2107,24 +2107,24 @@ async function settings() {
       <label class="switch"><span><b>模擬模式</b><br><span class="muted sm">不用出門，用雲南的示範地點試玩打卡流程</span></span><input type="checkbox" id="demo" ${getSetting('demo') === '1' ? 'checked' : ''}></label>
     </section>
     <section class="sec">
-      <h2 class="h2">孩子</h2>
+      <h2 class="h2">家人與吊飾</h2>
+      <p class="muted sm">每個人一個吊飾網址，按「複製」再用「NFC Tools」App 寫進吊飾。</p>
+      <div class="kidlist"><div class="kidcard" style="--kc:var(--honey)"><span class="kidbee">${beeSVG('')}</span><div class="card-main"><b>我（大人）</b><small>碰了直接跳出打卡</small></div></div>
+        <div class="copyrow kidurl"><code>${esc(adultUrl)}</code><button class="btn sm" data-copy="${esc(adultUrl)}">複製</button></div></div>
       <label class="switch"><span><b>孩子打卡</b><br><span class="muted sm">孩子有自己的打卡頁和吊飾；地圖可以分開看大人和孩子。關掉後只會隱藏，紀錄都還在。</span></span><input type="checkbox" id="kidm" ${kidOn() ? 'checked' : ''}></label>
-      ${kidOn() ? `<div class="kidlist">${getKids().map(k => `<div class="kidcard" style="--kc:${colorHex(k)}"><span class="kidbee">${beeSVG('')}</span><div class="card-main"><b>${esc(k.name)}</b><small>${k.age === 'big' ? '大童・用自己的手機，可以拍照、錄影、錄音' : '小童・用爸媽的手機蓋章'}・${k.theme === 'block' ? '方塊冒險' : '花園小夥伴'}</small></div><button class="btn sm" data-kedit="${esc(k.id)}">編輯</button></div>
+      ${kidOn() ? `<div class="kidlist">${getKids().map(k => `<div class="kidcard" style="--kc:${colorHex(k)}"><span class="kidbee">${beeSVG('')}</span><div class="card-main"><b>${esc(k.name)}</b><small>${k.theme === 'block' ? '方塊冒險' : '花園小夥伴'}</small></div><button class="btn sm" data-kedit="${esc(k.id)}">編輯</button></div>
+        <div class="seg kphone" role="group" aria-label="用哪支手機"><button data-kph="${esc(k.id)}:small" class="${k.age !== 'big' ? 'on' : ''}">用爸媽的手機</button><button data-kph="${esc(k.id)}:big" class="${k.age === 'big' ? 'on' : ''}">用自己的手機</button></div>
+        <p class="muted sm" style="margin:2px 0 4px">${k.age === 'big' ? '碰他自己的吊飾打卡，打完用 AirDrop／微信傳回來合併。' : '按打卡首頁 Logo 翻面就到他的頁面；也可以把下面的網址寫進他的吊飾。'}</p>
         <div class="copyrow kidurl"><code>${esc(kidUrl(base, k))}</code><button class="btn sm" data-copy="${esc(kidUrl(base, k))}">複製</button><a class="btn sm" href="${esc(kidUrl(base, k).replace('tap=1&', ''))}">打開</a></div>`).join('') || '<p class="muted sm">還沒有設定孩子。新增後，每個孩子會有自己的吊飾網址。</p>'}</div>
       <div class="row"><button class="btn sm" id="kadd">${icon('plus')}新增孩子</button></div>
-      <p class="muted sm">把孩子的網址寫進他的吊飾。大童：用他自己的 iPhone 碰吊飾（或打開網址），之後再「加到主畫面」。</p>` : ''}
+      <p class="muted sm">用自己手機的孩子：用他的手機碰吊飾（或打開網址），之後再「加入主畫面」。以後換手機，只要改上面的選項，以前的資料不用搬。</p>` : ''}
     </section>
     <section class="sec">
       <h2 class="h2">地圖樣式</h2>
       <p class="muted sm">會用在採蜜地圖和一鍵短片。夜空在短片和明信片裡最明顯。</p>
       ${styleSeg()}
     </section>
-    <section class="sec">
-      <h2 class="h2">NFC 吊飾網址</h2>
-      <p class="muted sm">用「NFC Tools」App 把下面的網址寫進吊飾。</p>
-      <b>大人吊飾</b><div class="copyrow"><code>${esc(adultUrl)}</code><button class="btn sm" data-copy="${esc(adultUrl)}">複製</button></div>
-      ${kidOn() && !getKids().length ? `<b style="display:block;margin-top:10px">孩子吊飾（還沒分是哪個孩子）</b><div class="copyrow"><code>${esc(kidUrl0)}</code><button class="btn sm" data-copy="${esc(kidUrl0)}">複製</button></div>` : kidOn() ? '<p class="muted sm" style="margin-top:8px">孩子的吊飾網址在上面「孩子」裡，每個孩子一條。</p>' : ''}
-    </section>
+    ${kidOn() && !getKids().length ? `<section class="sec"><h2 class="h2">孩子吊飾（還沒分是哪個孩子）</h2><div class="copyrow"><code>${esc(kidUrl0)}</code><button class="btn sm" data-copy="${esc(kidUrl0)}">複製</button></div></section>` : ''}
     <section class="sec">
       <h2 class="h2">高德地圖（真實地圖、附近地點）</h2>
       <p class="muted sm">在中國大陸使用：到高德開放平台建立「Web 端（JS API）」應用後，把 Key 和安全密鑰貼在這裡。只存在這支手機上。<br>沒填的話，或在台灣、港澳和國外，會自動用免費的開放地圖（OpenStreetMap）；大陸的地點資料高德比較齊全。</p>
@@ -2168,6 +2168,7 @@ async function settings() {
   view.querySelectorAll('[data-style]').forEach(b => b.onclick = () => { setSetting('mapStyle', b.dataset.style); view.querySelectorAll('[data-style]').forEach(x => x.classList.toggle('on', x === b)); toast(`地圖樣式：${b.textContent}`); });
   if ($('#kadd')) $('#kadd').onclick = () => kidEditor(null);
   view.querySelectorAll('[data-kedit]').forEach(b => b.onclick = () => kidEditor(kidById(b.dataset.kedit)));
+  view.querySelectorAll('[data-kph]').forEach(b => b.onclick = () => { const [id, a] = b.dataset.kph.split(':'); const kk = kidById(id); if (kk && kk.age !== a) { upsertKid({ ...kk, age: a }); rerender(); } });
   $('#kidm').onchange = e => { setSetting('kidMode', e.target.checked ? 'on' : 'off'); toast(e.target.checked ? '已開啟孩子打卡' : '已關閉孩子打卡，紀錄都還在'); rerender(); };
   $('#demo').checked = isDemo();
   $('#demo').onchange = e => { if (e.target.checked) setSetting('demo', '1'); else demoOff(); toast(e.target.checked ? '已開啟模擬模式' : '已關閉模擬模式'); };

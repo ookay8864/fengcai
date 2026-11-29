@@ -11,7 +11,7 @@ import { compressImage, videoThumb } from './media.js';
 import { kidFromUrl, isKidOf, colorHex, KID_LIMITS, FEELS, QUESTIONS } from './kids.js';
 import { BUDDY_THEMES, themeOfKid, buddyList, buddySVG, buddyName, collected, nextBuddy } from './buddies.js';
 import { hexCell } from './capsule.js';
-import { unsent, packForParent, everSent, forgetSent } from './kidsync.js';
+import { unsent, packForParent, everSent, forgetSent, sentIds } from './kidsync.js';
 
 const k = $('#k');
 let ctx = null, curRec = null, recTimer = null;
@@ -66,7 +66,7 @@ async function stopRec() {
 async function idle() {
   await stopRec();
   const n = (await scope()).kids.length;
-  k.innerHTML = `<header class="ktop"><button class="kme" id="kme" aria-label="我的小蜂窩">${beeSVG('kme-bee')}${big && (await pending()).length ? `<i class="kme-n">${(await pending()).length}</i>` : ''}</button><span class="kname">${esc(myName)}</span><button class="kbook" id="gd">${block ? buddySVG('block', 0, 'kbtn-ic') : icon('flower')}${esc(TH.world)}</button><button class="kbook" id="book">${icon('honey')}${big ? '我的足跡' : '章本'} <b>${n}</b></button></header>
+  k.innerHTML = `<header class="ktop"><button class="kme" id="kme" aria-label="我的小蜂窩">${beeSVG('kme-bee')}${big && (await pending()).length ? `<i class="kme-n">${(await pending()).length}</i>` : ''}</button><span class="kname">${esc(myName)}</span><button class="kbook" id="gd">${block ? buddySVG('block', 0, 'kbtn-ic') : icon('flower')}${esc(TH.world)}</button><button class="kbook" id="book">${icon('honey')}收集冊 <b>${(await allMine()).length}</b></button></header>
     <section class="kcenter">
       <button class="kstamp" id="stamp">${beeSVG('huge')}<span>按我蓋章！</span></button>
       <p class="ktip">到了新地方，碰一下吊飾，再按上面的大按鈕</p>
@@ -148,7 +148,8 @@ async function stampHead(c) {
     <button class="kfixbtn" id="kfix">${icon('pin')}地點不對？改一下</button>`;
 }
 async function result(c, n) {
-  if (big) return bigResult(c, n);
+  return bigResult(c, n); // v0.29.0：不分小童大童，每個孩子都是同一個畫面
+  // eslint-disable-next-line no-unreachable
   const head = await stampHead(c);
   chime();
   k.innerHTML = `<section class="kcenter">
@@ -205,25 +206,82 @@ function lost(msg) {
   $('#home').onclick = idle;
 }
 
-// ---------- 我的章本／我的足跡：每個章＝夥伴＋地點；點一下可以改地點 ----------
+// ---------- 我的收集冊（v0.29.0）：蜂巢牆，按天分段，只能看；點進去右下角垃圾桶可以刪 ----------
+const dayLabel = ts => { const d = dayKey(ts), t = dayKey(Date.now()), y = dayKey(Date.now() - 864e5); return d === t ? '今天' : d === y ? '昨天' : fmtDate(ts).replace(/ 週.$/, ''); };
 async function book() {
   await stopRec();
-  const { t, kids } = await scope();
-  const blanks = Math.max(0, (Math.ceil((kids.length + 1) / 3) * 3) - kids.length);
-  const days = {}; kids.forEach(c => { const d = dayKey(c.kidTs || c.ts); days[d] = (days[d] || 0) + 1; c._dn = days[d]; });
-  k.innerHTML = `<header class="ktop"><button class="kbtn ghost" id="home" style="min-height:46px;font-size:17px">${icon('back')}回去</button><span class="kname" style="text-align:right">${esc(t.name)}</span></header>
-    <p class="kbig" style="text-align:center">${big ? '我的足跡' : '我的章本'}</p>
-    ${big ? await myStats(kids) : ''}
-    <div class="krow" style="margin:0 0 10px"><button class="kbtn" id="dex">${buddySVG(theme, 0, 'kbtn-ic')}夥伴圖鑑</button></div>
-    <div class="comb">
-      ${kids.map(c => { const bi = (c.buddy || {})[KK]; return `<button class="cell kcell" data-c="${c.id}">${bi != null ? buddySVG(theme, bi, 'cellbud') : icon('flower')}${esc(c.placeName.replace(/（模擬）/, ''))}<small>${fmtDate(c.kidTs || c.ts).replace(/ 週.$/, '')}・第 ${c._dn} 站</small></button>`; }).join('')}
-      ${Array.from({ length: blanks }, () => '<div class="cell empty"></div>').join('')}
-    </div>
-    ${kids.length ? '<p class="ktip sm" style="text-align:center">地點不對或蓋錯了？點那個章就可以改或刪掉</p>' : '<p class="ktip" style="text-align:center">還沒有章，快去蓋第一個！</p>'}`;
+  const all = (await allMine()).slice().reverse(), S = big ? sentIds() : null;
+  let ph = 0, au = 0; const info = {};
+  for (const c of all) {
+    const ms = await myMedia(c); info[c.id] = ms;
+    ph += ms.filter(m => m.kind !== 'audio').length; au += ms.filter(m => m.kind === 'audio').length;
+  }
+  const groups = []; for (const c of all) { const l = dayLabel(c.kidTs || c.ts); let g = groups.find(x => x.l === l); if (!g) groups.push(g = { l, cs: [] }); g.cs.push(c); }
+  const cell = c => {
+    const ms = info[c.id], p = ms.find(m => m.kind === 'photo' && m.thumb) || ms.find(m => m.thumb), bi = (c.buddy || {})[KK];
+    const sent = S && S.c.has(c.id) && ms.every(m => S.m.has(m.id));
+    const marks = (ms.some(m => m.kind === 'video') ? '🎬' : '') + (ms.some(m => m.kind === 'audio') ? '🎤' : '');
+    return `<button class="khxc${p ? ' ph' : ''}" data-c="${c.id}" aria-label="${esc(c.placeName.replace(/（模擬）/, ''))}">${p ? `<img src="${URL.createObjectURL(p.thumb)}" alt="">` : bi != null ? buddySVG(theme, bi, 'cellbud') : icon('flower')}${marks ? `<i class="khx-m">${marks}</i>` : ''}${sent ? '<i class="khx-ok">✓</i>' : ''}</button>`;
+  };
+  k.innerHTML = `<header class="ktop"><button class="kbtn ghost" id="home" style="min-height:46px;font-size:17px">${icon('back')}回去</button><span class="kname" style="text-align:right">${esc(myName)}</span></header>
+    <p class="kbig" style="text-align:center">我的收集冊</p>
+    <div class="kbn"><div><b>${all.length}</b><span>🐝 章</span></div><div><b>${ph}</b><span>📷 照片影片</span></div><div><b>${au}</b><span>🎤 說的話</span></div></div>
+    <div class="krow" style="margin:6px 0 4px"><button class="kbtn" id="dex">${buddySVG(theme, 0, 'kbtn-ic')}夥伴圖鑑</button></div>
+    ${groups.map(g => `<p class="kday">${esc(g.l)}</p><div class="khxw">${g.cs.map(cell).join('')}</div>`).join('') || '<p class="ktip" style="text-align:center">還沒有章，快去蓋第一個！</p>'}
+    ${big && all.length ? '<p class="ktip sm" style="text-align:center;margin-top:14px">✓ 是已經傳給爸媽的，你的手機裡還會留著</p>' : ''}`;
   $('#home').onclick = idle;
   $('#dex').onclick = () => dex(book);
-  k.querySelectorAll('[data-sv]').forEach(bt => bt.onclick = () => statView(bt.dataset.sv, kids));
-  k.querySelectorAll('[data-c]').forEach(bt => bt.onclick = () => { const c = kids.find(x => x.id === bt.dataset.c); if (c) stampMenu(c); });
+  k.querySelectorAll('[data-c]').forEach(bt => bt.onclick = () => { const c = all.find(x => x.id === bt.dataset.c); if (c) cellView(c); });
+}
+// 點一格：照片／影片／錄音一頁一頁滑；右下角垃圾桶刪「現在這一頁」
+async function cellView(c, at = 0) {
+  await stopRec();
+  const ms = await myMedia(c), bi = (c.buddy || {})[KK];
+  const pages = [...ms.filter(m => m.kind === 'photo'), ...ms.filter(m => m.kind === 'video'), ...ms.filter(m => m.kind === 'audio')];
+  if (!pages.length) pages.push({ kind: 'stamp' });
+  let i = Math.min(at, pages.length - 1), url = null;
+  const L = KID_LIMITS, room = ms.filter(m => m.kind === 'photo').length < L.photos || !ms.some(m => m.kind === 'video') || !ms.some(m => m.kind === 'audio');
+  const draw = () => {
+    if (url) URL.revokeObjectURL(url); url = null;
+    const m = pages[i];
+    let stage;
+    if (m.kind === 'photo') { url = URL.createObjectURL(m.blob); stage = `<img src="${url}" alt="">`; }
+    else if (m.kind === 'video') { url = URL.createObjectURL(m.blob); stage = `<video src="${url}" controls playsinline></video>`; }
+    else if (m.kind === 'audio') { url = URL.createObjectURL(m.blob); stage = `<div class="kcv-au">${icon('mic', 'huge')}${m.q ? `<p>${esc(m.q)}</p>` : ''}<button class="kbtn main" id="kplay">${icon('play')}聽我說</button></div>`; }
+    else stage = `<div class="kcv-au">${bi != null ? buddySVG(theme, bi, 'big') : beeSVG('huge')}<p>這一站沒有照片和錄音</p></div>`;
+    k.innerHTML = `<header class="ktop"><button class="kbtn ghost" id="home" style="min-height:46px;font-size:17px">${icon('back')}回去</button></header>
+      <div class="kcv"><div class="kcv-st" id="kst">${stage}</div>
+      ${pages.length > 1 ? `<div class="kcv-nav"><button id="kpv" ${i ? '' : 'disabled'} aria-label="上一個">‹</button><span>${pages.map((_, j) => j === i ? '●' : '○').join(' ')}</span><button id="knx" ${i < pages.length - 1 ? '' : 'disabled'} aria-label="下一個">›</button></div>` : ''}
+      <p class="kbig" style="text-align:center;margin:8px 0 0">${esc(c.placeName.replace(/（模擬）/, ''))}</p>
+      <p class="ktip" style="text-align:center">${dayLabel(c.kidTs || c.ts)} ${fmtTime(c.kidTs || c.ts)}${bi != null ? `・遇到 ${esc(buddyName(theme, bi))}` : ''}</p>
+      <div class="krow">${room ? `<button class="kbtn" id="kmore">${icon('camera')}補拍</button>` : ''}<button class="kbtn ghost" id="kfx">${icon('pin')}地點不對？</button></div></div>
+      <button class="kcv-del" id="kdel" aria-label="刪掉">${icon('trash')}</button>`;
+    $('#home').onclick = () => { if (url) URL.revokeObjectURL(url); book(); };
+    if ($('#kpv')) $('#kpv').onclick = () => { if (i) { i--; draw(); } };
+    if ($('#knx')) $('#knx').onclick = () => { if (i < pages.length - 1) { i++; draw(); } };
+    if ($('#kplay')) { const a = new Audio(url); $('#kplay').onclick = () => a.play(); }
+    if ($('#kmore')) $('#kmore').onclick = () => bigResult(c, null, () => cellView(c));
+    $('#kfx').onclick = () => fixPlace(c, () => cellView(c, i));
+    $('#kdel').onclick = () => askDelete(c, m, () => cellView(c, i));
+    // 左右滑
+    let x0 = null; const st = $('#kst');
+    st.ontouchstart = e => { x0 = e.touches[0].clientX; };
+    st.ontouchend = e => { if (x0 == null) return; const dx = e.changedTouches[0].clientX - x0; x0 = null; if (Math.abs(dx) < 50) return; if (dx < 0 && i < pages.length - 1) i++; else if (dx > 0 && i) i--; else return; draw(); };
+  };
+  draw();
+}
+// 刪之前問一次：照片、影片、錄音各自刪；沒有檔案的格子＝刪掉整個章
+function askDelete(c, m, back) {
+  const bi = (c.buddy || {})[KK];
+  const what = { photo: '這張照片', video: '這段影片', audio: '這段話' }[m.kind];
+  k.innerHTML = `<section class="kcenter"><div style="font-size:64px">🗑️</div><p class="kbig">${what ? `要刪掉${what}嗎？` : '要刪掉這個章嗎？'}</p>
+    <p class="ktip">${what ? '刪掉以後，可以在這一站「補拍」新的。' : `${esc(c.placeName.replace(/（模擬）/, ''))}的章${bi != null ? `和「${esc(buddyName(theme, bi))}」` : ''}都會不見。`}${big ? '<br>已經傳給爸媽的，爸媽那邊不會不見。' : ''}</p>
+    <div class="kcol"><button class="kbtn danger" id="kyes">${icon('trash')}刪掉</button><button class="kbtn ghost" id="kno">不要刪</button></div></section>`;
+  $('#kno').onclick = back;
+  $('#kyes').onclick = async () => {
+    if (what) { await store.deleteMedia(m.id); toastKid('刪掉了'); back(); }
+    else { await removeMine(c); toastKid('刪掉了'); book(); }
+  };
 }
 // 點一個章：改地點、刪掉
 function stampMenu(c) {
@@ -336,7 +394,7 @@ async function garden(newestId) {
     ${(() => { const ds = [...new Set(kids.map(c => dayKey(c.ts)))]; return ds.length ? `<div class="kcount">${ds.map((d, i) => { const th = getTheme((t.dayThemes || {})[d]); return `<span>${themeIcon(th, 24)}第 ${i + 1} 天・${esc(th.name)}</span>`; }).join('')}</div>` : ''; })()}
     <div class="kgoal">${n ? `已經點亮 <b>${n}</b> 朵花！${left > 0 ? `再蓋 <b>${left}</b> 個章，就能開滿第 ${next / goal} 片花園` : `第 ${n / goal} 片花園開滿了！`}` : '蓋第一個章，雲朵就會散開，長出第一朵花！'}
       <div class="kbar"><span style="width:${Math.round(((n % goal) || (n ? goal : 0)) / goal * 100)}%"></span></div></div>
-    <div class="krow"><button class="kbtn" id="bk">${icon('honey')}${big ? '我的足跡' : '看章本'}</button><button class="kbtn" id="dex">${buddySVG(theme, 0, 'kbtn-ic')}夥伴圖鑑</button></div>`;
+    <div class="krow"><button class="kbtn" id="bk">${icon('honey')}收集冊</button><button class="kbtn" id="dex">${buddySVG(theme, 0, 'kbtn-ic')}夥伴圖鑑</button></div>`;
   $('#home').onclick = idle;
   $('#bk').onclick = book;
   $('#dex').onclick = () => dex(() => garden());
@@ -351,7 +409,7 @@ async function world(newestId) {
     <div class="bworld">${Array.from({ length: slots }, (_, i) => { const c = all[i]; if (!c) return `<div class="btile fog"><i></i></div>`; const bi = (c.buddy || {})[KK]; return `<div class="btile${c.id === newestId ? ' new' : ''}" data-c="${c.id}"><div class="bbud">${bi != null ? buddySVG('block', bi) : ''}</div><i></i><small>${esc(c.placeName.replace(/（模擬）/, '').slice(0, 6))}</small></div>`; }).join('')}</div>
     <div class="kgoal">${n ? `已經蓋了 <b>${n}</b> 塊方塊！再蓋 <b>${slots - n}</b> 個章，就能把這一片蓋滿` : '蓋第一個章，就會長出第一塊方塊！'}
       <div class="kbar"><span style="width:${Math.round((n % goal || (n ? goal : 0)) / goal * 100)}%"></span></div></div>
-    <div class="krow"><button class="kbtn" id="bk">${icon('honey')}${big ? '我的足跡' : '看章本'}</button><button class="kbtn" id="dex">${buddySVG('block', 0, 'kbtn-ic')}夥伴圖鑑</button></div>`;
+    <div class="krow"><button class="kbtn" id="bk">${icon('honey')}收集冊</button><button class="kbtn" id="dex">${buddySVG('block', 0, 'kbtn-ic')}夥伴圖鑑</button></div>`;
   $('#home').onclick = idle;
   $('#bk').onclick = book;
   $('#dex').onclick = () => dex(() => world());
@@ -451,30 +509,36 @@ function toastKid(msg) { const el = document.getElementById('toast'); el.textCon
 // ---------- 大童：拍照、錄影、錄音、打星星 ----------
 const myMedia = async c => (await store.listMedia(c.id)).filter(m => m.by === 'kid' && (!me || m.kidId === me.id));
 const kidKey = () => (me ? me.id : 'kid');
-async function bigResult(c, n) {
+async function bigResult(c, n, back) {
   await stopRec();
-  const head = await stampHead(c);
+  const head = back ? `<p class="kbig">${esc(c.placeName.replace(/（模擬）/, ''))}</p><p class="ktip">補拍照片、影片或說一句話</p>` : await stampHead(c);
   const ms = await myMedia(c);
   const ph = ms.filter(m => m.kind === 'photo').length, vd = ms.filter(m => m.kind === 'video').length, au = ms.filter(m => m.kind === 'audio').length;
   const L = KID_LIMITS, r = (c.kidRate || {})[kidKey()] || {};
-  if (bigResult.shown !== c.id) { bigResult.shown = c.id; chime(); }
+  if (!back && bigResult.shown !== c.id) { bigResult.shown = c.id; chime(); }
+  const phs = ms.filter(m => m.kind === 'photo'), vdm = ms.find(m => m.kind === 'video'), aum = ms.find(m => m.kind === 'audio');
+  const sec = m => `0:${String(Math.min(59, m.dur || 0)).padStart(2, '0')}`;
   const full = (have, lim) => (have >= lim ? ' full' : '');
   k.innerHTML = `<section class="kcenter big">
       <div class="khead sm">${head}</div>
       <div class="kstars" role="group" aria-label="給這裡打星星">${[1, 2, 3].map(i => `<button data-st="${i}" class="${(r.s || 0) >= i ? 'on' : ''}" aria-label="${i} 顆星">${icon('star')}</button>`).join('')}</div>
       <div class="kfeel" role="group" aria-label="感覺">${Object.entries(FEELS).map(([key, v]) => `<button data-fe="${key}" class="${r.f === key ? 'on' : ''}">${v}</button>`).join('')}</div>
-      <div class="kshoot">
-        <label class="kshot${full(ph, L.photos)}">${icon('camera', 'huge')}<span>拍照</span><small>${ph >= L.photos ? '這站拍滿了' : `${ph}/${L.photos}`}</small>${ph < L.photos ? '<input type="file" accept="image/*" capture="environment" id="kph">' : ''}</label>
-        <button class="kshot${full(vd, L.videos)}" id="kvd" ${vd >= L.videos ? 'disabled' : ''}>${icon('play', 'huge')}<span>錄影</span><small>${vd >= L.videos ? '這站錄好了' : `${L.videoSec} 秒`}</small></button>
-        <button class="kshot${full(au, L.audios)}" id="kau" ${au >= L.audios ? 'disabled' : ''}>${icon('mic', 'huge')}<span>說一句</span><small>${au >= L.audios ? '這站說好了' : `${L.audioSec} 秒`}</small></button>
+      <div class="kslots">
+        <p class="kslh">照片 <small>最多 ${L.photos} 張</small></p>
+        <div class="kph3">${Array.from({ length: L.photos }, (_, i) => phs[i] ? `<div class="ksl on">${phs[i].thumb ? `<img src="${URL.createObjectURL(phs[i].thumb)}" alt="">` : icon('camera')}</div>` : `<label class="ksl">${icon('plus')}<input type="file" accept="image/*" capture="environment" class="kph"></label>`).join('')}</div>
+        <div class="kva">
+          <button class="ksl wide${vdm ? ' on' : ''}" id="kvd" ${vdm ? 'disabled' : ''}>${icon('play')}<span>${vdm ? `已錄 ${sec(vdm)}` : `影片 ${L.videoSec} 秒`}</span></button>
+          <button class="ksl wide${aum ? ' on' : ''}" id="kau" ${aum ? 'disabled' : ''}>${icon('mic')}<span>${aum ? `已說 ${sec(aum)}` : `說一句 ${L.audioSec} 秒`}</span></button>
+        </div>
+        ${ms.length ? '<p class="ktip sm">拍得不好？到「收集冊」點這一格，右下角垃圾桶可以刪掉</p>' : ''}
       </div>
-      <div class="kthumbs">${ms.filter(m => m.thumb).map(m => `<img src="${URL.createObjectURL(m.thumb)}" alt="">`).join('')}</div>
-      <div class="krow"><button class="kbtn main" id="gd">${block ? buddySVG('block', 0, 'kbtn-ic') : icon('flower')}看${esc(TH.world)}</button><button class="kbtn" id="fin">${icon('check')}完成</button></div>
+      ${back ? `<div class="krow"><button class="kbtn main" id="fin">${icon('check')}好了</button></div>` : `<div class="krow"><button class="kbtn main" id="gd">${block ? buddySVG('block', 0, 'kbtn-ic') : icon('flower')}看${esc(TH.world)}</button><button class="kbtn" id="fin">${icon('check')}完成</button></div>`}
     </section>`;
-  const rate = async (patch) => { c.kidRate = { ...(c.kidRate || {}), [kidKey()]: { ...r, ...patch } }; await store.saveCheckin(c); bigResult(c, n); };
+  const again = () => bigResult(c, n, back);
+  const rate = async (patch) => { c.kidRate = { ...(c.kidRate || {}), [kidKey()]: { ...r, ...patch } }; await store.saveCheckin(c); again(); };
   k.querySelectorAll('[data-st]').forEach(bt => bt.onclick = () => rate({ s: +bt.dataset.st === r.s ? 0 : +bt.dataset.st }));
   k.querySelectorAll('[data-fe]').forEach(bt => bt.onclick = () => rate({ f: bt.dataset.fe === r.f ? null : bt.dataset.fe }));
-  if ($('#kph')) $('#kph').onchange = async e => {
+  k.querySelectorAll('.kph').forEach(inp => inp.onchange = async e => {
     const files = [...e.target.files].slice(0, L.photos - ph);
     for (const f of files) {
       try {
@@ -482,30 +546,30 @@ async function bigResult(c, n) {
         await store.saveMedia({ id: uid(), checkinId: c.id, kind: 'photo', blob, thumb, by: 'kid', kidId: me ? me.id : null, star: false, ts: Date.now(), size: blob.size });
       } catch (err) { toastKid('照片存不進去：' + err.message); }
     }
-    toastKid('照片收好了！'); bigResult(c, n);
-  };
+    toastKid('照片收好了！'); again();
+  });
   $('#kvd').onclick = async () => {
     const v = await videoCam(L.videoSec);
-    if (!v) return bigResult(c, n);
+    if (!v) return again();
     const thumb = await videoThumb(v.blob);
     await store.saveMedia({ id: uid(), checkinId: c.id, kind: 'video', blob: v.blob, thumb, by: 'kid', kidId: me ? me.id : null, star: false, ts: Date.now(), size: v.blob.size, dur: v.dur });
-    toastKid('影片收好了！'); bigResult(c, n);
+    toastKid('影片收好了！'); again();
   };
-  $('#kau').onclick = () => askVoice(c, n);
-  $('#kfix').onclick = () => fixPlace(c, () => bigResult(c, n));
-  $('#fin').onclick = idle;
-  $('#gd').onclick = () => garden(c.id);
+  $('#kau').onclick = () => askVoice(c, n, back);
+  if ($('#kfix')) $('#kfix').onclick = () => fixPlace(c, again);
+  $('#fin').onclick = back || idle;
+  if ($('#gd')) $('#gd').onclick = () => garden(c.id);
 }
 // 錄音：畫面出一個小問題，15 秒
-function askVoice(c, n) {
+function askVoice(c, n, bk) {
   const q = QUESTIONS[Math.floor(Math.random() * QUESTIONS.length)], max = KID_LIMITS.audioSec;
   k.innerHTML = `<section class="kcenter big"><p class="ktip">小問題</p><p class="kbig kq">${esc(q)}</p>
     <button class="kmic" id="mic" aria-label="按一下開始說話">${icon('mic', 'huge')}</button>
     <p class="ktip" id="mt">按麥克風開始說（${max} 秒）</p>
     <div class="krow"><button class="kbtn" id="other">換一題</button><button class="kbtn ghost" id="back">不說了</button></div></section>`;
   let left = max;
-  $('#other').onclick = () => askVoice(c, n);
-  $('#back').onclick = async () => { await stopRec(); bigResult(c, n); };
+  $('#other').onclick = () => askVoice(c, n, bk);
+  $('#back').onclick = async () => { await stopRec(); bigResult(c, n, bk); };
   $('#mic').onclick = async () => {
     if (curRec) return finish();
     try { curRec = await startRecorder(); } catch (e) { $('#mt').textContent = '麥克風沒有打開，請大人幫忙按「允許」'; return; }
@@ -518,7 +582,7 @@ function askVoice(c, n) {
     if (!blob) return;
     await store.saveMedia({ id: uid(), checkinId: c.id, kind: 'audio', blob, by: 'kid', kidId: me ? me.id : null, q, star: false, ts: Date.now(), size: blob.size, dur: Math.max(1, max - left) });
     toastKid('你的聲音收好了！');
-    bigResult(c, n);
+    bigResult(c, n, bk);
   }
 }
 // 錄影：用網頁裡的相機錄，時間到自動停
@@ -565,7 +629,7 @@ async function meMenu() {
     <div class="kme-big">${beeSVG('huge')}</div><p class="kbig">${esc(myName)}的小蜂窩</p>
     <div class="kcol">
       ${n ? `<button class="kbtn main" id="tosend">${icon('honey')}傳給爸媽（${n} 站）</button>` : `<p class="ktip sm" style="text-align:center;max-width:none">${everSent() ? '都傳給爸媽了 ✓' : '還沒有要傳的章'}</p>`}
-      <button class="kbtn" id="bk">${icon('honey')}我的足跡</button>
+      <button class="kbtn" id="bk">${icon('honey')}我的收集冊</button>
       <button class="kbtn ghost" id="kbak">${icon('check')}備份到檔案</button>
     </div>
     ${noMap ? '<p class="ktip sm" style="margin-top:16px;text-align:center">地點常常不對？</p>' : ''}

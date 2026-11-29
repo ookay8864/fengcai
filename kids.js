@@ -1,8 +1,8 @@
 // ==========================================================
 // 孩子們（kids.js）
 // 每個孩子：小名、蜜蜂顏色、小童／大童。存在這支手機的 localStorage。
-// 小童：用爸媽的手機刷吊飾蓋章（不能拍照）。
-// 大童：用自己的 iPhone，可以拍照、錄影、錄音。
+// v0.29.0 起每個孩子都一樣：每站照片 3 張、影片 10 秒、說一句 15 秒。
+// age 只代表用哪支手機：small＝用爸媽的手機，big＝用自己的手機（打完傳回爸媽）。
 // 吊飾網址把孩子的資料一起帶著（k=代號 n=小名 c=顏色 a=small/big），
 // 所以大童的手機第一次打開吊飾網址，就知道自己是誰。
 // ==========================================================
@@ -16,7 +16,7 @@ export const KID_COLORS = {
   grape: { name: '葡萄紫', hex: '#A98BEA' },
   orange: { name: '橘子橘', hex: '#F59A4A' }
 };
-export const KID_LIMITS = { photos: 4, videos: 1, videoSec: 10, audios: 1, audioSec: 15 };
+export const KID_LIMITS = { photos: 3, videos: 1, videoSec: 10, audios: 1, audioSec: 15 };
 export const FEELS = { fun: '好玩', yum: '好吃', pretty: '好美', tired: '好累' };
 export const QUESTIONS = ['這裡最好玩的是什麼？', '你看到什麼顏色？', '下次還想再來嗎？為什麼？', '用一句話告訴未來的自己，這裡怎麼樣？', '如果給這裡取一個名字，你會叫它什麼？', '這裡聞起來、聽起來像什麼？', '你最想帶誰再來一次？'];
 

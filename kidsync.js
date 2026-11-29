@@ -34,6 +34,8 @@ export async function unsent(checkins, mediaOf) {
   return out;
 }
 export const everSent = () => readSent().c.size > 0;
+// 收集冊用：哪些章和檔案已經傳過（✓）
+export const sentIds = () => readSent();
 
 // 打包成一個檔案
 export async function packForParent(kid, list) {
