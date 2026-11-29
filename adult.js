@@ -2215,13 +2215,21 @@ async function settings() {
 const params = new URLSearchParams(location.search);
 // 先讀小蜜蜂的造型（./bee.svg），再畫畫面
 await loadBee();
-route().then(() => {
-  if (params.has('tap')) {
-    history.replaceState(null, '', location.pathname + (params.has('demo') ? '?demo=1' : '') + location.hash);
-    startCheckin();
-  } else if ((!location.hash || location.hash === '#') && !sessionStorage.getItem('fc-ckauto')) {
-    // 從桌面圖示或書籤打開首頁：直接跳出打卡面板（同一個分頁重新整理不會再跳）
-    startCheckin();
-  }
-  try { sessionStorage.setItem('fc-ckauto', '1'); } catch (e) {}
+// 一打開蜂采就到打卡：碰吊飾（?tap=1）、從桌面圖示或書籤重新載入（網站更新後也是），
+// 都先回到「打卡」首頁再跳出打卡面板，不管上次停在哪一頁
+const qs = params.has('demo') ? '?demo=1' : '';
+if (location.hash && location.hash !== '#') history.replaceState(null, '', location.pathname + qs);
+else if (params.has('tap')) history.replaceState(null, '', location.pathname + qs);
+route().then(() => startCheckin());
+// 放在背景超過 3 分鐘再回來（例如太久沒打開、切到別的 App 再回來）：也回到打卡
+// 正在補照片、做明信片／短片、封時光蜂巢時不打斷
+let hiddenAt = null;
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) { hiddenAt = Date.now(); return; }
+  const away = hiddenAt ? Date.now() - hiddenAt : 0; hiddenAt = null;
+  if (away < 3 * 60e3 || !sheet.hidden) return;
+  const r = location.hash.slice(1).split('/')[0];
+  if (['c', 'card', 'video', 'capsule'].includes(r)) return;
+  if (location.hash && location.hash !== '#') history.replaceState(null, '', location.pathname + qs);
+  route().then(() => startCheckin());
 });
