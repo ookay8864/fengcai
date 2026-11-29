@@ -11,6 +11,7 @@ import { makeVideo, estimate, canMakeVideo, selectVisuals, layoutItems, stopDura
 import { TRACKS } from './music.js';
 import { $, esc, toast, confirmDlg, inputDlg, fmtTime, fmtDate, dayKey, uid, icon } from './ui.js';
 import { loadBee, beeSVG } from './bee.js';
+import { makeGrowthVideo } from './growth.js';
 import { ROUTINE_KINDS, ROUTINE_R, getRoutines, addRoutine, updateRoutine, removeRoutine, matchRoutine, routineOf, nearRoutine } from './routines.js';
 import { themeOfKid, buddyList, buddySVG, buddyName, BUDDY_THEMES } from './buddies.js';
 import { kidHead, planMerge, applyMerge, findStrays, moveStrays, kidData, myStopsOn, copyToMine, addBees } from './kidsync.js';
@@ -31,7 +32,7 @@ async function route(keepScroll = false) {
   if (curMap) { curMap.destroy(); curMap = null; }
   const [r, id] = location.hash.slice(1).split('/');
   const dailyId = (id || '').startsWith('daily-');
-  const tab = r === 'daily' || (r === 'trip' && dailyId) ? 'daily' : r === 'trip' || r === 'c' || r === 'trips' || r === 'card' || r === 'video' || r === 'hive' || r === 'capsule' ? 'trips' : r === 'settings' ? 'settings' : r === 'kids' ? 'kids' : r === 'map' ? (mapFrom || 'trips') : 'home';
+  const tab = r === 'daily' || r === 'rt' || (r === 'trip' && dailyId) ? 'daily' : r === 'trip' || r === 'c' || r === 'trips' || r === 'card' || r === 'video' || r === 'hive' || r === 'capsule' ? 'trips' : r === 'settings' ? 'settings' : r === 'kids' ? 'kids' : r === 'map' ? (mapFrom || 'trips') : 'home';
   document.querySelectorAll('#tabs a').forEach(a => a.classList.toggle('on', a.dataset.t === tab));
   const kt = document.querySelector('#tabs [data-t="kids"]'); if (kt) kt.hidden = !(kidOn() && getKids().length);
   if (r !== 'map') mapFrom = tab === 'daily' ? 'daily' : tab === 'kids' ? 'kids' : 'trips';
@@ -43,6 +44,7 @@ async function route(keepScroll = false) {
     else if (r === 'trip') await trip(id);
     else if (r === 'c') await checkin(id);
     else if (r === 'settings') await settings();
+    else if (r === 'rt') await rtAlbum(id);
     else if (r === 'map') await mapView(id);
     else if (r === 'card') await cardView(id);
     else if (r === 'video') await videoView(id);
@@ -486,11 +488,78 @@ async function routineSheet(y, m) {
   const cs = (await dailyAll()).filter(c => routineOf(c) && (y == null || (new Date(c.ts).getFullYear() === y && new Date(c.ts).getMonth() === m)));
   const groups = rtSum(cs);
   openSheet(`<h2 class="h2" style="margin-top:0">🔁 ${y == null ? '全部' : `${y} 年 ${m + 1} 月`}例行</h2>
-    ${groups.map(g => `<h3 class="rt-h">${g.r.e} ${esc(g.r.name)} <small>${g.n} 次</small></h3><div class="dsh-list">${cs.filter(c => c.rt === g.r.id).reverse().map(c => `<a class="tn-stop" href="#c/${c.id}"><span class="dstop-dot"></span><span class="tn-tm">${fmtDate(c.ts).replace(/ 週.$/, '')} ${fmtTime(c.ts)}</span><b>${esc(cleanName(c.placeName))}</b></a>`).join('')}</div>`).join('') || '<p class="muted">這個月沒有例行打卡。</p>'}
+    ${groups.map(g => `<h3 class="rt-h">${g.r.e} ${esc(g.r.name)} <small>${g.n} 次</small><a class="rt-alb" href="#rt/${g.r.id}">${icon('camera')}相簿與短片 ›</a></h3><div class="dsh-list">${cs.filter(c => c.rt === g.r.id).reverse().map(c => `<a class="tn-stop" href="#c/${c.id}"><span class="dstop-dot"></span><span class="tn-tm">${fmtDate(c.ts).replace(/ 週.$/, '')} ${fmtTime(c.ts)}</span><b>${esc(cleanName(c.placeName))}</b></a>`).join('')}</div>`).join('') || '<p class="muted">這個月沒有例行打卡。</p>'}
     <p class="muted sm">例行的打卡不會出現在日常的月曆、時間軸和地圖上。要新增或取消例行地點，到「設定 → 例行地點」。</p>
     <div class="row"><button class="btn" id="rtx">關閉</button></div>`);
   sb.querySelectorAll('a').forEach(a => a.addEventListener('click', () => closeSheet()));
   $('#rtx').onclick = closeSheet;
+}
+// ---------- 例行相簿（v0.32.0）：月曆、比一比、每月成長短片 ----------
+// 例行照片只在這裡出現：不進明信片、旅行短片、孩子頁
+let rtYM = null;
+async function rtAlbum(id) {
+  const r = getRoutines().find(x => x.id === id);
+  if (!r) { location.hash = 'settings'; return; }
+  const cs = (await dailyAll()).filter(c => c.rt === id);
+  const ph = [];
+  for (const c of cs) for (const m of await store.listMedia(c.id)) if (m.kind === 'photo' && m.by !== 'kid') ph.push({ ...m, ts: c.ts, cid: c.id });
+  ph.sort((a, b) => a.ts - b.ts);
+  if (!rtYM || rtYM.id !== id) { const d = cs.length ? new Date(cs[cs.length - 1].ts) : new Date(); rtYM = { id, y: d.getFullYear(), m: d.getMonth() }; }
+  const { y, m } = rtYM, inMo = (t, yy = y, mm = m) => { const d = new Date(t); return d.getFullYear() === yy && d.getMonth() === mm; };
+  const moCs = cs.filter(c => inMo(c.ts)), moPh = ph.filter(x => inMo(x.ts));
+  const py = m ? y : y - 1, pm = m ? m - 1 : 11, prev = cs.filter(c => inMo(c.ts, py, pm)).length;
+  // 連續幾週（到這週為止，每週至少去一次）
+  const wk = t => Math.floor((t - new Date(2020, 0, 6).getTime()) / (7 * 864e5)), ws = new Set(cs.map(c => wk(c.ts)));
+  let streak = 0, w = wk(Date.now()); if (!ws.has(w)) w--; // 這週還沒去不算斷
+  while (ws.has(w)) { streak++; w--; }
+  // 月曆
+  const first = new Date(y, m, 1).getDay(), n = new Date(y, m + 1, 0).getDate();
+  const dayPh = {}, dayGo = {};
+  moCs.forEach(c => { dayGo[new Date(c.ts).getDate()] = true; });
+  moPh.forEach(x => { const d = new Date(x.ts).getDate(); if (!dayPh[d]) dayPh[d] = x; });
+  let cal = '<span></span>'.repeat(first);
+  for (let d = 1; d <= n; d++) cal += dayPh[d] ? `<button class="rtc ph" data-rp="${dayPh[d].id}"><img src="${ou(dayPh[d].thumb || dayPh[d].blob)}" alt=""><i>${d}</i></button>` : `<span class="rtc${dayGo[d] ? ' go' : ''}"><i>${d}</i></span>`;
+  // 有資料的月份（最近 6 個）
+  const mos = [...new Set(cs.map(c => { const d = new Date(c.ts); return `${d.getFullYear()}-${d.getMonth()}`; }))].reverse().slice(0, 6);
+  if (!mos.includes(`${y}-${m}`)) mos.unshift(`${y}-${m}`);
+  // 比一比：第一張 vs 最新一張（可以換）
+  if (!rtAlbum.cmp || rtAlbum.cmp.id !== id) rtAlbum.cmp = { id, a: ph[0]?.id, b: ph[ph.length - 1]?.id };
+  const A = ph.find(x => x.id === rtAlbum.cmp.a) || ph[0], B = ph.find(x => x.id === rtAlbum.cmp.b) || ph[ph.length - 1];
+  view.innerHTML = `<a class="back" href="#daily">${icon('back')}日常</a>
+    <h1 class="h1">${r.e} ${esc(r.name)}</h1><p class="muted sm" style="margin-top:-6px">${esc(cleanName(r.place))}</p>
+    <div class="rt-tabs">${mos.map(k => { const [yy, mm] = k.split('-').map(Number); return `<button class="${yy === y && mm === m ? 'on' : ''}" data-ym="${k}">${yy !== new Date().getFullYear() ? `${yy}/` : ''}${mm + 1} 月</button>`; }).join('')}</div>
+    <div class="rt-nums"><div><b>${moCs.length}</b>去了幾次</div><div><b>${moPh.length}</b>拍了幾張</div><div><b>${streak}</b>連續幾週</div></div>
+    <div class="rt-cal">${'日一二三四五六'.split('').map(w => `<span class="w">${w}</span>`).join('')}${cal}</div>
+    <p class="muted sm">有照片的日子顯示照片，黃色＝有去沒拍。點照片看大圖。</p>
+    <button class="btn main" id="rtvid" ${moPh.length ? '' : 'disabled'}>🎬 做 ${m + 1} 月成長短片${moPh.length ? `（${moPh.length} 張）` : '（這個月還沒有照片）'}</button>
+    <p class="muted sm" id="rtvst"></p>
+    ${ph.length >= 2 ? `<h2 class="h2">比一比</h2>
+    <div class="rt-cmp"><button data-cmp="a"><img src="${ou(A.thumb || A.blob)}" alt=""${fpos(A)}><span>${fmtDate(A.ts).replace(/ 週.$/, '')}${A === ph[0] ? '・第一張' : ''}</span></button><button data-cmp="b"><img src="${ou(B.thumb || B.blob)}" alt=""${fpos(B)}><span>${fmtDate(B.ts).replace(/ 週.$/, '')}${B === ph[ph.length - 1] ? '・最新' : ''}</span></button></div>
+    <p class="muted sm">點任一張可以換成別天的照片。</p>` : ''}
+    <div class="rt-lock">🔒 ${esc(r.name)}的照片只存在這支手機，只出現在這一頁：不會放進明信片、旅行短片和孩子頁，也不會傳給別人。</div>
+    <p class="muted sm">要加照片：在${esc(r.name)}打卡後，打開那一站「加照片」。</p>`;
+  view.querySelectorAll('[data-ym]').forEach(b => b.onclick = () => { const [yy, mm] = b.dataset.ym.split('-').map(Number); rtYM = { id, y: yy, m: mm }; rerender(); });
+  view.querySelectorAll('[data-rp]').forEach(b => b.onclick = () => { const x = moPh.find(p => p.id === b.dataset.rp); viewer(x, moPh); });
+  view.querySelectorAll('[data-cmp]').forEach(b => b.onclick = () => {
+    const side = b.dataset.cmp;
+    openSheet(`<h2 class="h2" style="margin-top:0">換成哪一張？</h2><div class="rt-pickg">${ph.map(x => `<button data-pk="${x.id}"><img src="${ou(x.thumb || x.blob)}" alt=""><small>${fmtDate(x.ts).replace(/ 週.$/, '')}</small></button>`).join('')}</div><div class="row"><button class="btn sm" id="pkx">取消</button></div>`);
+    $('#pkx').onclick = closeSheet;
+    sb.querySelectorAll('[data-pk]').forEach(k => k.onclick = async () => { rtAlbum.cmp[side] = k.dataset.pk; await closeSheet(); rerender(); });
+  });
+  $('#rtvid').onclick = async () => {
+    const bt = $('#rtvid'); bt.disabled = true;
+    try {
+      const out = await makeGrowthVideo(moPh.map(x => ({ blob: x.blob, ts: x.ts, focus: x.focus })), { title: r.name, e: r.e, count: moCs.length, prev, label: `${y} 年 ${m + 1} 月` }, p => { $('#rtvst').textContent = `製作中… ${Math.round(p * 100)}%（請不要切到別的 App）`; });
+      $('#rtvst').textContent = '做好了！';
+      const file = new File([out.blob], `蜂采-${r.name}-${y}${String(m + 1).padStart(2, '0')}.${out.ext}`, { type: out.blob.type });
+      const u = ou(out.blob);
+      openSheet(`<h2 class="h2" style="margin-top:0">${r.e} ${m + 1} 月${esc(r.name)}成長短片</h2><video src="${u}" controls playsinline autoplay muted style="width:100%;max-height:60vh;border-radius:14px;background:#000"></video>
+        <div class="row"><button class="btn main" id="vsv">${icon('check')}儲存／分享</button><button class="btn sm" id="vx">關閉</button></div>`);
+      $('#vx').onclick = closeSheet;
+      $('#vsv').onclick = async () => { try { if (navigator.canShare?.({ files: [file] })) await navigator.share({ files: [file] }); else { const a = document.createElement('a'); a.href = u; a.download = file.name; a.click(); } } catch (e) { if (e.name !== 'AbortError') toast('無法分享：' + e.message); } };
+    } catch (e) { console.error(e); $('#rtvst').textContent = '製作失敗：' + e.message; }
+    bt.disabled = false;
+  };
 }
 // 設定 →「新增例行地點」：從最近的日常打卡挑一個地方
 async function routinePickSheet() {
@@ -2196,7 +2265,7 @@ async function settings() {
     <section class="sec">
       <h2 class="h2">例行地點</h2>
       <p class="muted sm">健身房、補習班這類常去的地方。在那裡打一次卡，打開那一站按「🔁 設為例行」；之後人在附近打卡，打卡面板會直接選好那個地方，按一下就打完並自動歸類；附近別的地方（例如樓下餐廳）照常算日常。日常裡每個月收成一行，不會洗版。</p>
-      ${getRoutines().length ? `<div class="cards">${getRoutines().map(r => `<div class="card rt-card" style="align-items:center"><span class="rt-e">${r.e}</span><div class="card-main"><div class="card-t">${esc(r.name)}</div><small class="muted">${esc(cleanName(r.place))}・這個月 <b data-rtn="${r.id}">…</b> 次</small></div><button class="btn sm" data-rted="${r.id}">改名</button><button class="icon-btn" data-rtdel="${r.id}" aria-label="取消例行">${icon('trash')}</button></div>`).join('')}</div>
+      ${getRoutines().length ? `<div class="cards">${getRoutines().map(r => `<div class="card rt-card" style="align-items:center"><span class="rt-e">${r.e}</span><div class="card-main"><a class="card-t" href="#rt/${r.id}">${esc(r.name)} ›</a><small class="muted">${esc(cleanName(r.place))}・這個月 <b data-rtn="${r.id}">…</b> 次</small></div><button class="btn sm" data-rted="${r.id}">改名</button><button class="icon-btn" data-rtdel="${r.id}" aria-label="取消例行">${icon('trash')}</button></div>`).join('')}</div>
       <div class="row"><button class="btn sm" id="rtall">看全部例行打卡</button></div>` : '<p class="muted">還沒有例行地點。</p>'}
       <div class="row"><button class="btn main sm" id="rtadd">${icon('plus')}新增例行地點</button></div>
     </section>
