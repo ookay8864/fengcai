@@ -4,6 +4,7 @@
 // 深色、節奏快，和旅行短片分開；只在這支手機上產生，不上傳。
 // ==========================================================
 import { pickMime } from './video.js';
+import { renderMusic } from './music.js';
 
 const W = 1080, H = 1920, FPS = 30;
 const HONEY = '#F5A623';
@@ -22,9 +23,17 @@ function cover(g, img, focus) {
   g.drawImage(img, x, y, w, h);
 }
 
+// 例行的圖示：有 emoji 就寫 emoji，沒有就畫蜂巢徽章（蜂蜜色六角形＋名字第一個字）
+function drawIcon(g, info, x, y, size) {
+  if (info.e && info.e !== '🔁') { g.font = `${size}px "Apple Color Emoji",sans-serif`; g.fillText(info.e, x, y); return; }
+  const r = size * 0.55;
+  g.beginPath(); for (let k = 0; k < 6; k++) { const a = Math.PI / 3 * k - Math.PI / 2; g[k ? 'lineTo' : 'moveTo'](x + r * Math.cos(a), y + r * Math.sin(a)); } g.closePath();
+  g.fillStyle = HONEY; g.fill();
+  g.fillStyle = '#fff'; g.font = font(900, size * 0.5); g.fillText([...(info.title || '?')][0], x, y + size * 0.02);
+}
 // photos：[{ blob, ts, focus }]（已照時間排好）；info：{ title, e, count, prev, label }
 // onProgress(0~1)；回傳 { blob, ext }
-export async function makeGrowthVideo(photos, info, onProgress = () => {}) {
+export async function makeGrowthVideo(photos, info, onProgress = () => {}, opt = {}) {
   const mime = pickMime();
   if (mime == null || !HTMLCanvasElement.prototype.captureStream) throw new Error('這支手機不能在網頁裡做短片');
   const imgs = [];
@@ -38,7 +47,7 @@ export async function makeGrowthVideo(photos, info, onProgress = () => {}) {
     g.fillStyle = '#16130f'; g.fillRect(0, 0, W, H);
     g.textAlign = 'center'; g.textBaseline = 'middle';
     if (t < introS) {
-      g.fillStyle = HONEY; g.font = font(900, 150); g.fillText(info.e || [...info.title][0], W / 2, H / 2 - 220);
+      drawIcon(g, info, W / 2, H / 2 - 220, 170);
       g.fillStyle = '#fff'; g.font = font(900, 96); g.fillText(info.label, W / 2, H / 2 - 30);
       g.fillStyle = '#bbb'; g.font = font(700, 60); g.fillText(`${info.title}成長紀錄`, W / 2, H / 2 + 80);
       return;
@@ -56,23 +65,36 @@ export async function makeGrowthVideo(photos, info, onProgress = () => {}) {
       g.fillStyle = HONEY; g.fillRect(80, 120, (W - 160) * (k + 1) / imgs.length, 12);
       return;
     }
-    // 片尾：這個月幾次
-    g.fillStyle = HONEY; g.font = font(900, 260); g.fillText(`${info.count}`, W / 2, H / 2 - 160);
-    g.fillStyle = '#fff'; g.font = font(900, 84); g.fillText(`${info.span || '這個月'}${info.title} ${info.count} 次`, W / 2, H / 2 + 60);
+    // 片尾：選的日期範圍、去了幾次、拍了幾張
+    drawIcon(g, info, W / 2, H / 2 - 460, 130);
+    g.fillStyle = '#ccc'; g.font = font(700, 54); g.fillText(info.label, W / 2, H / 2 - 300);
+    g.fillStyle = HONEY; g.font = font(900, 240); g.fillText(`${info.count}`, W / 2, H / 2 - 110);
+    g.fillStyle = '#fff'; g.font = font(900, 76); g.fillText(`${info.span || '這個月'}${info.title} ${info.count} 次`, W / 2, H / 2 + 70);
+    g.fillStyle = '#ddd'; g.font = font(700, 56); g.fillText(`拍了 ${info.photos != null ? info.photos : imgs.length} 張`, W / 2, H / 2 + 170);
     if (info.prev != null) {
       const d = info.count - info.prev;
-      g.fillStyle = '#ccc'; g.font = font(700, 56);
-      g.fillText(d > 0 ? `比上個月多 ${d} 次 💪` : d < 0 ? `比上個月少 ${-d} 次，下個月加油！` : '和上個月一樣，保持下去！', W / 2, H / 2 + 170);
+      g.fillStyle = '#aaa'; g.font = font(700, 50);
+      g.fillText(d > 0 ? `比上個月多 ${d} 次 💪` : d < 0 ? `比上個月少 ${-d} 次，下個月加油！` : '和上個月一樣，保持下去！', W / 2, H / 2 + 270);
     }
     g.fillStyle = '#888'; g.font = font(700, 44); g.fillText('蜂采 · 飛到哪，甜到哪', W / 2, H - 160);
   };
   draw(0);
-  const stream = cv.captureStream(FPS);
-  const rec = new MediaRecorder(stream, mime ? { mimeType: mime, videoBitsPerSecond: 6000000 } : undefined);
+  const stream = cv.captureStream(FPS), tracks = [...stream.getVideoTracks()];
+  let ac = null, src = null;
+  if (opt.music && opt.music !== 'none') {
+    ac = opt.ac || new (window.AudioContext || window.webkitAudioContext)();
+    try { await ac.resume(); } catch (e) {}
+    const buf = await renderMusic(opt.music, total);
+    const dest = ac.createMediaStreamDestination();
+    src = ac.createBufferSource(); src.buffer = buf; src.connect(dest);
+    tracks.push(...dest.stream.getAudioTracks());
+  }
+  const rec = new MediaRecorder(new MediaStream(tracks), mime ? { mimeType: mime, videoBitsPerSecond: 6000000, audioBitsPerSecond: 128000 } : undefined);
   const chunks = [];
   rec.ondataavailable = e => { if (e.data && e.data.size) chunks.push(e.data); };
   const done = new Promise(res => { rec.onstop = res; });
   rec.start(250);
+  if (src) src.start();
   const t0 = performance.now();
   await new Promise(res => {
     const tick = () => {
@@ -85,6 +107,7 @@ export async function makeGrowthVideo(photos, info, onProgress = () => {}) {
     requestAnimationFrame(tick);
   });
   rec.stop(); await done;
+  if (src) { try { src.stop(); } catch (e) {} }
   stream.getTracks().forEach(tr => tr.stop());
   const type = rec.mimeType || mime || 'video/mp4';
   return { blob: new Blob(chunks, { type }), ext: type.includes('webm') ? 'webm' : 'mp4' };

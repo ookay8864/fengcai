@@ -5,7 +5,8 @@
 // ==========================================================
 export const TRACKS = {
   bright: { name: '輕快', bpm: 112 },
-  gentle: { name: '溫柔', bpm: 80 }
+  gentle: { name: '溫柔', bpm: 80 },
+  power: { name: '動感', bpm: 124 } // v0.34.1：給健身這類紀錄短片，有大鼓節拍
 };
 
 const hz = n => 440 * Math.pow(2, (n - 69) / 12);
@@ -70,10 +71,21 @@ export async function renderMusic(kind, seconds) {
     s.connect(f).connect(g).connect(master); s.start(t); s.stop(t + 0.12);
   };
 
+  const kick = t => {
+    const o = ctx.createOscillator(), g = ctx.createGain();
+    o.type = 'sine'; o.frequency.setValueAtTime(140, t); o.frequency.exponentialRampToValueAtTime(45, t + 0.12);
+    env(g, t, 0.003, 0.7, 0.18);
+    o.connect(g).connect(master); o.start(t); o.stop(t + 0.25);
+  };
   const beat = 60 / T.bpm, bar = beat * 4, e8 = beat / 2;
   for (let b = 0, t = 0; t < seconds; b++, t = b * bar) {
     const ch = PROG[b % 4], mo = MOTIF[b % 4];
-    if (kind === 'gentle') {
+    if (kind === 'power') {
+      // 四拍大鼓＋反拍沙鈴＋八分音貝斯＋短促鐘琴（節奏感強）
+      for (let i = 0; i < 4; i++) kick(t + i * beat);
+      for (let i = 0; i < 8; i++) { bass(t + i * e8, ch[0] - 24 + (i % 4 === 3 ? 7 : 0), e8 * 0.8); shaker(t + i * e8 + e8 / 2, 0.07); }
+      for (let i = 0; i < 8; i++) if (mo[i] >= 0) bell(t + i * e8, mo[i] === 3 ? ch[0] + 24 : ch[mo[i]] + 12, 0.13, 0.45);
+    } else if (kind === 'gentle') {
       pad(t, ch.map(n => n - 12), bar * 1.1);
       bass(t, ch[0] - 24, bar * 0.9);
       [0, 1, 2, 1].forEach((k, i) => bell(t + i * beat, ch[k] + 12, 0.16, 1.6));
