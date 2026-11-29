@@ -9,7 +9,7 @@ import { gardenSVG } from './map.js';
 import { loadBee, beeSVG } from './bee.js';
 import { compressImage, videoThumb } from './media.js';
 import { kidFromUrl, isKidOf, colorHex, KID_LIMITS, FEELS, QUESTIONS } from './kids.js';
-import { BUDDY_THEMES, themeOfKid, buddyList, buddySVG, buddyName, collected, nextBuddy } from './buddies.js';
+import { BUDDY_THEMES, themeOfKid, buddyList, buddySVG, buddyName, nextBuddy, SERIES, SERIES_SOON, spotOf } from './buddies.js';
 import { hexCell } from './capsule.js';
 import { unsent, packForParent, everSent, forgetSent, sentIds } from './kidsync.js';
 
@@ -20,8 +20,13 @@ const me = kidFromUrl();
 const big = !!(me && me.age === 'big');
 const myName = me ? me.name : '小小打卡官';
 const mine = c => isKidOf(c, me);
-const theme = themeOfKid(me), TH = BUDDY_THEMES[theme], block = theme === 'block';
+const legacy = themeOfKid(me); // 舊資料（沒記系列的章）算在原本的花園系／方塊系
 const KK = me ? me.id : 'kid';
+// ---------- v0.30.0 夥伴系列 ----------
+const curSer = () => { const v = getSetting('ser-' + KK); return BUDDY_THEMES[v] ? v : legacy; };
+const serOf = c => { const v = (c.bser || {})[KK]; return BUDDY_THEMES[v] ? v : legacy; };
+const SN = sid => BUDDY_THEMES[sid].name;
+async function gotOf(sid, list) { const st = new Set(); for (const c of list || await allMine()) { const i = (c.buddy || {})[KK]; if (i != null && serOf(c) === sid) st.add(i); } return st; }
 let reveal = null; // 剛剛蓋章解鎖的夥伴 { idx, isNew }
 // 這個孩子在這支手機上所有的章（跨旅行包）
 async function allMine() { let o = []; for (const t of [...(await store.listTrips()), ...(await store.listKidBoxes())]) o = o.concat((await store.listCheckins(t.id)).filter(mine)); return o.sort((a, b) => (a.kidTs || a.ts) - (b.kidTs || b.ts)); }
@@ -66,11 +71,12 @@ async function stopRec() {
 async function idle() {
   await stopRec();
   const n = (await scope()).kids.length;
-  k.innerHTML = `<header class="ktop"><button class="kme" id="kme" aria-label="我的小蜂窩">${beeSVG('kme-bee')}${big && (await pending()).length ? `<i class="kme-n">${(await pending()).length}</i>` : ''}</button><span class="kname">${esc(myName)}</span><button class="kbook" id="gd">${block ? buddySVG('block', 0, 'kbtn-ic') : icon('flower')}${esc(TH.world)}</button><button class="kbook" id="book">${icon('honey')}收集冊 <b>${(await allMine()).length}</b></button></header>
+  k.innerHTML = `<header class="ktop"><button class="kme" id="kme" aria-label="我的小蜂窩">${beeSVG('kme-bee')}${big && (await pending()).length ? `<i class="kme-n">${(await pending()).length}</i>` : ''}</button><span class="kname">${esc(myName)}</span></header>
     <section class="kcenter">
       <button class="kstamp" id="stamp">${beeSVG('huge')}<span>按我蓋章！</span></button>
       <p class="ktip">到了新地方，碰一下吊飾，再按上面的大按鈕</p>
       ${isDemo() ? '<p class="ktip sm">（現在是模擬模式）</p>' : ''}
+      <div class="khome2"><button id="book"><i>📖</i>收集冊<small>${(await allMine()).length} 個章</small></button><button id="gd"><i>${BUDDY_THEMES[curSer()].icon || '🌼'}</i>${esc(SN(curSer()))}<small>${(await gotOf(curSer())).size} / ${buddyList(curSer()).length} 隻</small></button></div>
     </section>
     <div id="kdue"></div>
     <button class="kfuture" id="kcap"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.5l8 4.6v9.8l-8 4.6-8-4.6V7.1z" fill="var(--cap-wax)" stroke="var(--cap-rim)" stroke-width="1.6"/></svg>給未來的自己</button>
@@ -78,7 +84,7 @@ async function idle() {
   $('#stamp').onclick = go;
   $('#kme').onclick = () => (big ? meMenu() : book());
   $('#book').onclick = book;
-  $('#gd').onclick = () => garden();
+  $('#gd').onclick = () => seriesView(curSer());
   $('#kcap').onclick = capHome;
   dueBanner();
 }
@@ -120,13 +126,13 @@ async function ensureDayTheme(trip, p) {
 }
 
 async function giveBuddy(c) {
-  const got = collected(await allMine(), KK);
-  const nb = nextBuddy(theme, got);
+  const sid = curSer(), got = await gotOf(sid);
+  const nb = nextBuddy(sid, got);
   c.buddy = { ...(c.buddy || {}), [KK]: nb.idx };
-  reveal = { ...nb, cid: c.id };
+  c.bser = { ...(c.bser || {}), [KK]: sid };
+  reveal = { ...nb, cid: c.id, sid, done: nb.isNew && got.size + 1 >= buddyList(sid).length };
 }
 async function save(pos, p, trip, n) {
-  if (!block) await ensureDayTheme(trip, p);
   const c = { id: uid(), tripId: trip.id, ts: Date.now(), kidTs: Date.now(), lat: pos.lat, lng: pos.lng, acc: pos.acc, placeName: p.name, placeType: p.type || '', poiId: p.id || '', by: 'kid', kid: true, adult: false, kidIds: me ? [me.id] : [], confirmed: false, note: '' };
   await giveBuddy(c);
   await store.saveCheckin(c);
@@ -141,8 +147,9 @@ async function stampHead(c) {
   const isNew = r ? r.isNew : true, pop = r && !r.shown;
   if (r) r.shown = true;
   return `<div class="kres"><div class="krays${pop ? ' pop' : ''}" aria-hidden="true"></div>
-      <div class="kbud${pop ? ' pop' : ''}">${idx != null ? buddySVG(theme, idx, 'big') : beeSVG('huge')}</div></div>
-    <p class="kbudname">${idx != null ? (isNew ? `新夥伴：<b>${esc(buddyName(theme, idx))}</b>` : `又遇到 <b>${esc(buddyName(theme, idx))}</b> 了！`) : ''}</p>
+      <div class="kbud${pop ? ' pop' : ''}">${idx != null ? buddySVG(serOf(c), idx, 'big') : beeSVG('huge')}</div></div>
+    <p class="kbudname">${idx != null ? (isNew ? `新夥伴：<b>${esc(buddyName(serOf(c), idx))}</b>` : `又遇到 <b>${esc(buddyName(serOf(c), idx))}</b> 了！`) : ''}</p>
+    ${idx != null ? await serLine(c) : ''}
     <p class="kbig">今天第 ${tn} 站</p>
     <p class="kplace">${esc(c.placeName.replace(/（模擬）/, ''))}</p>
     <button class="kfixbtn" id="kfix">${icon('pin')}地點不對？改一下</button>`;
@@ -157,11 +164,11 @@ async function result(c, n) {
       <button class="kmic" id="mic" aria-label="按一下開始說話">${icon('mic', 'huge')}</button>
       <p class="ktip" id="mt">按麥克風，說一句你現在的感覺（${CONFIG.kidRecordSec} 秒）</p>
       <div class="krow" id="after"></div>
-      <div class="krow"><button class="kbtn main" id="gd">${block ? buddySVG('block', 0, 'kbtn-ic') : icon('flower')}看${esc(TH.world)}</button><button class="kbtn" id="fin">${icon('check')}完成</button></div>
+      <div class="krow"><button class="kbtn main" id="gd">${BUDDY_THEMES[serOf(c)].icon || '🌼'} 看${esc(SN(serOf(c)))}</button><button class="kbtn" id="fin">${icon('check')}完成</button></div>
     </section>`;
   micFlow(c);
   $('#fin').onclick = idle;
-  $('#gd').onclick = () => garden(c.id);
+  $('#gd').onclick = () => seriesView(serOf(c), c.id);
   $('#kfix').onclick = () => fixPlace(c, () => result(c, n));
 }
 
@@ -221,16 +228,14 @@ async function book() {
     const ms = info[c.id], p = ms.find(m => m.kind === 'photo' && m.thumb) || ms.find(m => m.thumb), bi = (c.buddy || {})[KK];
     const sent = S && S.c.has(c.id) && ms.every(m => S.m.has(m.id));
     const marks = (ms.some(m => m.kind === 'video') ? '🎬' : '') + (ms.some(m => m.kind === 'audio') ? '🎤' : '');
-    return `<button class="khxc${p ? ' ph' : ''}" data-c="${c.id}" aria-label="${esc(c.placeName.replace(/（模擬）/, ''))}">${p ? `<img src="${URL.createObjectURL(p.thumb)}" alt="">` : bi != null ? buddySVG(theme, bi, 'cellbud') : icon('flower')}${marks ? `<i class="khx-m">${marks}</i>` : ''}${sent ? '<i class="khx-ok">✓</i>' : ''}</button>`;
+    return `<button class="khxc${p ? ' ph' : ''}" data-c="${c.id}" aria-label="${esc(c.placeName.replace(/（模擬）/, ''))}">${p ? `<img src="${URL.createObjectURL(p.thumb)}" alt="">` : bi != null ? buddySVG(serOf(c), bi, 'cellbud') : icon('flower')}${marks ? `<i class="khx-m">${marks}</i>` : ''}${sent ? '<i class="khx-ok">✓</i>' : ''}</button>`;
   };
   k.innerHTML = `<header class="ktop"><button class="kbtn ghost" id="home" style="min-height:46px;font-size:17px">${icon('back')}回去</button><span class="kname" style="text-align:right">${esc(myName)}</span></header>
     <p class="kbig" style="text-align:center">我的收集冊</p>
     <div class="kbn"><button data-kb="stamps"><b>${all.length}</b><span>🐝 章</span></button><button data-kb="media"><b>${ph}</b><span>📷 照片影片</span></button><button data-kb="voice"><b>${au}</b><span>🎤 說的話</span></button></div>
-    <div class="krow" style="margin:6px 0 4px"><button class="kbtn" id="dex">${buddySVG(theme, 0, 'kbtn-ic')}夥伴圖鑑</button></div>
     ${groups.map(g => `<p class="kday">${esc(g.l)}</p><div class="khxw">${g.cs.map(cell).join('')}</div>`).join('') || '<p class="ktip" style="text-align:center">還沒有章，快去蓋第一個！</p>'}
     ${big && all.length ? '<p class="ktip sm" style="text-align:center;margin-top:14px">✓ 是已經傳給爸媽的，你的手機裡還會留著</p>' : ''}`;
   $('#home').onclick = idle;
-  $('#dex').onclick = () => dex(book);
   k.querySelectorAll('[data-c]').forEach(bt => bt.onclick = () => { const c = all.find(x => x.id === bt.dataset.c); if (c) cellView(c); });
   k.querySelectorAll('[data-kb]').forEach(bt => bt.onclick = () => { const t = bt.dataset.kb; if (t === 'stamps') { const w = k.querySelector('.kday'); if (w) w.scrollIntoView({ behavior: 'smooth' }); } else statView(t, all.slice().reverse()); });
 }
@@ -250,7 +255,7 @@ async function cellView(c, at = 0) {
     <div class="kcv-st" id="kst"></div>
     <div class="kcv-nav" id="knav"></div>
     <p class="kcv-t">${esc(c.placeName.replace(/（模擬）/, ''))}</p>
-    <p class="ktip" style="text-align:center;margin:0">${dayLabel(c.kidTs || c.ts)} ${fmtTime(c.kidTs || c.ts)}${bi != null ? `・遇到 ${esc(buddyName(theme, bi))}` : ''}</p>
+    <p class="ktip" style="text-align:center;margin:0">${dayLabel(c.kidTs || c.ts)} ${fmtTime(c.kidTs || c.ts)}${bi != null ? `・遇到 ${esc(buddyName(serOf(c), bi))}` : ''}</p>
     <div class="krow" style="margin-top:8px">${room ? `<button class="kbtn" id="kmore">${icon('camera')}補拍</button>` : ''}<button class="kbtn ghost" id="kfx">${icon('pin')}地點不對？</button></div>
     <button class="kcv-del" id="kdel" aria-label="刪掉">${icon('trash')}</button></div>`;
   document.body.appendChild(ov);
@@ -262,7 +267,7 @@ async function cellView(c, at = 0) {
     ov.querySelector('#kst').innerHTML = m.kind === 'photo' ? `<img src="${u}" alt="">`
       : m.kind === 'video' ? `<video src="${u}" controls playsinline></video>`
       : m.kind === 'audio' ? `<div class="kcv-au">${icon('mic', 'huge')}${m.q ? `<p>${esc(m.q)}</p>` : ''}<button class="kbtn main" id="kplay">${icon('play')}聽我說</button></div>`
-      : `<div class="kcv-au">${bi != null ? buddySVG(theme, bi, 'big') : beeSVG('huge')}<p>這一站沒有照片和錄音</p></div>`;
+      : `<div class="kcv-au">${bi != null ? buddySVG(serOf(c), bi, 'big') : beeSVG('huge')}<p>這一站沒有照片和錄音</p></div>`;
     ov.querySelector('#knav').innerHTML = pages.length > 1 ? `<button id="kpv" ${i ? '' : 'disabled'} aria-label="上一個">‹</button><span>${pages.map((_, j) => j === i ? '●' : '○').join(' ')}</span><button id="knx" ${i < pages.length - 1 ? '' : 'disabled'} aria-label="下一個">›</button>` : '';
     const pv = ov.querySelector('#kpv'), nx = ov.querySelector('#knx'), pl = ov.querySelector('#kplay');
     if (pv) pv.onclick = () => { if (i) { i--; show(); } };
@@ -284,7 +289,7 @@ function askDelete(c, m, back) {
   const bi = (c.buddy || {})[KK];
   const what = { photo: '這張照片', video: '這段影片', audio: '這段話' }[m.kind];
   k.innerHTML = `<section class="kcenter"><div style="font-size:64px">🗑️</div><p class="kbig">${what ? `要刪掉${what}嗎？` : '要刪掉這個章嗎？'}</p>
-    <p class="ktip">${what ? '刪掉以後，可以在這一站「補拍」新的。' : `${esc(c.placeName.replace(/（模擬）/, ''))}的章${bi != null ? `和「${esc(buddyName(theme, bi))}」` : ''}都會不見。`}${big ? '<br>已經傳給爸媽的，爸媽那邊不會不見。' : ''}</p>
+    <p class="ktip">${what ? '刪掉以後，可以在這一站「補拍」新的。' : `${esc(c.placeName.replace(/（模擬）/, ''))}的章${bi != null ? `和「${esc(buddyName(serOf(c), bi))}」` : ''}都會不見。`}${big ? '<br>已經傳給爸媽的，爸媽那邊不會不見。' : ''}</p>
     <div class="kcol"><button class="kbtn danger" id="kyes">${icon('trash')}刪掉</button><button class="kbtn ghost" id="kno">不要刪</button></div></section>`;
   $('#kno').onclick = async () => { await book(); back(); };
   $('#kyes').onclick = async () => {
@@ -296,7 +301,7 @@ function askDelete(c, m, back) {
 function stampMenu(c) {
   const bi = (c.buddy || {})[KK];
   k.innerHTML = `<section class="kcenter">
-      <div class="kbud">${bi != null ? buddySVG(theme, bi, 'big') : beeSVG('huge')}</div>
+      <div class="kbud">${bi != null ? buddySVG(serOf(c), bi, 'big') : beeSVG('huge')}</div>
       <p class="kbig">${esc(c.placeName.replace(/（模擬）/, ''))}</p>
       <p class="ktip">${fmtDate(c.kidTs || c.ts)}</p>
       <div class="kcol"><button class="kbtn main" id="kfx">${icon('pin')}改地點</button><button class="kbtn danger" id="kdl">${icon('trash')}刪掉這個章</button><button class="kbtn ghost" id="kbk">不用了</button></div>
@@ -305,7 +310,7 @@ function stampMenu(c) {
   $('#kbk').onclick = book;
   $('#kdl').onclick = () => {
     k.innerHTML = `<section class="kcenter"><p class="kbig">真的要刪掉嗎？</p>
-        <p class="ktip">${esc(c.placeName.replace(/（模擬）/, ''))}的章${bi != null ? `，和那時遇到的「${esc(buddyName(theme, bi))}」` : ''}都會不見。<br>再蓋下一個章，夥伴還會回來。</p>
+        <p class="ktip">${esc(c.placeName.replace(/（模擬）/, ''))}的章${bi != null ? `，和那時遇到的「${esc(buddyName(serOf(c), bi))}」` : ''}都會不見。<br>再蓋下一個章，夥伴還會回來。</p>
         <div class="kcol"><button class="kbtn danger" id="kyes">${icon('trash')}刪掉</button><button class="kbtn ghost" id="kno">不要刪</button></div></section>`;
     $('#kno').onclick = book;
     $('#kyes').onclick = async () => { await removeMine(c); toastKid('刪掉了'); book(); };
@@ -318,7 +323,7 @@ async function removeMine(c) {
   if (!shared) { await store.deleteCheckin(c.id); return; }
   for (const m of await store.listMedia(c.id)) if (m.by === 'kid' && (!me || m.kidId === me.id)) await store.deleteMedia(m.id);
   const drop = o => { if (!o) return o; const x = { ...o }; delete x[KK]; return x; };
-  c.kidIds = others; c.buddy = drop(c.buddy); c.kidRate = drop(c.kidRate);
+  c.kidIds = others; c.buddy = drop(c.buddy); c.bser = drop(c.bser); c.kidRate = drop(c.kidRate);
   if (!others.length) { c.kid = false; delete c.kidTs; }
   await store.saveCheckin(c);
 }
@@ -378,52 +383,95 @@ function confirmPlace(c, p, back, again) {
   };
 }
 
-// ---------- 夥伴圖鑑 ----------
-async function dex(back) {
-  await stopRec();
-  const got = collected(await allMine(), KK), L = buddyList(theme);
-  k.innerHTML = `<header class="ktop"><button class="kbtn ghost" id="home" style="min-height:46px;font-size:17px">${icon('back')}回去</button><span class="kname" style="text-align:right">${esc(TH.name)}</span></header>
-    <p class="kbig" style="text-align:center">夥伴圖鑑</p>
-    <p class="ktip" style="text-align:center">收集到 <b>${got.size}</b> / ${L.length} 個夥伴${got.size >= L.length ? '，全部集滿了！' : '，每蓋一個章就會遇到一個新夥伴'}</p>
-    <div class="kdex">${L.map((b, i) => `<div class="kdx${got.has(i) ? '' : ' lock'}">${buddySVG(theme, i, '', !got.has(i))}<span>${got.has(i) ? esc(b.name) : '？？？'}</span></div>`).join('')}</div>`;
-  $('#home').onclick = back || idle;
+// ---------- v0.30.0 夥伴系列：大圖卡＝花園 ----------
+// 蓋章結果下面的一行：森林系 8/18；集滿了就跳慶祝
+async function serLine(c) {
+  const sid = serOf(c), n = buddyList(sid).length, got = await gotOf(sid);
+  const r = reveal && reveal.cid === c.id ? reveal : null;
+  if (r && r.done && !r.cel) { r.cel = true; setTimeout(() => celebrate(sid), 900); }
+  return `<p class="kserl">${BUDDY_THEMES[sid].icon || ''} ${esc(SN(sid))} <b>${got.size}</b> / ${n}${got.size >= n ? ' ⭐ 集滿了！' : `・還差 ${n - got.size} 隻`}</p>`;
 }
-
-// ---------- 花園地圖：雲朵慢慢散開 ----------
-async function garden(newestId) {
-  if (block) return world(newestId);
+function celebrate(sid) {
+  chime();
+  const ov = document.createElement('div'); ov.className = 'kcel';
+  ov.innerHTML = `<div class="kcel-c"><div style="font-size:44px">🎉</div><p class="kbig">${esc(SN(sid))}集滿了！</p>
+    <div class="kscene sc-${sid} mini">${buddyList(sid).map((b, i) => { const p = spotOf(sid, i); return `<span style="left:${p.x}%;top:${p.y}%">${buddySVG(sid, i)}</span>`; }).join('')}</div>
+    <div class="kcol"><button class="kbtn main" id="kc1">看我的大圖卡</button><button class="kbtn ghost" id="kc2">選下一個系列</button></div></div>`;
+  document.body.appendChild(ov);
+  ov.querySelector('#kc1').onclick = () => { ov.remove(); seriesView(sid); };
+  ov.querySelector('#kc2').onclick = () => { ov.remove(); seriesPick(); };
+}
+// 大圖卡：遇到的有顏色，沒遇到的是黑影；點有顏色的看在哪裡遇到
+async function seriesView(sid, newestId) {
   await stopRec();
-  const { t, kids } = await scope();
-  const n = kids.length, goal = CONFIG.kidGardenGoal;
-  const next = Math.max(goal, Math.ceil((n + (n % goal === 0 && n ? 0 : 0)) / goal) * goal || goal);
-  const left = next - n;
-  k.innerHTML = `<header class="ktop"><button class="kbtn ghost" id="home" style="min-height:46px;font-size:17px">${icon('back')}回去</button><span class="kname" style="text-align:right">${esc(t.name)}</span></header>
-    <p class="kbig" style="text-align:center;margin-bottom:12px">我的花園地圖</p>
-    ${gardenSVG(kids, c => getTheme((t.dayThemes || {})[dayKey(c.ts)]), t.id, newestId)}
-    ${(() => { const ds = [...new Set(kids.map(c => dayKey(c.ts)))]; return ds.length ? `<div class="kcount">${ds.map((d, i) => { const th = getTheme((t.dayThemes || {})[d]); return `<span>${themeIcon(th, 24)}第 ${i + 1} 天・${esc(th.name)}</span>`; }).join('')}</div>` : ''; })()}
-    <div class="kgoal">${n ? `已經點亮 <b>${n}</b> 朵花！${left > 0 ? `再蓋 <b>${left}</b> 個章，就能開滿第 ${next / goal} 片花園` : `第 ${n / goal} 片花園開滿了！`}` : '蓋第一個章，雲朵就會散開，長出第一朵花！'}
-      <div class="kbar"><span style="width:${Math.round(((n % goal) || (n ? goal : 0)) / goal * 100)}%"></span></div></div>
-    <div class="krow"><button class="kbtn" id="bk">${icon('honey')}收集冊</button><button class="kbtn" id="dex">${buddySVG(theme, 0, 'kbtn-ic')}夥伴圖鑑</button></div>`;
+  const all = await allMine(), L = buddyList(sid), got = await gotOf(sid, all), done = got.size >= L.length;
+  const first = {}; all.forEach(c => { const i = (c.buddy || {})[KK]; if (i != null && serOf(c) === sid && !first[i]) first[i] = c; });
+  const ts = Object.values(first).map(c => c.kidTs || c.ts).sort((a, b) => a - b);
+  k.innerHTML = `<header class="ktop"><button class="kbtn ghost" id="home" style="min-height:46px;font-size:17px">${icon('back')}回去</button><button class="kbtn ghost" id="kchg" style="min-height:46px;font-size:16px">換系列</button></header>
+    <p class="kbig" style="text-align:center;margin:0 0 8px">${BUDDY_THEMES[sid].icon || ''} ${esc(SN(sid))}${sid === curSer() ? '' : '<small class="kser-off">（沒有在收集）</small>'}</p>
+    <div class="kscene sc-${sid}${done ? ' done' : ''}" id="ksc">${done ? '<div class="kribbon">⭐ 完成！</div>' : ''}
+      ${L.map((b, i) => { const p = spotOf(sid, i), has = got.has(i); return `<button style="left:${p.x}%;top:${p.y}%" class="${has ? '' : 'no'}${first[i] && first[i].id === newestId ? ' new' : ''}" data-i="${i}" aria-label="${has ? esc(b.name) : '還沒遇到'}">${buddySVG(sid, i, '', !has)}</button>`; }).join('')}</div>
+    <div class="kprog"><b>${got.size}</b> / ${L.length}<div class="kbar"><span style="width:${Math.round(got.size / L.length * 100)}%"></span></div></div>
+    ${done ? `<p class="ktip" style="text-align:center">${esc(myName)}・${ymd(ts[0])} – ${ymd(ts[ts.length - 1])}集滿</p><div class="krow"><button class="kbtn main" id="ksave">存成圖片</button></div>` : '<p class="ktip sm" style="text-align:center">黑影是還沒遇到的夥伴，每蓋一個章就會遇到一隻</p>'}
+    ${sid !== curSer() && !done ? `<div class="krow"><button class="kbtn main" id="kuse">收集這個系列</button></div>` : ''}`;
   $('#home').onclick = idle;
-  $('#bk').onclick = book;
-  $('#dex').onclick = () => dex(() => garden());
-  k.querySelectorAll('.pick').forEach(g => g.onclick = () => { const c = kids.find(x => x.id === g.dataset.id); if (c) toastKid(c.placeName); });
+  $('#kchg').onclick = seriesPick;
+  if ($('#kuse')) $('#kuse').onclick = () => switchTo(sid, () => seriesView(sid));
+  if ($('#ksave')) $('#ksave').onclick = () => saveCard(sid, got, ts);
+  k.querySelectorAll('#ksc [data-i]').forEach(b => b.onclick = () => { const i = +b.dataset.i, c = first[i]; toastKid(c ? `${L[i].name}・${c.placeName}・${fmtDate(c.kidTs || c.ts)}` : '還沒遇到，繼續蓋章找找看！'); });
 }
-// ---------- 方塊世界：每個章是一塊草地方塊，上面站著那時候遇到的夥伴 ----------
-async function world(newestId) {
+// 選系列（也是「我的系列」書架）：集滿的、收集中的、還沒開始的
+async function seriesPick() {
   await stopRec();
-  const all = await allMine(), n = all.length, goal = 6;
-  const slots = Math.max(goal, Math.ceil((n + 1) / goal) * goal);
-  k.innerHTML = `<header class="ktop"><button class="kbtn ghost" id="home" style="min-height:46px;font-size:17px">${icon('back')}回去</button><span class="kname" style="text-align:right">${esc(myName)}的方塊世界</span></header>
-    <div class="bworld">${Array.from({ length: slots }, (_, i) => { const c = all[i]; if (!c) return `<div class="btile fog"><i></i></div>`; const bi = (c.buddy || {})[KK]; return `<div class="btile${c.id === newestId ? ' new' : ''}" data-c="${c.id}"><div class="bbud">${bi != null ? buddySVG('block', bi) : ''}</div><i></i><small>${esc(c.placeName.replace(/（模擬）/, '').slice(0, 6))}</small></div>`; }).join('')}</div>
-    <div class="kgoal">${n ? `已經蓋了 <b>${n}</b> 塊方塊！再蓋 <b>${slots - n}</b> 個章，就能把這一片蓋滿` : '蓋第一個章，就會長出第一塊方塊！'}
-      <div class="kbar"><span style="width:${Math.round((n % goal || (n ? goal : 0)) / goal * 100)}%"></span></div></div>
-    <div class="krow"><button class="kbtn" id="bk">${icon('honey')}收集冊</button><button class="kbtn" id="dex">${buddySVG('block', 0, 'kbtn-ic')}夥伴圖鑑</button></div>`;
+  const all = await allMine(), cur = curSer();
+  const info = []; for (const sid of SERIES) info.push({ sid, n: buddyList(sid).length, g: (await gotOf(sid, all)).size });
+  const tile = x => `<button class="kst sc-${x.sid}${x.sid === cur ? ' cur' : ''}" data-s="${x.sid}"><i>${BUDDY_THEMES[x.sid].icon || ''}</i>${esc(SN(x.sid))}<small>${x.n} 隻・${x.n > 10 ? '挑戰' : '很快集滿'}</small>${x.g ? `<em>${x.g >= x.n ? '⭐ 完成' : `${x.g}/${x.n}`}</em>` : ''}</button>`;
+  const done = info.filter(x => x.g >= x.n), doing = info.filter(x => x.g < x.n && (x.g || x.sid === cur)), fresh = info.filter(x => !x.g && x.sid !== cur);
+  k.innerHTML = `<header class="ktop"><button class="kbtn ghost" id="home" style="min-height:46px;font-size:17px">${icon('back')}回去</button><span class="kname" style="text-align:right">我的系列</span></header>
+    ${doing.length ? `<p class="kday">收集中</p><div class="kser">${doing.map(tile).join('')}</div>` : ''}
+    ${done.length ? `<p class="kday">集滿的 ⭐</p><div class="kser">${done.map(tile).join('')}</div>` : ''}
+    ${fresh.length ? `<p class="kday">選一個新的</p><div class="kser">${fresh.map(tile).join('')}</div>` : ''}
+    <p class="kday">之後加入</p><div class="kser">${SERIES_SOON.map(([n, e, c]) => `<div class="kst soon"><i>${e}</i>${n}<small>${c} 隻</small></div>`).join('')}</div>
+    <p class="ktip sm" style="text-align:center">黃框＝現在收集中。換系列不會讓進度不見。</p>`;
   $('#home').onclick = idle;
-  $('#bk').onclick = book;
-  $('#dex').onclick = () => dex(() => world());
-  k.querySelectorAll('[data-c]').forEach(g => g.onclick = () => { const c = all.find(x => x.id === g.dataset.c); if (c) toastKid(`${c.placeName}・${fmtDate(c.kidTs || c.ts)}`); });
+  k.querySelectorAll('[data-s]').forEach(b => b.onclick = () => seriesView(b.dataset.s));
 }
+// 換系列：先問一次，進度會留著
+async function switchTo(sid, then) {
+  const cur = curSer(), n = buddyList(cur).length, g = (await gotOf(cur)).size;
+  const go = () => { setSetting('ser-' + KK, sid); toastKid(`開始收集${SN(sid)}！`); then(); };
+  if (!g || g >= n) return go();
+  k.innerHTML = `<section class="kcenter"><div style="font-size:48px">${BUDDY_THEMES[cur].icon || ''} → ${BUDDY_THEMES[sid].icon || ''}</div>
+    <p class="kbig">要換成${esc(SN(sid))}嗎？</p><p class="ktip">${esc(SN(cur))} ${g}/${n} 會幫你留著，<br>隨時可以回來繼續收集。</p>
+    <div class="kcol"><button class="kbtn main" id="ky">換成${esc(SN(sid))}</button><button class="kbtn ghost" id="kn">繼續${esc(SN(cur))}</button></div></section>`;
+  $('#ky').onclick = go;
+  $('#kn').onclick = () => seriesView(sid);
+}
+// 集滿的大圖卡存成圖片
+const SC_BG = { forest: ['#bfe6f5', '#8fcb84', '#5e9e52'], ocean: ['#9fdcf5', '#3f8fd0', '#123a6e'], sky: ['#5aa6e8', '#bfe3ff', '#e9f6ff'], bug: ['#e9f5c9', '#b9d86a', '#7f9a2f'], garden: ['#fff3c8', '#cfeccb', '#8fcb84'], block: ['#9fd6f5', '#7cc36a', '#8b5a2b'] };
+async function saveCard(sid, got, ts) {
+  const W = 1080, H = 1350, cv = document.createElement('canvas'); cv.width = W; cv.height = H;
+  const g = cv.getContext('2d'), col = SC_BG[sid] || SC_BG.garden;
+  g.fillStyle = '#FFFBF0'; g.fillRect(0, 0, W, H);
+  const top = 170, sh = 1000, gr = g.createLinearGradient(0, top, 0, top + sh); col.forEach((c, i) => gr.addColorStop(i / (col.length - 1), c));
+  g.save(); g.beginPath(); g.roundRect ? g.roundRect(60, top, W - 120, sh, 48) : g.rect(60, top, W - 120, sh); g.clip(); g.fillStyle = gr; g.fillRect(60, top, W - 120, sh); g.restore();
+  g.lineWidth = 18; g.strokeStyle = '#E8B33A'; g.beginPath(); g.roundRect ? g.roundRect(60, top, W - 120, sh, 48) : g.rect(60, top, W - 120, sh); g.stroke();
+  g.fillStyle = '#3a2a10'; g.textAlign = 'center'; g.font = '900 64px -apple-system,"PingFang TC",sans-serif';
+  g.fillText(`⭐ ${myName}的${SN(sid)}`, W / 2, 115);
+  const L = buddyList(sid), T = BUDDY_THEMES[sid];
+  for (let i = 0; i < L.length; i++) {
+    const p = spotOf(sid, i), x = 60 + (W - 120) * p.x / 100, y = top + sh * p.y / 100, sz = L.length > 10 ? 120 : 160;
+    if (T.emoji) { g.font = `${sz}px "Apple Color Emoji",sans-serif`; g.textBaseline = 'middle'; g.fillText(L[i].e, x, y); }
+    else { const img = new Image(); img.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(buddySVG(sid, i).replace('<svg ', '<svg xmlns="http://www.w3.org/2000/svg" width="200" height="200" ')); await img.decode().catch(() => {}); g.drawImage(img, x - sz / 2, y - sz / 2, sz, sz); }
+  }
+  g.textBaseline = 'alphabetic'; g.font = '700 40px -apple-system,"PingFang TC",sans-serif'; g.fillStyle = '#8a7a60';
+  g.fillText(`${ymd(ts[0])} – ${ymd(ts[ts.length - 1])}・蜂采`, W / 2, H - 70);
+  const blob = await new Promise(r => cv.toBlob(r, 'image/png'));
+  await shareFile(new File([blob], `蜂采-${myName}-${SN(sid)}.png`, { type: 'image/png' }));
+}
+// 舊的入口都導到系列大圖卡
+const garden = newestId => seriesView(curSer(), newestId);
+const dex = () => seriesPick();
 
 // ---------- 孩子自己的時光膠囊（不會跑到大人頁面） ----------
 const DAYMS = 86400e3;
@@ -541,7 +589,7 @@ async function bigResult(c, n, back) {
         </div>
         ${ms.length ? '<p class="ktip sm">拍得不好？到「收集冊」點這一格，右下角垃圾桶可以刪掉</p>' : ''}
       </div>
-      ${back ? `<div class="krow"><button class="kbtn main" id="fin">${icon('check')}好了</button></div>` : `<div class="krow"><button class="kbtn main" id="gd">${block ? buddySVG('block', 0, 'kbtn-ic') : icon('flower')}看${esc(TH.world)}</button><button class="kbtn" id="fin">${icon('check')}完成</button></div>`}
+      ${back ? `<div class="krow"><button class="kbtn main" id="fin">${icon('check')}好了</button></div>` : `<div class="krow"><button class="kbtn main" id="gd">${BUDDY_THEMES[serOf(c)].icon || '🌼'} 看${esc(SN(serOf(c)))}</button><button class="kbtn" id="fin">${icon('check')}完成</button></div>`}
     </section>`;
   const again = () => bigResult(c, n, back);
   const rate = async (patch) => { c.kidRate = { ...(c.kidRate || {}), [kidKey()]: { ...r, ...patch } }; await store.saveCheckin(c); again(); };
@@ -567,7 +615,7 @@ async function bigResult(c, n, back) {
   $('#kau').onclick = () => askVoice(c, n, back);
   if ($('#kfix')) $('#kfix').onclick = () => fixPlace(c, again);
   $('#fin').onclick = back || idle;
-  if ($('#gd')) $('#gd').onclick = () => garden(c.id);
+  if ($('#gd')) $('#gd').onclick = () => seriesView(serOf(c), c.id);
 }
 // 錄音：畫面出一個小問題，15 秒
 function askVoice(c, n, bk) {

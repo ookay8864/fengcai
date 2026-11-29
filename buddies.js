@@ -76,12 +76,48 @@ export const BUDDY_THEMES = {
   }
 };
 
+// ---------- v0.30.0 夥伴系列：每個系列就是一張大圖卡（也是孩子的花園） ----------
+// e＝夥伴（先用手機內建的 emoji 畫）、x/y＝在大圖卡上的位置（百分比）。小系列 9 隻、大系列 18 隻。
+const E = (name, e, x, y) => ({ name, e, x, y });
+Object.assign(BUDDY_THEMES, {
+  forest: { name: '森林系', world: '森林', icon: '🌲', emoji: true, list: [
+    E('老鷹', '🦅', 14, 13), E('貓頭鷹', '🦉', 50, 10), E('小鳥', '🐦', 86, 14), E('蝴蝶', '🦋', 32, 25), E('蜜蜂', '🐝', 68, 23),
+    E('松鼠', '🐿️', 14, 43), E('小鹿', '🦌', 38, 47), E('猴子', '🐒', 62, 41), E('大熊', '🐻', 86, 47),
+    E('狐狸', '🦊', 11, 64), E('兔子', '🐇', 31, 66), E('青蛙', '🐸', 51, 62), E('山豬', '🐗', 71, 66), E('浣熊', '🦝', 90, 63),
+    E('刺蝟', '🦔', 18, 85), E('蝸牛', '🐌', 40, 87), E('毛毛蟲', '🐛', 62, 86), E('小蛇', '🐍', 84, 85)] },
+  ocean: { name: '海洋系', world: '海洋', icon: '🐠', emoji: true, list: [
+    E('海豚', '🐬', 18, 12), E('鯨魚', '🐳', 56, 10), E('海豹', '🦭', 88, 15),
+    E('熱帶魚', '🐠', 12, 34), E('小魚', '🐟', 34, 30), E('河豚', '🐡', 57, 35), E('鯊魚', '🦈', 82, 31),
+    E('海龜', '🐢', 22, 51), E('魷魚', '🦑', 46, 53), E('章魚', '🐙', 70, 50), E('水母', '🪼', 91, 47),
+    E('海獺', '🦦', 36, 67), E('企鵝', '🐧', 88, 66),
+    E('螃蟹', '🦀', 11, 82), E('龍蝦', '🦞', 30, 86), E('小蝦', '🦐', 50, 81), E('貝殼', '🐚', 68, 87), E('生蠔', '🦪', 87, 84)] },
+  sky: { name: '飛鳥系', world: '天空', icon: '🐦', emoji: true, list: [
+    E('老鷹', '🦅', 20, 22), E('鴿子', '🕊️', 52, 16), E('鸚鵡', '🦜', 80, 26), E('小鳥', '🐦', 30, 44), E('天鵝', '🦢', 66, 46),
+    E('貓頭鷹', '🦉', 14, 64), E('紅鶴', '🦩', 78, 64), E('企鵝', '🐧', 44, 88), E('公雞', '🐓', 74, 89)] },
+  bug: { name: '昆蟲系', world: '草叢', icon: '🐞', emoji: true, list: [
+    E('瓢蟲', '🐞', 18, 26), E('蝴蝶', '🦋', 50, 16), E('蜜蜂', '🐝', 82, 24), E('螞蟻', '🐜', 26, 52), E('毛毛蟲', '🐛', 62, 50),
+    E('蝸牛', '🐌', 14, 78), E('蟋蟀', '🦗', 42, 76), E('甲蟲', '🪲', 66, 80), E('小蜘蛛', '🕷️', 88, 66)] }
+});
+BUDDY_THEMES.garden.icon = '🌼'; BUDDY_THEMES.garden.name = '花園系';
+BUDDY_THEMES.block.icon = '🧱'; BUDDY_THEMES.block.name = '方塊系';
+// 選系列畫面的順序；soon＝之後加入（先顯示灰色）
+export const SERIES = ['forest', 'ocean', 'sky', 'bug', 'garden', 'block'];
+export const SERIES_SOON = [['深海系', '🦑', 18], ['螃蟹系', '🦀', 9], ['小幽靈系', '👻', 9], ['寵物系', '🐶', 9]];
+// 舊的兩個系列沒有固定位置：排成格子
+export function spotOf(sid, i) {
+  const T = BUDDY_THEMES[sid] || BUDDY_THEMES.garden, b = T.list[i];
+  if (b && b.x != null) return { x: b.x, y: b.y };
+  const n = T.list.length, cols = 3, rows = Math.ceil(n / cols);
+  return { x: 18 + (i % cols) * 32, y: 14 + Math.floor(i / cols) * (76 / Math.max(1, rows - 1 || 1)) };
+}
+
 export const themeOfKid = kid => (kid && BUDDY_THEMES[kid.theme] ? kid.theme : 'garden');
 export const buddyList = theme => (BUDDY_THEMES[theme] || BUDDY_THEMES.garden).list;
 
 // 像素角色畫成 SVG；silhouette＝還沒收集到（灰色剪影）
 export function buddySVG(theme, idx, cls = '', silhouette = false) {
   const T = BUDDY_THEMES[theme] || BUDDY_THEMES.garden, b = T.list[idx % T.list.length];
+  if (T.emoji) return `<span class="buddy bemo ${cls}${silhouette ? ' sil' : ''}" aria-hidden="true">${b.e}</span>`;
   let r = '';
   b.rows.forEach((row, y) => {
     const s = (row.replace(/ /g, '.') + '............').slice(0, 12);
@@ -112,6 +148,7 @@ export function collected(stamps, kidKey) {
 // 下一個要解鎖的夥伴：還沒收集到的第一個；全部收集完就隨機「再遇到」
 export function nextBuddy(theme, got) {
   const n = buddyList(theme).length;
-  for (let i = 0; i < n; i++) if (!got.has(i)) return { idx: i, isNew: true };
+  const miss = []; for (let i = 0; i < n; i++) if (!got.has(i)) miss.push(i);
+  if (miss.length) return { idx: miss[Math.floor(Math.random() * miss.length)], isNew: true, last: miss.length === 1 };
   return { idx: Math.floor(Math.random() * n), isNew: false };
 }

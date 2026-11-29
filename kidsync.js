@@ -163,7 +163,7 @@ export async function moveStrays() {
   for (const c of moves) {
     const ids = bigIds(c), kid = kidById(ids[0]);
     // 舊資料（沒寫是哪個孩子）的夥伴和星星用 'kid' 記，改成這個孩子的
-    if (!(c.kidIds || []).length && ids[0]) for (const f of ['buddy', 'kidRate']) if (c[f] && c[f].kid != null) { c[f] = { ...c[f], [ids[0]]: c[f].kid }; delete c[f].kid; }
+    if (!(c.kidIds || []).length && ids[0]) for (const f of ['buddy', 'bser', 'kidRate']) if (c[f] && c[f].kid != null) { c[f] = { ...c[f], [ids[0]]: c[f].kid }; delete c[f].kid; }
     const box = await ensureKidBox(kid);
     emptied.add(c.tripId); c.tripId = box.id; c.confirmed = true; c.kidIds = ids;
     await store.saveCheckin(c);
@@ -177,11 +177,13 @@ export async function moveStrays() {
         by: 'kid', kid: true, adult: false, kidIds: [kidId], confirmed: true, note: '' };
       const bk = legacy ? 'kid' : KK;
       if (c.buddy && c.buddy[bk] != null) k.buddy = { [KK]: c.buddy[bk] };
+      if (c.bser && c.bser[bk]) k.bser = { [KK]: c.bser[bk] };
       if (c.kidRate && c.kidRate[bk]) k.kidRate = { [KK]: c.kidRate[bk] };
       await store.saveCheckin(k);
       for (const m of await store.listMedia(c.id)) if (m.by === 'kid' && (m.kidId === kidId || (!m.kidId && ids.length === 1))) await store.updateMedia({ ...m, checkinId: k.id });
       c.kidIds = (c.kidIds || []).filter(x => x !== kidId);
       if (c.buddy) delete c.buddy[bk];
+      if (c.bser) delete c.bser[bk];
       if (c.kidRate) delete c.kidRate[bk];
     }
     delete c.kidSrc;

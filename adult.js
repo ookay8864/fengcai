@@ -11,7 +11,7 @@ import { makeVideo, estimate, canMakeVideo, selectVisuals, layoutItems, stopDura
 import { TRACKS } from './music.js';
 import { $, esc, toast, confirmDlg, inputDlg, fmtTime, fmtDate, dayKey, uid, icon } from './ui.js';
 import { loadBee, beeSVG } from './bee.js';
-import { themeOfKid, buddyList, buddySVG, buddyName } from './buddies.js';
+import { themeOfKid, buddyList, buddySVG, buddyName, BUDDY_THEMES } from './buddies.js';
 import { kidHead, planMerge, applyMerge, findStrays, moveStrays, kidData, myStopsOn, copyToMine, addBees } from './kidsync.js';
 import { initCapsule, hiveView, createView, checkDue, capsuleDays, memHTML, fillMemThumbs, viewCapsule, openedCapsules, anniversaryToday, dismissAnniversary, yearWord } from './capsule.js';
 
@@ -1617,7 +1617,8 @@ async function cardView(id) {
 let kidsYM = null;
 // 這一站遇到的夥伴：有記錄就用記錄；沒有就用打卡 id 固定算一個（每次都一樣，不改資料）
 function budOf(c, k) {
-  const theme = themeOfKid(k), n = buddyList(theme).length, b = c.buddy || {};
+  const bs = (c.bser || {})[k.id] || (c.bser || {}).kid;
+  const theme = bs && BUDDY_THEMES[bs] ? bs : themeOfKid(k), n = buddyList(theme).length, b = c.buddy || {};
   let v = b[k.id] != null ? b[k.id] : b.kid;
   if (v == null) { let h = 0; for (const ch of String(c.id)) h = (h * 31 + ch.charCodeAt(0)) >>> 0; v = h % n; }
   return { theme, idx: v % n };
@@ -1655,8 +1656,8 @@ async function kidsView() {
   const title = all ? '孩子們的打卡' : `${esc(one.name)}的打卡`;
   // 收集冊：遇到的夥伴（最新的在前面，每個孩子各算各的）
   const seen = new Set(), buds = [];
-  items.slice().reverse().forEach(it => { const b = budOf(it.c, it.k), key = `${it.k.id}:${b.idx}`; if (!seen.has(key)) { seen.add(key); buds.push({ ...b, k: it.k }); } });
-  const left = shown.reduce((s, k) => s + buddyList(themeOfKid(k)).length - buds.filter(b => b.k.id === k.id).length, 0);
+  items.slice().reverse().forEach(it => { const b = budOf(it.c, it.k), key = `${it.k.id}:${b.theme}:${b.idx}`; if (!seen.has(key)) { seen.add(key); buds.push({ ...b, k: it.k }); } });
+  const left = shown.reduce((s, k) => { const ths = [...new Set([themeOfKid(k), ...buds.filter(b => b.k.id === k.id).map(b => b.theme)])]; return s + ths.reduce((t, th) => t + buddyList(th).length - buds.filter(b => b.k.id === k.id && b.theme === th).length, 0); }, 0);
   const legend = all ? kids.map(k => `<span><i class="lg2"><i class="cdot" style="background:${colorHex(k)}"></i></i>${esc(k.name)}</span>`).join('') : `<span><i class="lg2"><i class="cdot" style="background:${col}"></i></i>有打卡</span>`;
   view.innerHTML = `<div class="kidpage" style="--kc:${col}">
     <div class="row between" style="margin-top:4px"><h1 class="h1 kp-h1" style="margin:0">${beeI('h')}${title}</h1><span class="topright"><a class="topsearch" href="#map/all-kid" aria-label="孩子的足跡地圖">${icon('map')}</a><button class="topsearch" id="kdsrch" aria-label="搜尋孩子的打卡">${icon('search')}</button></span></div>
@@ -1742,7 +1743,7 @@ async function kidsView() {
   // 夥伴圖鑑
   view.querySelectorAll('[data-dex]').forEach(b => b.onclick = () => {
     const ks = b.dataset.dex === 'all' ? shown : shown.filter(k => k.id === b.dataset.dex);
-    const ov = overlay(`<h2 class="h2" style="margin-top:0">夥伴圖鑑</h2>${ks.map(k => { const th = themeOfKid(k), got = new Set(buds.filter(x => x.k.id === k.id).map(x => x.idx)); return `${ks.length > 1 || all ? `<p class="kp-day" style="color:${colorHex(k)}">${esc(k.name)}・${got.size}／${buddyList(th).length}</p>` : ''}<div class="kb-dex">${buddyList(th).map((x, i) => `<div class="${got.has(i) ? '' : 'lock'}">${buddySVG(th, i, '', !got.has(i))}<small>${got.has(i) ? esc(x.name) : '？？？'}</small></div>`).join('')}</div>`; }).join('')}<div class="row"><button class="btn" data-a="x">關閉</button></div>`);
+    const ov = overlay(`<h2 class="h2" style="margin-top:0">夥伴圖鑑</h2>${ks.flatMap(k => [...new Set([...buds.filter(x => x.k.id === k.id).map(x => x.theme), themeOfKid(k)])].map(th => [k, th])).map(([k, th]) => { const got = new Set(buds.filter(x => x.k.id === k.id && x.theme === th).map(x => x.idx)); return `${true ? `<p class="kp-day" style="color:${colorHex(k)}">${esc(k.name)}・${esc(BUDDY_THEMES[th].name)} ${got.size}／${buddyList(th).length}</p>` : ''}<div class="kb-dex">${buddyList(th).map((x, i) => `<div class="${got.has(i) ? '' : 'lock'}">${buddySVG(th, i, '', !got.has(i))}<small>${got.has(i) ? esc(x.name) : '？？？'}</small></div>`).join('')}</div>`; }).join('')}<div class="row"><button class="btn" data-a="x">關閉</button></div>`);
     ov.onclick = e => { if (e.target.closest('[data-a="x"]') || e.target === ov) ov.remove(); };
   });
   // 時間軸：每天一張卡，站點是那一站遇到的夥伴
