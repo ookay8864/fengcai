@@ -42,7 +42,7 @@ async function route(keepScroll = false) {
     else if (r === 'trips') { await trips(); footSeg('trips'); }
     else if (r === 'daily') { if (dailyRt && getRoutines().some(x => x.id === dailyRt) && !isPinned(dailyRt)) await rtAlbum(dailyRt, true); else { dailyRt = null; await dailyView(); } footSeg('daily'); }
     else if (r === 'kids') await kidsView();
-    else if (r === 'grow') await growAlbum(id);
+    else if (r === 'grow') await growAlbum(id, location.hash.split('/')[2]);
     else if (r === 'trip' && dailyId_(id)) { location.replace('#daily'); return; }
     else if (r === 'trip') await trip(id);
     else if (r === 'c') await checkin(id);
@@ -2064,7 +2064,7 @@ function bindGrowCard() {
   view.querySelectorAll('[data-grow]').forEach(b => b.onclick = () => { location.hash = `grow/${b.dataset.grow}`; });
   view.querySelectorAll('[data-gadd]').forEach(b => b.onclick = () => growSheet(b.dataset.gadd));
 }
-async function growAlbum(kidId) {
+async function growAlbum(kidId, focusId = null) {
   const k = getKids().find(x => x.id === kidId);
   if (!k) { location.replace('#kids'); return; }
   const L = await store.listCheckins(growId(k)), ph = [];
@@ -2082,7 +2082,7 @@ async function growAlbum(kidId) {
     const lb = c => `<text x="${Math.min(Math.max(X(c), 20), W - 20).toFixed(1)}" y="${Math.max(11, Y(c) - 8).toFixed(1)}" text-anchor="middle" class="gr-lb">${c[key]}</text>`;
     chart = `<div class="gr-chart"><div class="gr-ch"><b>${mt === 'h' ? '身高' : '體重'} ${unit}</b>${hs.length && ws.length ? `<span class="gr-mt"><button data-mt="h" class="${mt === 'h' ? 'on' : ''}">身高</button><button data-mt="w" class="${mt === 'w' ? 'on' : ''}">體重</button></span>` : ''}</div>
       <svg viewBox="0 0 ${W} ${H}" class="gr-svg"><g class="gr-grid"><line x1="0" y1="20" x2="${W}" y2="20"/><line x1="0" y1="${H / 2}" x2="${W}" y2="${H / 2}"/><line x1="0" y1="${H - 20}" x2="${W}" y2="${H - 20}"/></g>
-      ${pts.length > 1 ? `<polyline points="${poly}" class="gr-pl"/>` : ''}${pts.map(c => `<circle cx="${X(c).toFixed(1)}" cy="${Y(c).toFixed(1)}" r="3.6" class="gr-pt"/>`).join('')}${lb(pts[0])}${pts.length > 1 ? lb(pts[pts.length - 1]) : ''}
+      ${pts.length > 1 ? `<polyline points="${poly}" class="gr-pl"/>` : ''}${pts.map(c => `<circle cx="${X(c).toFixed(1)}" cy="${Y(c).toFixed(1)}" r="${c.id === focusId ? 5.5 : 3.6}" class="gr-pt${c.id === focusId ? ' on' : ''}"/>`).join('')}${lb(pts[0])}${pts.length > 1 ? lb(pts[pts.length - 1]) : ''}
       <text x="2" y="${H - 4}" class="gr-ax">${mdOf(pts[0].ts)}</text>${pts.length > 1 ? `<text x="${W - 2}" y="${H - 4}" text-anchor="end" class="gr-ax">${mdOf(pts[pts.length - 1].ts)}</text>` : ''}</svg></div>`;
   }
   const diff = hs.length > 1 ? (+hs[hs.length - 1].hgt - +hs[0].hgt) : null;
@@ -2102,6 +2102,7 @@ async function growAlbum(kidId) {
   view.querySelectorAll('[data-gph]').forEach(b => b.onclick = () => { const x = ph.find(p => p.id === b.dataset.gph); viewer(x, ph, { cap: p => `<b>${fmtDate(p.ts)}</b><small>${esc(k.name)}的成長</small>` }); });
   view.querySelectorAll('[data-gedit]').forEach(b => b.onclick = () => growSheet(k.id, L.find(c => c.id === b.dataset.gedit)));
   $('#gadd').onclick = () => growSheet(k.id);
+  if (focusId) { const el = view.querySelector(`[data-gedit="${focusId}"]`); if (el) requestAnimationFrame(() => revealFlash(el.closest('.tl-row'), el)); }
   $('#gvid').onclick = () => { const d = new Date(ph[ph.length - 1].ts); growthSheet({ name: `${k.name}的成長`, e: '🌱', cnt: '記了幾次' }, L, ph, d.getFullYear(), d.getMonth(), null); };
 }
 // 記一次／修改一次（rec 有值＝修改）
@@ -2219,7 +2220,15 @@ async function kidsView() {
   items.slice().reverse().forEach(it => { const b = budOf(it.c, it.k), key = `${it.k.id}:${b.theme}:${b.idx}`; if (!seen.has(key)) { seen.add(key); buds.push({ ...b, k: it.k }); } });
   const left = shown.reduce((s, k) => { const ths = [...new Set([themeOfKid(k), ...buds.filter(b => b.k.id === k.id).map(b => b.theme)])]; return s + ths.reduce((t, th) => t + buddyList(th).length - buds.filter(b => b.k.id === k.id && b.theme === th).length, 0); }, 0);
   const growHTML = await growCardHTML(shown);
+  // v0.40.0 月曆合併成長：每天有哪些孩子記了成長（單一孩子時放那天的第一張成長照片）
+  const grByK = {};
+  for (const k of shown) for (const c of await store.listCheckins(growId(k))) {
+    const dk = dayKey(c.ts), g = grByK[dk] = grByK[dk] || [];
+    let ph = null; if (!all) { const ms = (await store.listMedia(c.id)).filter(x => x.kind === 'photo'); ph = ms[0] || null; }
+    g.push({ k, c, ph });
+  }
   const legend = all ? kids.map(k => `<span><i class="lg2"><i class="cdot" style="background:${colorHex(k)}"></i></i>${esc(k.name)}</span>`).join('') : `<span><i class="lg2"><i class="cdot" style="background:${col}"></i></i>有打卡</span>`;
+  const legendG = Object.keys(grByK).length ? (all ? '<span>🌱 成長</span>' : '<span><i class="lg-gph"></i>成長</span>') : '';
   view.innerHTML = `<div class="kidpage" style="--kc:${col}">
     <div class="row between" style="margin-top:4px"><h1 class="h1 kp-h1" style="margin:0">${beeI('h')}${title}</h1><span class="topright"><a class="topsearch" href="#map/all-kid" aria-label="孩子的足跡地圖">${icon('map')}</a><button class="topsearch" id="kdsrch" aria-label="搜尋孩子的打卡">${icon('search')}</button></span></div>
     <div class="gr-labrow"><span class="gr-lab">🌱 成長</span>${kids.length > 1 ? `<div class="seg kp-who" role="group" aria-label="看哪個孩子"><button data-kid="all" class="${all ? 'on' : ''}" style="--kc:var(--honey-deep)">全部</button>${kids.map(k => `<button data-kid="${esc(k.id)}" class="${!all && k.id === one.id ? 'on' : ''}" style="--kc:${colorHex(k)}">${esc(k.name)}</button>`).join('')}</div>` : ''}</div>
@@ -2232,7 +2241,7 @@ async function kidsView() {
       <div class="calhead c3"><span class="calsp"></span><span class="calmid"><button class="calnav" data-mv="-1" aria-label="上個月">${icon('back')}</button><button class="calym" id="calym" aria-label="年月"></button><button class="calnav nx" data-mv="1" aria-label="下個月">${icon('back')}</button></span><span class="calsp"></span></div>
       <div class="calgrid wk">${WKS.map(w => `<span>${w}</span>`).join('')}</div>
       <div class="calgrid c2" id="calgrid"></div>
-      <div class="callegend c2">${legend}<span><i class="lg2 ring"></i>今天</span><button class="linkbtn" id="caltoday">回到最近</button></div>
+      <div class="callegend c2">${legendG}${legend}<span><i class="lg2 ring"></i>今天</span><button class="linkbtn" id="caltoday">回到最近</button></div>
     </section>
     ${items.length ? `<section class="kbookc">
       <p class="kb-h">收集冊</p>
@@ -2269,10 +2278,23 @@ async function kidsView() {
     let h = '<span></span>'.repeat(first);
     for (let d = 1; d <= n; d++) {
       const k = `${y}-${m + 1}-${d}`, o = byK[k];
-      h += `<button class="cd2${o ? ' on' : ''}${k === today ? ' today' : ''}" data-dk="${k}" ${o ? '' : 'tabindex="-1"'}><span class="cn">${d}</span>${o ? `<span class="kdots">${o.who.slice(0, 3).map(kk => `<i style="background:${colorHex(kk)}"></i>`).join('')}</span>` : ''}</button>`;
+      const g = grByK[k], gp = !all && g ? g.find(x => x.ph) : null;
+      h += `<button class="cd2${o || g ? ' on' : ''}${k === today ? ' today' : ''}${gp ? ' rtd rph kgph' : ''}${g && !gp ? ' kgsp' : ''}" data-dk="${k}" ${gp ? `style="--kc:${colorHex(gp.k)}"` : ''} ${o || g ? '' : 'tabindex="-1"'}>${gp ? `<img src="${ou(gp.ph.thumb || gp.ph.blob)}" alt=""${fpos(gp.ph)}>` : ''}<span class="cn">${d}</span>${g && !gp ? '<span class="kgs" aria-label="成長">🌱</span>' : ''}${o ? `<span class="kdots">${o.who.slice(0, 3).map(kk => `<i style="background:${colorHex(kk)}"></i>`).join('')}</span>` : ''}</button>`;
     }
     $('#calgrid').innerHTML = h;
-    $('#calgrid').querySelectorAll('.cd2.on').forEach(b => b.onclick = () => { $('#calgrid').querySelectorAll('.cd2.sel').forEach(x => x.classList.remove('sel')); b.classList.add('sel'); flash(b.dataset.dk); });
+    $('#calgrid').querySelectorAll('.cd2.on').forEach(b => b.onclick = () => {
+      const g = grByK[b.dataset.dk];
+      if (g) { // 有成長：去成長相簿（捲到那一次）；兩個以上孩子那天都記了 → 先選誰
+        const go = x => { location.hash = `grow/${x.k.id}/${x.c.id}`; };
+        const ks = []; g.forEach(x => { if (!ks.find(y => y.k.id === x.k.id)) ks.push(x); });
+        if (ks.length === 1) { go(ks[0]); return; }
+        const [yy, mm, dd] = b.dataset.dk.split('-');
+        openSheet(`<h2 class="h2" style="margin-top:0">${mm} 月 ${dd} 日，看誰的成長？</h2><div class="gr-who">${ks.map((x, i) => `<button type="button" data-gw="${i}" style="--kc:${colorHex(x.k)}">${esc(x.k.name)}</button>`).join('')}</div>`);
+        sb.querySelectorAll('[data-gw]').forEach(x => x.onclick = async () => { const t = ks[+x.dataset.gw]; await closeSheet(); go(t); });
+        return;
+      }
+      $('#calgrid').querySelectorAll('.cd2.sel').forEach(x => x.classList.remove('sel')); b.classList.add('sel'); flash(b.dataset.dk);
+    });
   };
   const move = k => { let [y, m] = kidsYM; m += k; if (m < 0) { m = 11; y--; } if (m > 11) { m = 0; y++; } kidsYM = [y, m]; drawCal(); };
   view.querySelectorAll('[data-mv]').forEach(b => b.onclick = () => move(+b.dataset.mv));
@@ -2643,6 +2665,7 @@ function viewer(x, list, opt = {}) {
 
 // ---------- 孩子：新增／編輯 ----------
 function kidEditor(k) {
+  if (!k && getKids().length >= 3) { toast('目前最多 3 個孩子'); return; }
   const d = k ? { theme: 'garden', ...k } : { name: '', color: Object.keys(KID_COLORS)[getKids().length % 6], age: 'small', theme: 'garden' };
   const draw = () => {
     openSheet(`<h2 class="h2" style="margin-top:0">${k ? '編輯孩子' : '新增孩子'}</h2>
@@ -2727,7 +2750,7 @@ async function settings() {
         <div class="seg kphone" role="group" aria-label="用哪支手機"><button data-kph="${esc(k.id)}:small" class="${k.age !== 'big' ? 'on' : ''}">用爸媽的手機</button><button data-kph="${esc(k.id)}:big" class="${k.age === 'big' ? 'on' : ''}">用自己的手機</button></div>
         <p class="muted sm" style="margin:2px 0 4px">${k.age === 'big' ? '碰他自己的吊飾打卡，打完用 AirDrop／微信傳回來合併。' : '按打卡首頁 Logo 翻面就到他的頁面；也可以把下面的網址寫進他的吊飾。'}</p>
         <div class="copyrow kidurl"><code>${esc(kidUrl(base, k))}</code><button class="btn sm" data-copy="${esc(kidUrl(base, k))}">複製</button><a class="btn sm" href="${esc(kidUrl(base, k).replace('tap=1&', ''))}">打開</a></div>`).join('') || '<p class="muted sm">還沒有設定孩子。新增後，每個孩子會有自己的吊飾網址。</p>'}</div>
-      <div class="row"><button class="btn sm" id="kadd">${icon('plus')}新增孩子</button></div>
+      <div class="row"><button class="btn sm" id="kadd" ${getKids().length >= 3 ? 'disabled' : ''}>${icon('plus')}新增孩子</button>${getKids().length >= 3 ? '<span class="muted sm">目前最多 3 個孩子</span>' : ''}</div>
       <p class="muted sm">用自己手機的孩子：用他的手機碰吊飾（或打開網址），之後再「加入主畫面」。以後換手機，只要改上面的選項，以前的資料不用搬。</p>` : ''}
     </section>
     ${kidOn() && !getKids().length ? `<section class="sec"><h2 class="h2">孩子吊飾（還沒分是哪個孩子）</h2><div class="copyrow"><code>${esc(kidUrl0)}</code><button class="btn sm" data-copy="${esc(kidUrl0)}">複製</button></div></section>` : ''}
