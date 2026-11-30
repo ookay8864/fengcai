@@ -1829,3 +1829,7 @@ span.calym{cursor:default}
 .fb #fbt{width:100%;resize:none;min-height:130px}
 .fb-ck{display:flex;align-items:center;gap:8px;font-size:12.5px;color:var(--ink-soft,#8A7A66);margin:10px 2px 12px}
 .fb-ck input{width:18px;height:18px;accent-color:#E8A317}
+
+/* v0.43.3 成長時間軸、從月曆點進來那一次亮起來 */
+.gr-tag{display:inline-block;font-size:12px;font-weight:800;color:#fff;background:var(--kc,#E8A317);border-radius:999px;padding:1px 8px;margin-right:2px}
+.gr-focus{box-shadow:0 0 0 2.5px var(--honey,#E8A317),0 4px 14px rgba(232,163,23,.25)}

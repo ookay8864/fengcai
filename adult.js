@@ -380,6 +380,8 @@ async function closeSheet() {
   if (nudgeArm) { nudgeArm = false; setTimeout(growNudge, 700); }
 }
 $('#sheetx').onclick = closeSheet;
+// 關掉面板但不重畫頁面（接著要跳到別頁時用，避免重畫和跳頁互相蓋掉）
+function closeSheetQuiet() { stopPreview(); sheet.hidden = true; sheet.classList.remove('ck', 'gsheet'); sb.innerHTML = ''; document.body.classList.remove('noscroll'); }
 sb.addEventListener('click', e => { if (e.target.closest('[data-ckx]')) closeSheet(); });
 // 蜂采 Logo（打卡首頁左上、打卡面板左上）：按了轉一圈，換小童蓋章
 document.addEventListener('click', e => { const lg = e.target.closest('[data-cklogo]'); if (lg) { e.preventDefault(); goSmallKid(lg); } });
@@ -2163,7 +2165,8 @@ async function growAlbum(kidId, focusId = null) {
   view.querySelectorAll('[data-gph]').forEach(b => b.onclick = () => { const x = ph.find(p => p.id === b.dataset.gph); viewer(x, ph, { cap: p => `<b>${fmtDate(p.ts)}</b><small>${esc(k.name)}的成長</small>` }); });
   view.querySelectorAll('[data-gedit]').forEach(b => b.onclick = () => growSheet(k.id, L.find(c => c.id === b.dataset.gedit)));
   $('#gadd').onclick = () => growSheet(k.id);
-  if (focusId) { const el = view.querySelector(`[data-gedit="${focusId}"]`); if (el) requestAnimationFrame(() => revealFlash(el.closest('.tl-row'), el)); }
+  // 從月曆點進來：頁面從最上面開始（先看到曲線），點的那一次在列表裡亮起來，不自動捲下去
+  if (focusId) { const el = view.querySelector(`[data-gedit="${focusId}"]`); if (el) el.classList.add('gr-focus'); }
   $('#gvid').onclick = () => { const d = new Date(ph[ph.length - 1].ts); growthSheet({ name: `${k.name}的成長`, e: '🌱', cnt: '記了幾次' }, L, ph, d.getFullYear(), d.getMonth(), null); };
 }
 // 記一次／修改一次（rec 有值＝修改）
@@ -2245,6 +2248,19 @@ async function growNudge() {
     setTimeout(() => { el.classList.remove('in'); setTimeout(() => el.remove(), 400); }, 3000);
   } catch (e) {}
 }
+// v0.43.3 只開「孩子成長」時：月曆下面放成長的時間軸（單一孩子＝他的記錄；全部＝兩個孩子一起，寫名字）
+async function growTimelineHTML(kids, all) {
+  const recs = [];
+  for (const k of kids) for (const c of await store.listCheckins(growId(k))) recs.push({ k, c, ph: (await store.listMedia(c.id)).filter(m => m.kind === 'photo') });
+  if (!recs.length) return `<p class="empty">還沒有成長記錄。按上面的 ＋ 記一次。</p>`;
+  recs.sort((a, b) => b.c.ts - a.c.ts);
+  const months = [];
+  recs.forEach(r => { const d = new Date(r.c.ts), mk = `${d.getFullYear()}-${d.getMonth()}`; let m = months[months.length - 1]; if (!m || m.mk !== mk) months.push(m = { mk, y: d.getFullYear(), m: d.getMonth(), items: [] }); m.items.push(r); });
+  const row = ({ k, c, ph }) => { const d = new Date(c.ts); return `<div class="tl-row"><div class="tl-date"><b>${d.getDate()}</b><span>週${'日一二三四五六'[d.getDay()]}</span></div><button class="tl-daycard gr-rec" data-gopen="${esc(k.id)}/${c.id}" style="--kc:${colorHex(k)}">
+      <span class="gr-rt">${all ? `<span class="gr-tag">${esc(k.name)}</span>` : ''}${[c.hgt ? `${c.hgt} cm` : '', c.wgt ? `${c.wgt} kg` : ''].filter(Boolean).map(x => `<em>${x}</em>`).join('') || '<em style="color:var(--ink-soft)">記了一次</em>'}</span>
+      ${c.note ? `<span class="gr-note">${esc(c.note)}</span>` : ''}${ph.length ? `<span class="rt-vph">${ph.map(x => `<img src="${ou(x.thumb || x.blob)}" alt=""${fpos(x)}>`).join('')}</span>` : ''}</button></div>`; };
+  return `<div id="kgtl" class="mo-list">${months.map((mo, i) => moSec('kgrow', mo, i === 0, `${mo.items.length} 次成長記錄`, mo.items.map(row).join(''))).join('')}</div>`;
+}
 async function kidsView() {
   const kids = getKids();
   if (!kids.length) { view.innerHTML = '<h1 class="h1">孩子的打卡</h1><p class="empty">還沒有設定孩子。到「設定 → 孩子」新增。</p>'; return; }
@@ -2270,7 +2286,8 @@ async function kidsView() {
   const days = [], byK = {};
   items.forEach(it => { const k = dayKey(tsOf(it)); if (!byK[k]) { byK[k] = { k, ts: tsOf(it), its: [], ph: [], au: [], who: [] }; days.push(byK[k]); } const d = byK[k]; d.its.push(it); d.ph.push(...vis(it)); d.au.push(...auds(it)); if (!d.who.includes(it.k)) d.who.push(it.k); });
   days.reverse();
-  if (!kidsYM) { const d = days[0] ? new Date(days[0].ts) : new Date(); kidsYM = [d.getFullYear(), d.getMonth()]; }
+  let ymAuto = false;
+  if (!kidsYM) { const d = days[0] ? new Date(days[0].ts) : new Date(); kidsYM = [d.getFullYear(), d.getMonth()]; ymAuto = true; }
   const allPh = days.flatMap(d => d.ph), allAu = days.flatMap(d => d.au);
   const md2 = t => { const d = new Date(t); return `${d.getMonth() + 1}/${d.getDate()}`; };
   const wk = t => `週${'日一二三四五六'[new Date(t).getDay()]}`;
@@ -2282,6 +2299,7 @@ async function kidsView() {
   items.slice().reverse().forEach(it => { const b = budOf(it.c, it.k), key = `${it.k.id}:${b.theme}:${b.idx}`; if (!seen.has(key)) { seen.add(key); buds.push({ ...b, k: it.k }); } });
   const left = shown.reduce((s, k) => { const ths = [...new Set([themeOfKid(k), ...buds.filter(b => b.k.id === k.id).map(b => b.theme)])]; return s + ths.reduce((t, th) => t + buddyList(th).length - buds.filter(b => b.k.id === k.id && b.theme === th).length, 0); }, 0);
   const growHTML = gOn ? await growCardHTML(shown) : '';
+  const growTL = !ckOn && gOn ? await growTimelineHTML(shown, all) : '';
   // v0.40.0 月曆合併成長：每天有哪些孩子記了成長（單一孩子時放那天的第一張成長照片）
   const grByK = {};
   if (gOn) for (const k of shown) for (const c of await store.listCheckins(growId(k))) {
@@ -2290,6 +2308,9 @@ async function kidsView() {
     g.push({ k, c, ph });
   }
   const legend = !ckOn ? '' : all ? kids.map(k => `<span><i class="lg2"><i class="cdot" style="background:${colorHex(k)}"></i></i>${esc(k.name)}</span>`).join('') : `<span><i class="lg2"><i class="cdot" style="background:${col}"></i></i>有打卡</span>`;
+  // 月曆預設打開「最近有東西」的月份（打卡或成長，取比較新的）
+  const lastTs = () => Math.max(days[0] ? days[0].ts : 0, ...Object.values(grByK).flat().map(x => x.c.ts));
+  if (ymAuto && lastTs()) { const d = new Date(lastTs()); kidsYM = [d.getFullYear(), d.getMonth()]; }
   const legendG = Object.keys(grByK).length ? (all ? '<span>🌱 成長</span>' : '<span><i class="lg-gph"></i>成長</span>') : '';
   view.innerHTML = `<div class="kidpage" style="--kc:${col}">
     <div class="row between" style="margin-top:4px"><h1 class="h1 kp-h1" style="margin:0">${ckOn ? beeI('h') : '🌱 '}${title}</h1><span class="topright"${ckOn ? '' : ' style="display:none"'}><a class="topsearch" href="#map/all-kid" aria-label="孩子的足跡地圖">${icon('map')}</a><button class="topsearch" id="kdsrch" aria-label="搜尋孩子的打卡">${icon('search')}</button></span></div>
@@ -2311,11 +2332,12 @@ async function kidsView() {
       <p class="kb-s">遇到的小夥伴</p>
       <div class="kb-buds">${buds.map(b => `<button class="kb-bud" data-dex="${esc(b.k.id)}" style="--kc:${colorHex(b.k)}" aria-label="${esc(buddyName(b.theme, b.idx))}">${buddySVG(b.theme, b.idx)}</button>`).join('')}${left > 0 ? `<button class="kb-bud lock" data-dex="${all ? 'all' : esc(one.id)}" aria-label="夥伴圖鑑">?</button><span class="kb-left">還有 ${left} 個<br>沒遇到</span>` : ''}</div>
     </section>
-      <div id="klist"></div>` : !ckOn ? '' : `<p class="empty">${all ? '還沒有孩子的打卡。' : `還沒有${esc(one.name)}的打卡。${one.age === 'big' ? `請${esc(one.name)}在自己的手機點左上角的蜜蜂 →「傳給爸媽」，再到「設定 → 備份 → 加入孩子的打卡」。` : '按打卡首頁的 Logo 翻面到他的頁面蓋章，就會出現在這裡。'}`}</p>`}
+      <div id="klist"></div>` : !ckOn ? growTL : `<p class="empty">${all ? '還沒有孩子的打卡。' : `還沒有${esc(one.name)}的打卡。${one.age === 'big' ? `請${esc(one.name)}在自己的手機點左上角的蜜蜂 →「傳給爸媽」，再到「設定 → 備份 → 加入孩子的打卡」。` : '按打卡首頁的 Logo 翻面到他的頁面蓋章，就會出現在這裡。'}`}</p>`}
     </div>
   </div>`;
   const flash = day => revealFlash(view.querySelector(`[data-day="${day}"]`));
   bindGrowCard();
+  if (growTL) { bindMonths(view.querySelector('#kgtl')); view.querySelectorAll('[data-gopen]').forEach(b => b.onclick = () => { location.hash = `grow/${b.dataset.gopen}`; }); }
   const doKidSearch = q => {
     q = norm(q.trim());
     $('#kmain').hidden = !!q;
@@ -2352,7 +2374,7 @@ async function kidsView() {
         if (ks.length === 1) { go(ks[0]); return; }
         const [yy, mm, dd] = b.dataset.dk.split('-');
         openSheet(`<h2 class="h2" style="margin-top:0">${mm} 月 ${dd} 日，看誰的成長？</h2><div class="gr-who">${ks.map((x, i) => `<button type="button" data-gw="${i}" style="--kc:${colorHex(x.k)}">${esc(x.k.name)}</button>`).join('')}</div>`);
-        sb.querySelectorAll('[data-gw]').forEach(x => x.onclick = async () => { const t = ks[+x.dataset.gw]; await closeSheet(); go(t); });
+        sb.querySelectorAll('[data-gw]').forEach(x => x.onclick = () => { const t = ks[+x.dataset.gw]; closeSheetQuiet(); go(t); });
         return;
       }
       $('#calgrid').querySelectorAll('.cd2.sel').forEach(x => x.classList.remove('sel')); b.classList.add('sel'); flash(b.dataset.dk);
@@ -2360,7 +2382,7 @@ async function kidsView() {
   };
   const move = k => { let [y, m] = kidsYM; m += k; if (m < 0) { m = 11; y--; } if (m > 11) { m = 0; y++; } kidsYM = [y, m]; drawCal(); };
   view.querySelectorAll('[data-mv]').forEach(b => b.onclick = () => move(+b.dataset.mv));
-  $('#caltoday').onclick = () => { const d = days[0] ? new Date(days[0].ts) : new Date(); kidsYM = [d.getFullYear(), d.getMonth()]; drawCal(); };
+  $('#caltoday').onclick = () => { const d = lastTs() ? new Date(lastTs()) : new Date(); kidsYM = [d.getFullYear(), d.getMonth()]; drawCal(); };
   drawCal();
   view.querySelectorAll('[data-kid]').forEach(b => b.onclick = () => { setSetting('kidsSel2', b.dataset.kid); if (b.dataset.kid !== 'all') setSetting('kidsSel', b.dataset.kid); kidsYM = null; rerender(); });
   if ($('#strays')) $('#strays').onclick = async () => {
