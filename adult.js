@@ -2859,8 +2859,7 @@ async function settings() {
     </div>
     ${CONFIG.feedbackHook ? `<p class="st-h">關於</p>
     <div class="st-g">
-      <button type="button" class="st-r" id="fbrow"><span class="st-ic">💬</span><span class="st-t">意見回饋<small>想到什麼都可以告訴我們</small></span>${chev}</button>
-      <button type="button" class="st-r" id="fbstar"><span class="st-ic">⭐</span><span class="st-t">給蜂采評分</span><span class="st-v" style="color:var(--honey)">☆☆☆☆☆</span>${chev}</button>
+      <button type="button" class="st-r" id="fbrow"><span class="st-ic">💬</span><span class="st-t">意見回饋與評分<small>喜不喜歡、想到什麼，都可以告訴我們</small></span>${chev}</button>
     </div>` : ''}
     <div class="st-g" style="margin-top:22px"><button type="button" class="st-r st-red" id="wipe">清除這支手機上的所有蜂采資料</button></div>
     <p class="st-ver">蜂采 v${CONFIG.version}</p>`;
@@ -2951,7 +2950,6 @@ async function settings() {
   $('#demo').onchange = e => { if (e.target.checked) setSetting('demo', '1'); else demoOff(); toast(e.target.checked ? '已開啟模擬模式' : '已關閉模擬模式'); };
   // 關於
   if ($('#fbrow')) $('#fbrow').onclick = () => feedbackSheet(false);
-  if ($('#fbstar')) $('#fbstar').onclick = () => feedbackSheet(true);
   $('#wipe').onclick = async () => {
     if (!(await confirmDlg('確定要清除所有旅程、打卡、照片和聲音？建議先匯出備份。此動作無法復原。', '全部清除'))) return;
     await store.clearAll(); try { localStorage.removeItem('fc-active'); } catch (e) {}
