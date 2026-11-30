@@ -1610,3 +1610,9 @@ span.calym{cursor:default}
 .rt-pick2 button{display:inline-flex;align-items:center;gap:4px;border:1.5px solid var(--line,#eadfc8);background:#fff;border-radius:18px;padding:7px 14px;font:700 14px var(--font)}
 .rt-pick2 button.on{border-color:#F5A623;background:#FFE9A8}
 .tn-rt{margin-left:6px;font-size:14px}
+/* v0.35.1 旅行／出差 */
+.ms-kind{display:inline-flex;margin-left:8px;background:rgba(255,255,255,.6);border-radius:12px;padding:2px;vertical-align:middle}
+.ms-kind button{border:0;background:none;border-radius:10px;padding:3px 9px;font:700 12px var(--font);color:var(--muted,#8a7a60)}
+.ms-kind button.on{background:#fff;color:var(--honey-deep,#B86E00);box-shadow:0 1px 2px #0001}
+.ms-kind.tk-page{display:flex;width:fit-content;margin:-4px 0 10px auto;background:#F1E6CC}
+.chl.cb{background:rgba(120,150,190,.42)} /* v0.35.1 出差：藍灰色底線 */

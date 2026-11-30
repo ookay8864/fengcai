@@ -151,7 +151,7 @@ function modeBar(t) {
   const trip = !isDaily(t);
   return `<div class="modebar${trip ? ' trip' : ''}">
     <div class="mswitch${trip ? ' is-trip' : ''}" id="msw" role="switch" aria-checked="${trip}" aria-label="旅行或日常" tabindex="0"><span class="ms-k" id="msk"></span><span class="ms-l">${icon('trip')}旅行</span><span class="ms-r">${icon('flower')}日常</span></div>
-    <p class="ms-info">${trip ? `<span>旅行中：<a href="#trip/${t.id}"><b>${esc(t.name)}</b></a></span><button class="ms-ren" id="msren" aria-label="改名">${icon('edit')}改名</button>` : `<span>打卡會記在「<a href="#trip/${t.id}">${esc(t.name.replace(/^\d+ 年 /, ''))}</a>」，往左滑開始旅行</span>`}</p>
+    <p class="ms-info">${trip ? `<span>${t.kind === 'biz' ? '出差中' : '旅行中'}：<a href="#trip/${t.id}"><b>${esc(t.name)}</b></a></span><button class="ms-ren" id="msren" aria-label="改名">${icon('edit')}改名</button>` : `<span>打卡會記在「<a href="#trip/${t.id}">${esc(t.name.replace(/^\d+ 年 /, ''))}</a>」，往左滑開始旅行</span>`}</p>
   </div>`;
 }
 const pad2 = n => String(n).padStart(2, '0');
@@ -523,7 +523,7 @@ async function allView() {
   };
   const md = t => { const d = new Date(t); return `${d.getMonth() + 1}/${d.getDate()}`; };
   const tripCard = x => `<div class="tl-row"><div class="tl-date"><b>${new Date(x.from).getDate()}</b><span>${x.days > 1 ? `–${new Date(x.to).getDate()}` : wk(x.from)}</span></div>
-    <a class="ft-trip" href="#trip/${x.t.id}"><div class="ft-cv">${x.cover ? `<img src="${ou(x.cover.thumb || x.cover.blob)}" alt=""${fpos(x.cover)}>` : ''}<span class="ft-tag">🧳 旅行</span><b>${esc(x.t.name)}${x.days > 1 ? ` ${x.days} 天` : ''}</b></div>
+    <a class="ft-trip" href="#trip/${x.t.id}"><div class="ft-cv">${x.cover ? `<img src="${ou(x.cover.thumb || x.cover.blob)}" alt=""${fpos(x.cover)}>` : ''}<span class="ft-tag">${x.t.kind === 'biz' ? '💼 出差' : '🧳 旅行'}</span><b>${esc(x.t.name)}${x.days > 1 ? ` ${x.days} 天` : ''}</b></div>
     <div class="ft-tb"><span>${md(x.from)}${x.days > 1 ? ` – ${md(x.to)}` : ''}・${x.cs.length} 站・${x.nph} 張照片</span><em>看這趟 ›</em></div></a></div>`;
   view.innerHTML = `<div class="row between" style="margin-top:4px"><h1 class="h1" style="margin:0">我的足跡</h1></div>
     ${months.length ? `<div id="alist" class="mo-list">${months.map((mo, i) => {
@@ -995,7 +995,7 @@ async function trips() {
   [...nodes].filter(n => n.cs.length).sort((p, q) => p.a - q.a).forEach((n, i) => {
     for (const d = new Date(new Date(n.a).setHours(0, 0, 0, 0)); d.getTime() <= n.b; d.setDate(d.getDate() + 1)) {
       const o = mk(dayKey(d.getTime()));
-      if (!o.trip) { o.trip = n.t.id; o.tc = i % 3; }
+      if (!o.trip) { o.trip = n.t.id; o.tc = n.t.kind === 'biz' ? 'b' : i % 3; }
       if (!o.ids.includes(n.t.id)) o.ids.push(n.t.id);
     }
   });
@@ -1023,7 +1023,7 @@ async function trips() {
       <div class="calhead c3"><span class="calsp"></span><span class="calmid"><button class="calnav" data-mv="-1" aria-label="上個月">${icon('back')}</button><button class="calym" id="calym" aria-label="選擇年月"></button><button class="calnav nx" data-mv="1" aria-label="下個月">${icon('back')}</button></span><span class="calsp"></span></div>
       <div class="calgrid wk">${WKS.map(w => `<span>${w}</span>`).join('')}</div>
       <div class="calgrid c2" id="calgrid"></div>
-      <div class="callegend c2"><span><i class="lg2"><i class="chl c0 s e"></i></i>旅行</span><span><i class="lg2"><i class="chx"></i></i>時光蜂巢</span><span><i class="lg2 ring"></i>今天</span><button class="linkbtn" id="caltoday">回到本月</button></div>
+      <div class="callegend c2"><span><i class="lg2"><i class="chl c0 s e"></i></i>旅行</span>${ts.some(t => t.kind === 'biz') ? '<span><i class="lg2"><i class="chl cb s e"></i></i>出差</span>' : ''}<span><i class="lg2"><i class="chx"></i></i>時光蜂巢</span><span><i class="lg2 ring"></i>今天</span><button class="linkbtn" id="caltoday">回到本月</button></div>
     </section>
     ${entries.length ? `<div class="mo-list">${months.map((mo, i) => { const nt = mo.items.filter(e => e.kind === 'trip').length, nc = mo.items.filter(e => e.kind === 'cap').length; return moSec('trips', mo, i === 0, [nt ? `${nt} 趟旅行` : '', nc ? `${nc} 格時光蜂巢` : ''].filter(Boolean).join('・'), mo.items.map(e => entryHTML(e, curTrip)).join('')); }).join('')}</div>`
       : '<p class="empty">還沒有旅行包。在打卡頁把開關滑到「旅行」，或按「開始旅行」。日常的打卡在「日常」分頁。</p>'}`;
@@ -1292,8 +1292,8 @@ function nodeHTML(n, travelling) {
   const stopA = ([c, num]) => `<a class="tn-stop" href="#c/${c.id}"><svg width="30" height="30" viewBox="-24 -24 48 48" aria-hidden="true">${markerSVG(0, 0, c, num, 1.3, '', null, 'center')}</svg><span class="tn-tm">${fmtTime(c.ts)}</span><b>${esc(c.placeName.replace(/（模擬）/g, ''))}</b>${routineOf(c) ? `<span class="tn-rt" title="也算${esc(routineOf(c).name)}">${rIcon(routineOf(c))}</span>` : ''}</a>`;
   const range = n.cs.length ? (daily ? `${days.length} 天有紀錄` : `${md(n.a)}${dayKey(n.a) !== dayKey(n.b) ? '–' + md(n.b) : ''} · ${days.length} 天`) : '還沒有打卡';
   return `<div class="tnode${daily ? ' daily' : ''}${open ? ' open' : ''}" data-node="${n.t.id}">
-    <button class="tn-head" aria-expanded="${open}"><span class="tn-cover">${icon(daily ? 'flower' : 'trip')}</span>
-      <span class="tn-main"><b>${esc(n.t.name)}</b>${travelling ? ' <span class="tag on">旅行中</span>' : ''}<small>${range}${n.cs.length ? ` · ${n.cs.length} 站` : ''}</small></span>${icon('back', 'tn-chev')}</button>
+    <button class="tn-head" aria-expanded="${open}"><span class="tn-cover">${n.t.kind === 'biz' ? '💼' : icon(daily ? 'flower' : 'trip')}</span>
+      <span class="tn-main"><b>${esc(n.t.name)}</b>${travelling ? ` <span class="tag on">${n.t.kind === 'biz' ? '出差中' : '旅行中'}</span>` : n.t.kind === 'biz' ? ' <span class="tag">出差</span>' : ''}<small>${range}${n.cs.length ? ` · ${n.cs.length} 站` : ''}</small></span>${icon('back', 'tn-chev')}</button>
     <div class="tn-body">
       ${n.cs.length ? `<a class="tn-pc" href="#card/${n.t.id}" data-pc="${n.t.id}"><span class="tn-pc-load">${icon('flower')}明信片準備中…</span></a>` : ''}
       ${days.map((d, i) => `<div class="tn-day" data-dk="${d.k}"><p class="tn-dt">${daily ? '' : `第 ${i + 1} 天 · `}${fmtDate(d.ts)}</p>
@@ -2183,6 +2183,7 @@ async function trip(id) {
   const kid = meta.filter(x => isKid(x.c)).length;
   view.innerHTML = `<a class="back" href="#trips">${icon('back')}所有旅行包</a>
     <div class="row between"><h1 class="h1">${esc(t.name)}</h1>${isDaily(t) ? '' : '<button class="btn sm" id="ren">改名</button>'}</div>
+    ${isDaily(t) ? '' : `<div class="ms-kind tk-page" role="group" aria-label="旅行或出差"><button data-tk2="" class="${t.kind !== 'biz' ? 'on' : ''}">🧳 旅行</button><button data-tk2="biz" class="${t.kind === 'biz' ? 'on' : ''}">💼 出差</button></div>`}
     ${meta.length ? `<a class="tn-pc big" href="#card/${id}" id="trippc"><span class="tn-pc-load">${icon('flower')}明信片準備中…</span></a>` : `<div class="stats"><div><b>0</b>地點</div><div><b>0</b>天</div><div><b>${vis}</b>照片影片</div><div><b>${kid}</b>孩子的章</div></div>`}
     <div class="dayseg" id="daytabs"></div>
     <div id="mapbox"></div>
@@ -2209,6 +2210,7 @@ async function trip(id) {
     t.dayThemes = { ...(t.dayThemes || {}), [b.dataset.day]: tid };
     await store.saveTrip(t); toast('已更新這天的花園主題'); rerender();
   });
+  view.querySelectorAll('[data-tk2]').forEach(b => b.onclick = async () => { t.kind = b.dataset.tk2 || undefined; await store.saveTrip(t); toast(t.kind ? '這趟記成出差' : '這趟記成旅行'); rerender(); });
   if ($('#ren')) $('#ren').onclick = async () => { const n = await inputDlg('旅程名稱', t.name); if (n) { t.name = n; t.nameAuto = false; await store.saveTrip(t); rerender(); } };
   if ($('#act')) $('#act').onclick = () => { resumeTrip(id); toast(`繼續旅行：之後的打卡會放進「${t.name}」`); rerender(); };
   if ($('#mv')) $('#mv').onclick = () => moveDaysDlg(t, days);
