@@ -2222,58 +2222,66 @@ async function trip(id) {
   };
 }
 
-// ---------- 打卡之後修改地點：搜尋正確的地點（名稱＋位置一起改），或只改名字 ----------
-async function editPlaceSheet(c) {
+// ---------- v0.36.0 地點與時間：同一個面板改。地點可搜尋真正的地點（名稱＋位置一起改），或只改名字 ----------
+async function editPlaceTimeSheet(c, inDaily) {
   const near = c.lat != null ? { lat: c.lat, lng: c.lng } : null;
-  let chosen = null;
-  openSheet(`<h2 class="h2">修改地點</h2>
-    <p class="muted" style="margin-top:0">現在：<b>${esc(c.placeName)}</b></p>
-    <input id="ep" class="inp" placeholder="輸入正確的地點名稱搜尋" autocomplete="off" enterkeyhint="search" value="">
+  const d = new Date(c.ts), p2 = n => String(n).padStart(2, '0');
+  let chosen = null, rename = null;
+  openSheet(`<h2 class="h2" style="margin-top:0">地點與時間</h2>
+    <p class="lbl">地點</p>
+    <div class="pt-cur"><b id="ptname">${esc(c.placeName)}</b><button type="button" class="pt-link" id="ename">只改名字</button></div>
+    <input id="ep" class="inp" placeholder="搜尋正確的地點" autocomplete="off" enterkeyhint="search" value="">
     <div class="sugs" id="esugs"></div>
     <p class="chosen" id="echosen" hidden></p>
     <div id="enear"></div>
-    <div class="row sheet-act"><button class="btn main" id="eok">${icon('check')}改成這個地點</button><button class="btn" id="ename">只改名字</button></div>
-    <p class="muted sm">「改成這個地點」會把名稱和地圖上的位置一起更正；「只改名字」位置不變。</p>`);
-  const show = () => { const el = $('#echosen'); el.hidden = !chosen; if (chosen) el.innerHTML = `${icon('check')}已選：<b>${esc(chosen.name)}</b>${chosen.address ? `<small>${esc(chosen.address)}</small>` : ''}`; };
-  bindPlaceSearch($('#ep'), $('#esugs'), near, p => { chosen = p; show(); }, () => { chosen = null; show(); });
-  // 原本位置附近的地點，也可以直接點
+    <p class="lbl" style="margin-top:16px">時間</p>
+    <div class="pt-two"><input id="td" class="inp" type="date" value="${d.getFullYear()}-${p2(d.getMonth() + 1)}-${p2(d.getDate())}"><input id="tt" class="inp" type="time" value="${p2(d.getHours())}:${p2(d.getMinutes())}"></div>
+    <button class="btn main" id="ptok" style="width:100%;margin-top:16px">${icon('check')}儲存</button>
+    <p class="muted sm">搜尋後從清單選一個，名稱和地圖上的位置會一起更正；補打卡就把日期改成真正去的那天。</p>
+    ${inDaily ? '' : `<button class="btn sm pt-move" id="todaily">${icon('flower')}這一站移到日常</button>`}`);
+  const show = () => {
+    const el = $('#echosen'); el.hidden = !chosen;
+    if (chosen) el.innerHTML = `${icon('check')}已選：<b>${esc(chosen.name)}</b>${chosen.address ? `<small>${esc(chosen.address)}</small>` : ''}`;
+    sb.querySelectorAll('[data-n]').forEach(x => x.classList.toggle('on', !!chosen && x.textContent === chosen.name));
+  };
+  bindPlaceSearch($('#ep'), $('#esugs'), near, p => { chosen = p; rename = null; $('#ptname').textContent = c.placeName; show(); }, () => { chosen = null; show(); });
+  // 原本位置附近的地點：點了直接選（位置不動，只換名稱和種類）
   if (near) nearby(near.lat, near.lng).then(list => {
-    const L = list.slice(0, 10), box = $('#enear');
+    const L = list.slice(0, 8), box = $('#enear');
     if (!box || !L.length) return;
-    box.innerHTML = `<p class="lbl" style="margin-top:14px">原本位置附近</p><div class="places">${L.map((p, i) => `<button type="button" class="sug" data-n="${i}"><span class="pl-ic">${icon(BADGES[badgeOf(p.type)].icon)}</span><span class="pl-t">${esc(p.name)}<small>${esc(shortType(p.type))}${p.dist ? ` · ${p.dist} 公尺` : ''}</small></span></button>`).join('')}</div>`;
-    box.querySelectorAll('[data-n]').forEach(b => b.onclick = () => { const p = L[+b.dataset.n]; chosen = { ...p, lat: null, lng: null }; $('#ep').value = p.name; $('#esugs').innerHTML = ''; show(); });
+    box.innerHTML = `<p class="muted sm" style="margin:10px 0 0">原本位置附近</p><div class="pt-near">${L.map((p, i) => `<button type="button" data-n="${i}">${esc(p.name)}</button>`).join('')}</div>`;
+    box.querySelectorAll('[data-n]').forEach(b => b.onclick = () => { const p = L[+b.dataset.n]; chosen = { ...p, lat: null, lng: null }; rename = null; $('#ptname').textContent = c.placeName; $('#ep').value = p.name; $('#esugs').innerHTML = ''; show(); });
   }).catch(() => {});
-  $('#eok').onclick = async () => {
-    const name = $('#ep').value.trim();
-    if (!chosen || chosen.name !== name) { toast(name ? '請從清單點選一個地點；只想改名字請按「只改名字」' : '請先輸入或點選一個地點'); return; }
-    Object.assign(c, { placeName: chosen.name, placeType: chosen.type || '', poiId: chosen.id || '', confirmed: true });
-    if (chosen.lat != null) Object.assign(c, { lat: chosen.lat, lng: chosen.lng, acc: 0 });
-    await store.saveCheckin(c); toast('地點已更正'); closeSheet();
-  };
   $('#ename').onclick = async () => {
-    const name = $('#ep').value.trim() || (await inputDlg('地點名稱', c.placeName));
+    const name = await inputDlg('地點名稱（位置不變）', rename || c.placeName);
     if (!name) return;
-    c.placeName = name; c.confirmed = true;
-    await store.saveCheckin(c); toast('名字已更新'); closeSheet();
+    rename = name.trim(); chosen = null; $('#ep').value = ''; $('#esugs').innerHTML = ''; $('#ptname').textContent = rename; show();
   };
-}
-
-// 補打卡：改這一站的日期和時間（日常會自動放進那個月的日常）
-function editTimeSheet(c, inDaily) {
-  const d = new Date(c.ts), p2 = n => String(n).padStart(2, '0');
-  openSheet(`<h2 class="h2">改時間</h2>
-    <p class="muted" style="margin-top:0">補打卡的話，改成真正去的那一天。</p>
-    <p class="lbl">日期</p><input id="td" class="inp" type="date" value="${d.getFullYear()}-${p2(d.getMonth() + 1)}-${p2(d.getDate())}">
-    <p class="lbl">時間</p><input id="tt" class="inp" type="time" value="${p2(d.getHours())}:${p2(d.getMinutes())}">
-    <div class="row sheet-act"><button class="btn main" id="tok">${icon('check')}儲存</button></div>`);
-  $('#tok').onclick = async () => {
+  $('#ptok').onclick = async () => {
+    const kw = $('#ep').value.trim();
+    if (kw && !chosen) { toast('請從清單點選一個地點；只想改名字請按「只改名字」'); return; }
     const [y, m, dd] = ($('#td').value || '').split('-').map(Number), [hh, mm] = ($('#tt').value || '00:00').split(':').map(Number);
     if (!y || !m || !dd) { toast('請選一個日期'); return; }
     const ts = new Date(y, m - 1, dd, hh || 0, mm || 0).getTime();
     if (ts > Date.now() + 60e3) { toast('不能選未來的時間'); return; }
-    c.ts = ts;
-    if (inDaily) await moveToDaily(c); else await store.saveCheckin(c);
-    toast('時間已更新'); closeSheet(); rerender();
+    const tChanged = Math.floor(ts / 60e3) !== Math.floor(c.ts / 60e3);
+    if (!chosen && !rename && !tChanged) { closeSheet(); return; }
+    if (chosen) {
+      Object.assign(c, { placeName: chosen.name, placeType: chosen.type || '', poiId: chosen.id || '', confirmed: true });
+      if (chosen.lat != null) Object.assign(c, { lat: chosen.lat, lng: chosen.lng, acc: 0 });
+    } else if (rename) { c.placeName = rename; c.confirmed = true; }
+    if (tChanged) c.ts = ts;
+    if (tChanged && inDaily) await moveToDaily(c); else await store.saveCheckin(c);
+    toast(chosen || rename ? (tChanged ? '地點和時間已更新' : '地點已更正') : '時間已更新');
+    closeSheet();
+  };
+  if ($('#todaily')) $('#todaily').onclick = async () => {
+    if (!(await confirmDlg(`把「${c.placeName}」移到日常？照片、聲音會一起移過去。`, '移到日常', '取消'))) return;
+    const from = c.tripId;
+    await moveToDaily(c);
+    toast('已移到日常');
+    sheet.hidden = true; sb.innerHTML = ''; document.body.classList.remove('noscroll');
+    location.hash = (await store.listCheckins(from)).length ? `trip/${from}` : 'daily';
   };
 }
 
@@ -2302,7 +2310,7 @@ async function checkin(id) {
   view.innerHTML = `<a class="back" href="${inDaily ? '#daily' : `#trip/${c.tripId}`}">${icon('back')}${inDaily ? '日常' : esc(t?.name || '旅行包')}</a>
     <div class="detail-head"><div class="card-ic lg">${icon(b.icon)}</div><div><h1 class="h1">${esc(c.placeName)}</h1><p class="muted">${fmtDate(c.ts)} ${fmtTime(c.ts)}${c.acc ? ` · 誤差約 ${c.acc} 公尺` : ''}</p>${isKid(c) && isAdult(c) ? '<span class="tag kid">孩子＋大人一起打卡</span>' : ''}</div></div>
     ${pending ? `<div class="kidbox">${icon('honey')}<div><b>這是孩子蓋的章（${esc(b.name)}）</b><p>系統自動選了最近的地點，請確認是否正確。</p><div class="row"><button class="btn main sm" id="conf">${icon('check')}地點正確</button><button class="btn sm" id="ren">${icon('pin')}修改地點</button></div></div></div>` : ''}
-    <div class="row">${pending ? '' : `<button class="btn sm" id="ren">${icon('pin')}修改地點</button>`}<button class="btn sm" id="retime">${icon('clock')}改時間</button>${isAdult(c) ? (myRt ? `<button class="btn sm" id="rtoff">${rIcon(myRt)} ${esc(myRt.name)}・改回日常</button>` : `<button class="btn sm" id="rton">🔁 加到例行</button>`) : ''}${inDaily ? '' : `<button class="btn sm" id="todaily">${icon('flower')}移到日常</button>`}${c.lat != null ? `<a class="btn sm" href="${amapLink(c.lat, c.lng, c.placeName)}" target="_blank" rel="noopener">${icon('map')}在高德地圖開啟</a>` : ''}</div>
+    <div class="row dt-row"><button class="btn sm" id="ptbtn">${icon('pin')}地點・時間</button>${isAdult(c) ? `<div class="rtseg" role="group" aria-label="日常或例行"><button type="button" data-rs="0" class="${myRt ? '' : 'on'}">${inDaily ? '日常' : (t && t.kind === 'biz' ? '出差' : '旅行')}</button><button type="button" data-rs="1" class="${myRt ? 'on' : ''}">${myRt ? `${rIcon(myRt)}${esc(myRt.name)}` : '🔁 例行'}</button></div>` : ''}${c.lat != null ? `<a class="btn sm sq" href="${amapLink(c.lat, c.lng, c.placeName)}" target="_blank" rel="noopener" aria-label="在高德地圖開啟">${icon('map')}</a>` : ''}</div>
     <h2 class="h2">照片與影片 <small>${vis.length}/${MAX}・影片最多 ${MAX_VIDEOS} 支</small></h2>
     <div class="grid">
       ${vis.map(x => `<div class="tile${x.star ? ' star' : ''}"><button class="tile-v" data-v="${x.id}" aria-label="查看">${x.thumb ? `<img src="${ou(x.thumb)}" alt=""${fpos(x)}>` : `<span class="vph">${icon('play')}</span>`}${vb(x)}</button><button class="tile-s" data-s="${x.id}" aria-pressed="${x.star ? 'true' : 'false'}" aria-label="精選"><span class="star-badge">${icon('star')}</span></button>${x.focus ? `<i class="focus-dot" style="left:${(x.focus.x * 100).toFixed(1)}%;top:${(x.focus.y * 100).toFixed(1)}%"></i>` : ''}</div>`).join('')}
@@ -2317,10 +2325,13 @@ async function checkin(id) {
     <textarea id="note" class="inp" rows="3" placeholder="今天發生了什麼好玩的事？">${esc(c.note || '')}</textarea>
     <div class="row"><button class="btn danger" id="del">${icon('trash')}刪除這次打卡</button></div>`;
 
-  $('#ren').onclick = () => editPlaceSheet(c);
-  $('#retime').onclick = () => editTimeSheet(c, inDaily);
-  if ($('#rton')) $('#rton').onclick = () => routineAddSheet(c);
-  if ($('#rtoff')) $('#rtoff').onclick = async () => { c.rt = 'none'; await store.saveCheckin(c); toast(inDaily ? '這次改回一般日常' : '這次不算例行'); rerender(); };
+  $('#ptbtn').onclick = () => editPlaceTimeSheet(c, inDaily);
+  if ($('#ren')) $('#ren').onclick = () => editPlaceTimeSheet(c, inDaily);
+  view.querySelectorAll('[data-rs]').forEach(bt => bt.onclick = async () => {
+    if (bt.dataset.rs === '1') { routineAddSheet(c); return; }
+    if (!myRt) return;
+    c.rt = 'none'; await store.saveCheckin(c); toast(inDaily ? '這次改回日常' : '這次不算例行'); rerender();
+  });
   if ($('#conf')) $('#conf').onclick = async () => { c.confirmed = true; await store.saveCheckin(c); toast('已確認'); rerender(); };
   if ($('#f')) $('#f').onchange = async e => { await addFiles(id, e.target.files); rerender(); };
   if ($('#rec')) $('#rec').onclick = () => recordSheet(id);
@@ -2338,13 +2349,6 @@ async function checkin(id) {
   view.querySelectorAll('[data-v]').forEach(btn => btn.onclick = () => viewer(vis.find(v => v.id === btn.dataset.v), vis, { del: true }));
   view.querySelectorAll('[data-d]').forEach(btn => btn.onclick = async () => { if (await confirmDlg('刪除這段聲音？', '刪除')) { await store.deleteMedia(btn.dataset.d); rerender(); } });
   view.querySelectorAll('[data-kv]').forEach(btn => btn.onclick = () => viewer(kidm.find(v => v.id === btn.dataset.kv)));
-  if ($('#todaily')) $('#todaily').onclick = async () => {
-    if (!(await confirmDlg(`把「${c.placeName}」移到日常？照片、聲音會一起移過去。`, '移到日常', '取消'))) return;
-    const from = c.tripId;
-    await moveToDaily(c);
-    toast('已移到日常');
-    location.hash = (await store.listCheckins(from)).length ? `trip/${from}` : 'daily';
-  };
   view.querySelectorAll('[data-kd]').forEach(btn => btn.onclick = async () => { if (await confirmDlg('刪除孩子拍的這一個？', '刪除')) { await store.deleteMedia(btn.dataset.kd); rerender(); } });
   const delCheckin = async () => {
     if (!(await confirmDlg(`確定刪除「${c.placeName}」這次打卡？照片、影片和聲音會一起刪除，無法復原。`, '確定刪除', '取消'))) return;

@@ -1616,3 +1616,20 @@ span.calym{cursor:default}
 .ms-kind button.on{background:#fff;color:var(--honey-deep,#B86E00);box-shadow:0 1px 2px #0001}
 .ms-kind.tk-page{display:flex;width:fit-content;margin:-4px 0 10px auto;background:#F1E6CC}
 .chl.cb{background:rgba(120,150,190,.42)} /* v0.35.1 出差：藍灰色底線 */
+
+/* v0.36.0 打卡內頁：地點・時間＋日常/例行切換＋地圖 一排 */
+.dt-row{flex-wrap:nowrap;gap:8px}
+.dt-row .btn.sm{flex:none;padding:0 11px;white-space:nowrap}
+.dt-row .btn.sq{width:42px;padding:0}
+.rtseg{flex:1 1 auto;min-width:0;display:flex;gap:2px;padding:3px;min-height:38px;border:2px solid var(--line);border-radius:12px;background:var(--card)}
+.rtseg button{flex:1 1 0;min-width:0;display:inline-flex;align-items:center;justify-content:center;gap:2px;border:0;border-radius:9px;background:none;padding:0 6px;font:700 14px var(--font);color:var(--ink-soft,#8A7A66);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;cursor:pointer}
+.rtseg button.on{background:#FFE9A8;color:#B86E00;font-weight:800}
+.pt-cur{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:8px}
+.pt-cur b{font-size:16px;min-width:0;overflow-wrap:anywhere}
+.pt-link{flex:none;border:0;background:none;padding:4px 0;color:#B86E00;font:700 13.5px var(--font);cursor:pointer}
+.pt-near{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}
+.pt-near button{border:1.5px solid var(--line);background:var(--card);border-radius:999px;padding:6px 11px;font:13.5px var(--font);color:var(--ink);cursor:pointer}
+.pt-near button.on{background:#FFE9A8;border-color:var(--honey,#E8A317);font-weight:800}
+.pt-two{display:flex;gap:8px}
+.pt-two .inp{flex:1 1 0;min-width:0}
+.pt-move{width:100%;margin-top:6px}
