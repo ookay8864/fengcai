@@ -1202,11 +1202,11 @@ async function dailyView() {
         // 地點：小時間軸，先顯示 3 個，其餘收起來
         const rows = d.cs.map((c, i) => `<a class="dtl-row${i >= 3 ? ' more' : ''}" href="#c/${c.id}"><span class="dtl-t">${fmtTime(c.ts)}</span><span class="dtl-n">${esc(cleanName(c.placeName))}</span>${chipsOf(c)}</a>`).join('');
         return `<div class="tl-row tl-dayrow" data-dk="${d.k}">${timelineDate(d.ts)}<div class="dcard d-tl-card" data-day="${d.k}"><div class="dc-phw"><div class="dc-ph ${strip ? 'strip' : 'n' + n}">${phs}</div>${strip ? `<span class="dc-left" aria-hidden="true"></span>` : ''}</div>
-          <div class="dc-b"><div class="dc-top"><p class="tl-dc-h">${icon('flower')}日常 · ${d.cs.length} 站</p><a class="dc-map" href="#map/day-${d.k}">${icon('map')}地圖</a></div>
+          <div class="dc-b"><div class="dc-top"><p class="tl-dc-h">${icon('flower')}日常 · ${d.cs.length} 站</p></div>
           <div class="dtl">${rows}</div>${d.cs.length > 3 ? `<button class="dtl-more" data-more="${d.k}">還有 ${d.cs.length - 3} 個地方 ${icon('back', 'dn')}</button>` : ''}</div></div></div>`;
       }
       const rows = d.cs.map(c => `<div class="dtl-row"><span class="dtl-t">${fmtTime(c.ts)}</span><span class="dtl-n"><a href="#c/${c.id}">${esc(cleanName(c.placeName))}</a></span>${chipsOf(c)}</div>`).join('');
-      return `<div class="tl-row tl-dayrow" data-dk="${d.k}">${timelineDate(d.ts)}<div class="tl-daycard"><div class="dc-top"><p class="tl-dc-h">${icon('flower')}日常 · ${d.cs.length} 站</p><a class="dc-map" href="#map/day-${d.k}">${icon('map')}地圖</a></div><div class="dtl">${rows}</div></div></div>`;
+      return `<div class="tl-row tl-dayrow" data-dk="${d.k}">${timelineDate(d.ts)}<div class="tl-daycard"><div class="dc-top"><p class="tl-dc-h">${icon('flower')}日常 · ${d.cs.length} 站</p></div><div class="dtl">${rows}</div></div></div>`;
     }).join(''))).join('');
     $('#dlist').innerHTML = h;
     bindMonths($('#dlist'));
@@ -2247,7 +2247,7 @@ async function editPlaceTimeSheet(c, inDaily) {
   bindPlaceSearch($('#ep'), $('#esugs'), near, p => { chosen = p; rename = null; $('#ptname').textContent = c.placeName; show(); }, () => { chosen = null; show(); });
   // 原本位置附近的地點：點了直接選（位置不動，只換名稱和種類）
   if (near) nearby(near.lat, near.lng).then(list => {
-    const L = list.slice(0, 8), box = $('#enear');
+    const L = list.slice(0, 6), box = $("#enear");
     if (!box || !L.length) return;
     box.innerHTML = `<p class="muted sm" style="margin:10px 0 0">原本位置附近</p><div class="pt-near">${L.map((p, i) => `<button type="button" data-n="${i}">${esc(p.name)}</button>`).join('')}</div>`;
     box.querySelectorAll('[data-n]').forEach(b => b.onclick = () => { const p = L[+b.dataset.n]; chosen = { ...p, lat: null, lng: null }; rename = null; $('#ptname').textContent = c.placeName; $('#ep').value = p.name; $('#esugs').innerHTML = ''; show(); });
