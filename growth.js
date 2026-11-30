@@ -43,14 +43,16 @@ export async function makeGrowthVideo(photos, info, onProgress = () => {}, opt =
   let lastImg = null;
   // v0.44.0：每張秒數由面板的「影片長度」拉桿決定（opt.per）；沒給就用舊的自動算法
   const per = opt.per > 0 ? opt.per : photos.length > 20 ? 0.3 : photos.length > 8 ? 0.45 : 0.7;
-  const introS = 1.6, outroS = 3.2, total = introS + per * imgs.length + outroS;
+  const introS = 3.0, outroS = 4.5, total = introS + per * imgs.length + outroS;
   const cv = document.createElement('canvas'); cv.width = W; cv.height = H;
   const g = cv.getContext('2d');
   const md = t => { const d = new Date(t); return `${d.getMonth() + 1}/${d.getDate()}`; };
   const draw = t => {
+    g.globalAlpha = 1;
     g.fillStyle = '#16130f'; g.fillRect(0, 0, W, H);
     g.textAlign = 'center'; g.textBaseline = 'middle';
     if (t < introS) {
+      g.globalAlpha = Math.min(1, t / 1.5); // 片頭文字跟著聲音慢慢浮現
       drawIcon(g, info, W / 2, H / 2 - 220, 170);
       g.fillStyle = '#fff'; g.font = font(900, 96); g.fillText(info.label, W / 2, H / 2 - 30);
       g.fillStyle = '#bbb'; g.font = font(700, 60); g.fillText(`${info.title}成長紀錄`, W / 2, H / 2 + 80);
@@ -72,7 +74,8 @@ export async function makeGrowthVideo(photos, info, onProgress = () => {}, opt =
       g.fillStyle = HONEY; g.fillRect(80, 120, (W - 160) * (k + 1) / imgs.length, 12);
       return;
     }
-    // 片尾：選的日期範圍、去了幾次、拍了幾張
+    // 片尾：選的日期範圍、去了幾次、拍了幾張；最後 3 秒字幕慢慢消失（和音樂淡出同步）
+    { const te = t - (introS + per * imgs.length); g.globalAlpha = Math.max(0, Math.min(1, (outroS - te) / 3)); }
     drawIcon(g, info, W / 2, H / 2 - 460, 130);
     g.fillStyle = '#ccc'; g.font = font(700, 54); g.fillText(info.label, W / 2, H / 2 - 300);
     g.fillStyle = HONEY; g.font = font(900, 240); g.fillText(`${info.count}`, W / 2, H / 2 - 110);
@@ -94,7 +97,7 @@ export async function makeGrowthVideo(photos, info, onProgress = () => {}, opt =
     try { await ac.resume(); } catch (e) {}
     const buf = await renderMusic(opt.music, total);
     const dest = ac.createMediaStreamDestination();
-    // v0.44.0 音樂淡入淡出：開頭約 1.5 秒慢慢變大，結尾約 2.5 秒慢慢變小到無聲
+    // v0.44.0 音樂淡入淡出：開頭（片頭整段 3.6 秒）慢慢變大，結尾（片尾整段 5.2 秒）慢慢變小到無聲，和畫面同步
     const gain = ac.createGain(); gain.connect(dest); fadeGain = { gain, ac };
     src = ac.createBufferSource(); src.buffer = buf; src.connect(gain);
     tracks.push(...dest.stream.getAudioTracks());
@@ -105,7 +108,7 @@ export async function makeGrowthVideo(photos, info, onProgress = () => {}, opt =
   const done = new Promise(res => { rec.onstop = res; });
   rec.start(250);
   if (src) {
-    if (fadeGain) { const G = fadeGain.gain.gain, n0 = fadeGain.ac.currentTime, fi = Math.min(1.5, total / 4), fo = Math.min(2.5, total / 3); G.setValueAtTime(0.0001, n0); G.linearRampToValueAtTime(1, n0 + fi); G.setValueAtTime(1, n0 + Math.max(fi, total - fo)); G.linearRampToValueAtTime(0.0001, n0 + total); }
+    if (fadeGain) { const G = fadeGain.gain.gain, n0 = fadeGain.ac.currentTime, fi = introS, fo = outroS; G.setValueAtTime(0.0001, n0); G.linearRampToValueAtTime(1, n0 + fi); G.setValueAtTime(1, n0 + Math.max(fi, total - fo)); G.linearRampToValueAtTime(0.0001, n0 + total); }
     src.start();
   }
   const t0 = performance.now();

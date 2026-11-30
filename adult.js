@@ -11,7 +11,7 @@ import { makeVideo, estimate, canMakeVideo, selectVisuals, layoutItems, stopDura
 import { TRACKS, renderMusic } from './music.js';
 import { $, esc, toast, confirmDlg, inputDlg, fmtTime, fmtDate, dayKey, uid, icon } from './ui.js';
 import { loadBee, beeSVG } from './bee.js';
-import { makeGrowthVideo } from './growth.js?v=0.44.0'; // 加版本號：避免手機用到快取的舊版（只有這裡引用 growth.js）
+import { makeGrowthVideo } from './growth.js?v=0.45.0'; // 加版本號：避免手機用到快取的舊版（只有這裡引用 growth.js）
 import { ROUTINE_ICONS, rIcon, ROUTINE_KINDS, ROUTINE_R, getRoutines, addRoutine, updateRoutine, removeRoutine, matchRoutine, routineOf, nearRoutine } from './routines.js';
 import { themeOfKid, buddyList, buddySVG, buddyName, BUDDY_THEMES } from './buddies.js';
 import { kidHead, planMerge, applyMerge, findStrays, moveStrays, kidData, myStopsOn, copyToMine, addBees } from './kidsync.js';
@@ -592,12 +592,23 @@ const fmtD = (v, u) => `${v > 0 ? '+' : v < 0 ? '−' : '±'}${Math.abs(Math.rou
 const numIn = v => { const x = parseFloat(String(v || '').replace(',', '.')); return isFinite(x) && x > 0 ? Math.round(x * 10) / 10 : null; };
 // 一段時間內某個數字的變化（至少兩筆才算）
 function bodyChange(pts, key, from = -Infinity, to = Infinity) { const L = pts.filter(p => p[key] && p.ts >= from && p.ts <= to); return L.length >= 2 ? { a: L[0], b: L[L.length - 1], d: L[L.length - 1][key] - L[0][key] } : null; }
-function bodyChart(pts, key) {
-  const P = pts.filter(p => p[key]); if (!P.length) return '';
+// v0.45.0 曲線整理：同一週記了好幾次→那週畫平均；週點太多（一年以上）→改按月平均（原始數字都還在，只是曲線不畫太擠）
+function bodyAgg(pts, key) {
+  const P = pts.filter(p => p[key]), mk = { week: p => { const d = new Date(p.ts); d.setHours(0, 0, 0, 0); d.setDate(d.getDate() - (d.getDay() + 6) % 7); return d.getTime(); }, month: p => { const d = new Date(p.ts); return d.getFullYear() * 12 + d.getMonth(); } };
+  const group = f => { const g = new Map(); P.forEach(p => { const k = f(p); (g.get(k) || g.set(k, []).get(k)).push(p); }); return [...g.values()].map(a => ({ ts: Math.round(a.reduce((x, p) => x + p.ts, 0) / a.length), [key]: Math.round(a.reduce((x, p) => x + +p[key], 0) / a.length * 10) / 10, n: a.length })); };
+  let W = group(mk.week), mode = 'week';
+  if (W.length > 60) { W = group(mk.month); mode = 'month'; }
+  if (mode === 'week' && W.every(w => w.n === 1)) return { P, mode: 'raw' };
+  return { P: W, mode };
+}
+function bodyChart(P) {
+  if (!P.length) return '';
+  const key = ['bw', 'bf', 'wa'].find(k => P[0][k] != null);
   const W = 300, H = 100, vs = P.map(p => +p[key]), lo = Math.min(...vs), hi = Math.max(...vs), t0 = P[0].ts, t1 = P[P.length - 1].ts;
+  const ax = ts => (t1 - t0) > 300 * 864e5 ? `${new Date(ts).getFullYear()}/${new Date(ts).getMonth() + 1}` : mdOf(ts);
   const X = p => P.length < 2 ? W / 2 : 12 + (p.ts - t0) / ((t1 - t0) || 1) * (W - 24), Y = p => hi === lo ? H / 2 : 16 + (hi - +p[key]) / (hi - lo) * (H - 36);
   const lb = p => `<text x="${Math.min(Math.max(X(p), 20), W - 20).toFixed(1)}" y="${Math.max(11, Y(p) - 8).toFixed(1)}" text-anchor="middle" class="gr-lb">${p[key]}</text>`;
-  return `<svg viewBox="0 0 ${W} ${H}" class="gr-svg"><g class="gr-grid"><line x1="0" y1="18" x2="${W}" y2="18"/><line x1="0" y1="${H / 2}" x2="${W}" y2="${H / 2}"/><line x1="0" y1="${H - 18}" x2="${W}" y2="${H - 18}"/></g>${P.length > 1 ? `<polyline points="${P.map(p => `${X(p).toFixed(1)},${Y(p).toFixed(1)}`).join(' ')}" class="gr-pl"/>` : ''}${P.map(p => `<circle cx="${X(p).toFixed(1)}" cy="${Y(p).toFixed(1)}" r="3.4" class="gr-pt"/>`).join('')}${lb(P[0])}${P.length > 1 ? lb(P[P.length - 1]) : ''}<text x="2" y="${H - 3}" class="gr-ax">${mdOf(P[0].ts)}</text>${P.length > 1 ? `<text x="${W - 2}" y="${H - 3}" text-anchor="end" class="gr-ax">${mdOf(P[P.length - 1].ts)}</text>` : ''}</svg>`;
+  return `<svg viewBox="0 0 ${W} ${H}" class="gr-svg"><g class="gr-grid"><line x1="0" y1="18" x2="${W}" y2="18"/><line x1="0" y1="${H / 2}" x2="${W}" y2="${H / 2}"/><line x1="0" y1="${H - 18}" x2="${W}" y2="${H - 18}"/></g>${P.length > 1 ? `<polyline points="${P.map(p => `${X(p).toFixed(1)},${Y(p).toFixed(1)}`).join(' ')}" class="gr-pl"/>` : ''}${P.map(p => `<circle cx="${X(p).toFixed(1)}" cy="${Y(p).toFixed(1)}" r="3.4" class="gr-pt"/>`).join('')}${lb(P[0])}${P.length > 1 ? lb(P[P.length - 1]) : ''}<text x="2" y="${H - 3}" class="gr-ax">${ax(P[0].ts)}</text>${P.length > 1 ? `<text x="${W - 2}" y="${H - 3}" text-anchor="end" class="gr-ax">${ax(P[P.length - 1].ts)}</text>` : ''}</svg>`;
 }
 // 在家量完補記（那天有去健身就寫進那次打卡）
 function bodySheet(r, cs) {
@@ -606,7 +617,8 @@ function bodySheet(r, cs) {
     <div class="bd-three">${BODY.map(([k, n, u]) => `<label class="bd-f"><span>${n}</span><span class="gr-in"><input class="inp" data-bs="${k}" type="number" inputmode="decimal" step="0.1" placeholder="—"><span>${u}</span></span></label>`).join('')}</div>
     <p class="lbl">日期</p><input id="bsd" class="inp" type="date" value="${d.getFullYear()}-${p2(d.getMonth() + 1)}-${p2(d.getDate())}">
     <button class="btn main" id="bsok" style="width:100%;margin-top:16px">${icon('check')}儲存</button>
-    <p class="muted sm">都可以不填。那天有去${esc(r.name)}的話，會記在那次打卡上。</p>`);
+    <p class="muted sm">都可以不填。那天有去${esc(r.name)}的話，會記在那次打卡上。</p>
+    <p class="muted sm">建議每週一次，固定同一天、同一時間量（例如早上起床後），變化最清楚。</p>`);
   $('#bsok').onclick = async () => {
     const v = {}; BODY.forEach(([k]) => { v[k] = numIn(sb.querySelector(`[data-bs="${k}"]`).value); });
     if (!v.bw && !v.bf && !v.wa) { toast('至少填一個數字'); return; }
@@ -670,9 +682,16 @@ async function rtAlbum(id, embed = false) {
     const pts = bodyPts(cs, id), has = BODY.filter(([k]) => pts.some(p => p[k]));
     if (has.length) {
       if (!has.find(([k]) => k === rtAlbum.bk)) rtAlbum.bk = has[0][0];
-      const [bk, bn, bu] = BODY.find(([k]) => k === rtAlbum.bk), ch = bodyChange(pts, bk);
+      const [bk, bn, bu] = BODY.find(([k]) => k === rtAlbum.bk);
+      // 範圍：記超過 3 個月才出現「近 3 個月｜近 1 年｜全部」，預設近 3 個月（以最新一筆往前算）
+      const own = pts.filter(p => p[bk]), DAY = 864e5, spanB = own.length > 1 ? own[own.length - 1].ts - own[0].ts : 0, longB = spanB > 92 * DAY, endB = own.length ? own[own.length - 1].ts : 0;
+      let brg = rtAlbum.brg || '3m'; if (brg === '1y' && spanB <= 365 * DAY) brg = 'all';
+      const fromB = !longB || brg === 'all' ? -Infinity : endB - (brg === '1y' ? 365 : 92) * DAY;
+      const ch = bodyChange(pts, bk, fromB), agg = bodyAgg(pts.filter(p => p.ts >= fromB), bk);
       const bm = bk === 'bw' && ch ? [bmiOf(ch.a.bw), bmiOf(ch.b.bw)] : null;
-      bodyCard = `<div class="gr-chart bd-chart"><div class="gr-ch"><b>${bn} ${bu}</b>${has.length > 1 ? `<span class="gr-mt">${has.map(([k, n]) => `<button data-bk="${k}" class="${k === bk ? 'on' : ''}">${n}</button>`).join('')}</span>` : ''}</div>${bodyChart(pts, bk)}
+      const brgBar = longB ? `<div class="gr-rgw"><span class="gr-mt gr-rg"><button data-brg="3m" class="${brg === '3m' ? 'on' : ''}">近 3 個月</button>${spanB > 365 * DAY ? `<button data-brg="1y" class="${brg === '1y' ? 'on' : ''}">近 1 年</button>` : ''}<button data-brg="all" class="${brg === 'all' ? 'on' : ''}">全部</button></span></div>` : '';
+      bodyCard = `<div class="gr-chart bd-chart"><div class="gr-ch"><b>${bn} ${bu}</b>${has.length > 1 ? `<span class="gr-mt">${has.map(([k, n]) => `<button data-bk="${k}" class="${k === bk ? 'on' : ''}">${n}</button>`).join('')}</span>` : ''}</div>${brgBar}${bodyChart(agg.P)}
+        ${agg.mode !== 'raw' ? `<p class="muted sm" style="margin:2px 0 0">${agg.mode === 'week' ? '同一週記了好幾次，曲線畫那週的平均' : '記得很多，曲線畫每個月的平均'}</p>` : ''}
         ${ch ? `<p class="bd-chg">${mdOf(ch.a.ts)} 到 ${mdOf(ch.b.ts)}：<b>${fmtD(ch.d, bu)}</b>${bm && bm[0] && bm[1] ? `・BMI ${bm[0]} → ${bm[1]}` : ''}</p>` : ''}</div>`;
     }
   }
@@ -724,6 +743,7 @@ async function rtAlbum(id, embed = false) {
   $('#rtvid').onclick = () => growthSheet(r, cs, ph, y, m, prev);
   if (embed) bindRtBar(y, m);
   view.querySelectorAll('[data-bk]').forEach(b => b.onclick = () => { rtAlbum.bk = b.dataset.bk; rerender(); });
+  view.querySelectorAll('[data-brg]').forEach(b => b.onclick = () => { rtAlbum.brg = b.dataset.brg; rerender(); });
   if ($('#rtbody')) $('#rtbody').onclick = () => bodySheet(r, cs);
   if ($('#rtpin')) $('#rtpin').onclick = () => { if (!pinRoutine(id)) return; dailyRt = null; toast(`${r.name}已放到底部分頁`); location.hash = `rt/${id}`; };
   if ($('#rtunpin')) $('#rtunpin').onclick = async () => {
@@ -2153,18 +2173,28 @@ async function growAlbum(kidId, focusId = null) {
   ph.sort((a, b) => a.ts - b.ts);
   const hs = L.filter(c => c.hgt), ws = L.filter(c => c.wgt);
   if (!growAlbum.mt || (growAlbum.mt === 'h' && !hs.length) || (growAlbum.mt === 'w' && !ws.length)) growAlbum.mt = hs.length ? 'h' : 'w';
-  const mt = growAlbum.mt, pts = mt === 'h' ? hs : ws, key = mt === 'h' ? 'hgt' : 'wgt', unit = mt === 'h' ? 'cm' : 'kg';
+  const mt = growAlbum.mt, allPts = mt === 'h' ? hs : ws, key = mt === 'h' ? 'hgt' : 'wgt', unit = mt === 'h' ? 'cm' : 'kg';
+  // v0.45.0 曲線範圍：記超過一年才出現「近1年｜近3年｜全部」，預設近1年（以最新一筆往前算）
+  const YR = 365 * 864e5, spanAll = allPts.length > 1 ? allPts[allPts.length - 1].ts - allPts[0].ts : 0, longSpan = spanAll > YR;
+  let rg = growAlbum.rg || '1';
+  if (rg === '3' && spanAll <= 3 * YR) rg = 'all';
+  const fcut = focusId ? allPts.find(c => c.id === focusId) : null;
+  const anchor = allPts.length ? allPts[allPts.length - 1].ts : 0, cut = anchor - (rg === '3' ? 3 : 1) * YR;
+  if (fcut && fcut.ts < cut) rg = 'all';
+  const pts = !longSpan || rg === 'all' ? allPts : allPts.filter(c => c.ts >= cut);
   // 曲線（有填才有）
   let chart = '';
-  if (hs.length || ws.length) {
+  if (pts.length) {
     const W = 300, H = 110, vs = pts.map(c => +c[key]), lo = Math.min(...vs), hi = Math.max(...vs), t0 = pts[0].ts, t1 = pts[pts.length - 1].ts;
     const X = c => pts.length < 2 ? W / 2 : 12 + (c.ts - t0) / ((t1 - t0) || 1) * (W - 24), Y = c => hi === lo ? H / 2 : 14 + (hi - +c[key]) / (hi - lo) * (H - 34);
     const poly = pts.map(c => `${X(c).toFixed(1)},${Y(c).toFixed(1)}`).join(' ');
     const lb = c => `<text x="${Math.min(Math.max(X(c), 20), W - 20).toFixed(1)}" y="${Math.max(11, Y(c) - 8).toFixed(1)}" text-anchor="middle" class="gr-lb">${c[key]}</text>`;
-    chart = `<div class="gr-chart"><div class="gr-ch"><b>${mt === 'h' ? '身高' : '體重'} ${unit}</b>${hs.length && ws.length ? `<span class="gr-mt"><button data-mt="h" class="${mt === 'h' ? 'on' : ''}">身高</button><button data-mt="w" class="${mt === 'w' ? 'on' : ''}">體重</button></span>` : ''}</div>
+    const ax = ts => (t1 - t0) > 300 * 864e5 ? `${new Date(ts).getFullYear()}/${new Date(ts).getMonth() + 1}` : mdOf(ts);
+    const rgBar = longSpan ? `<div class="gr-rgw"><span class="gr-mt gr-rg"><button data-rg="1" class="${rg === '1' ? 'on' : ''}">近 1 年</button>${spanAll > 3 * YR ? `<button data-rg="3" class="${rg === '3' ? 'on' : ''}">近 3 年</button>` : ''}<button data-rg="all" class="${rg === 'all' ? 'on' : ''}">全部</button></span></div>` : '';
+    chart = `<div class="gr-chart"><div class="gr-ch"><b>${mt === 'h' ? '身高' : '體重'} ${unit}</b>${hs.length && ws.length ? `<span class="gr-mt"><button data-mt="h" class="${mt === 'h' ? 'on' : ''}">身高</button><button data-mt="w" class="${mt === 'w' ? 'on' : ''}">體重</button></span>` : ''}</div>${rgBar}
       <svg viewBox="0 0 ${W} ${H}" class="gr-svg"><g class="gr-grid"><line x1="0" y1="20" x2="${W}" y2="20"/><line x1="0" y1="${H / 2}" x2="${W}" y2="${H / 2}"/><line x1="0" y1="${H - 20}" x2="${W}" y2="${H - 20}"/></g>
       ${pts.length > 1 ? `<polyline points="${poly}" class="gr-pl"/>` : ''}${pts.map(c => `<circle cx="${X(c).toFixed(1)}" cy="${Y(c).toFixed(1)}" r="${c.id === focusId ? 5.5 : 3.6}" class="gr-pt${c.id === focusId ? ' on' : ''}"/>`).join('')}${lb(pts[0])}${pts.length > 1 ? lb(pts[pts.length - 1]) : ''}
-      <text x="2" y="${H - 4}" class="gr-ax">${mdOf(pts[0].ts)}</text>${pts.length > 1 ? `<text x="${W - 2}" y="${H - 4}" text-anchor="end" class="gr-ax">${mdOf(pts[pts.length - 1].ts)}</text>` : ''}</svg></div>`;
+      <text x="2" y="${H - 4}" class="gr-ax">${ax(pts[0].ts)}</text>${pts.length > 1 ? `<text x="${W - 2}" y="${H - 4}" text-anchor="end" class="gr-ax">${ax(pts[pts.length - 1].ts)}</text>` : ''}</svg></div>`;
   }
   const diff = hs.length > 1 ? (+hs[hs.length - 1].hgt - +hs[0].hgt) : null;
   const sub = [`記了 ${L.length} 次`, diff != null && diff > 0 ? `比 ${new Date(hs[0].ts).getFullYear()}/${mdOf(hs[0].ts)} 長高 ${Math.round(diff * 10) / 10} cm` : ''].filter(Boolean).join('・');
@@ -2172,19 +2202,33 @@ async function growAlbum(kidId, focusId = null) {
   const rec = c => { const ps = ph.filter(x => x.cid === c.id), d = new Date(c.ts); return `<div class="tl-row"><div class="tl-date"><b>${d.getDate()}</b><span>${d.getMonth() + 1}月</span></div><button class="tl-daycard gr-rec" data-gedit="${c.id}">
       <span class="gr-rt"><b>${d.getFullYear()} 年 ${d.getMonth() + 1} 月 ${d.getDate()} 日</b>${[c.hgt ? `${c.hgt} cm` : '', c.wgt ? `${c.wgt} kg` : ''].filter(Boolean).map(x => `<em>${x}</em>`).join('')}</span>
       ${c.note ? `<span class="gr-note">${esc(c.note)}</span>` : ''}${ps.length ? `<span class="rt-vph">${ps.map(x => `<img src="${ou(x.thumb || x.blob)}" alt=""${fpos(x)}>`).join('')}</span>` : ''}</button></div>`; };
+  // v0.45.0 記錄列表：跨過一年以上就按年份收合（預設只開最新一年）；一年以內照舊一條
+  const growList = () => {
+    const by = {}; L.slice().sort((a, b) => a.ts - b.ts).forEach(c => (by[new Date(c.ts).getFullYear()] ||= []).push(c));
+    const ys = Object.keys(by).map(Number).sort((a, b) => b - a);
+    if (ys.length < 2) return `<div class="tl-rows rt-tl">${L.slice().reverse().map(rec).join('')}</div>`;
+    const st = moState('grow-' + k.id);
+    return `<div class="rt-tl">${ys.map((y, i) => {
+      const cs = by[y], hh = cs.filter(c => c.hgt), open = ('y' + y) in st ? st['y' + y] : i === 0;
+      const sum = `${cs.length} 次${hh.length > 1 ? `・身高 ${hh[0].hgt}→${hh[hh.length - 1].hgt} cm` : hh.length ? `・身高 ${hh[0].hgt} cm` : ''}`;
+      return `<section class="tl-sec mo-sec${open ? ' open' : ''}" data-mo="y${y}" data-pg="grow-${esc(k.id)}"><button class="mo-h" aria-expanded="${open}"><span class="mo-hex">${String(y).slice(2)}</span><span class="mo-t"><b>${y} 年</b><small>${sum}</small></span><span class="mo-cv">${icon('back')}</span></button><div class="tl-rows mo-body">${cs.slice().reverse().map(rec).join('')}</div></section>`;
+    }).join('')}</div>`;
+  };
   view.innerHTML = `<a class="back" href="#kids">${icon('back')}孩子</a>
     <div class="gr-ah" style="--kc:${colorHex(k)}"><span class="gr-av lg">${esc([...k.name][0] || '?')}</span><div><h1 class="h1" style="margin:0">${esc(k.name)}的成長</h1><p class="muted sm" style="margin:2px 0 0">${sub}</p></div></div>
     ${chart}
     ${ph.length >= 2 && A.cid !== B.cid ? `<div class="rt-cmp gr-cmp"><button data-gph="${A.id}"><img src="${ou(A.thumb || A.blob)}" alt=""${fpos(A)}><span>${new Date(A.ts).getFullYear()}/${mdOf(A.ts)}・第一次</span></button><button data-gph="${B.id}"><img src="${ou(B.thumb || B.blob)}" alt=""${fpos(B)}><span>${new Date(B.ts).getFullYear()}/${mdOf(B.ts)}・最新</span></button></div>` : ''}
-    <div class="rt-acts"><button class="btn" id="gvid" ${ph.length ? '' : 'disabled'}>🎬 成長短片</button><button class="btn main" id="gadd">＋ 記一次</button></div>
-    ${L.length ? `<div class="tl-rows rt-tl">${L.slice().reverse().map(rec).join('')}</div>` : `<p class="empty">還沒有記錄。按「＋ 記一次」拍張照片、量個身高，之後就能看到${esc(k.name)}長大的樣子。</p>`}
+    <div class="rt-acts"><button class="btn main" id="gadd">＋ 記一次</button><button class="btn" id="gvid" ${ph.length ? '' : 'disabled'}>🎬 成長短片</button></div>
+    ${L.length ? growList() : `<p class="empty">還沒有記錄。按「＋ 記一次」拍張照片、量個身高，之後就能看到${esc(k.name)}長大的樣子。</p>`}
     <div class="rt-lock">🔒 成長照片只存在這支手機，只出現在這一頁：不會放進明信片、旅行短片和地圖，也不會傳給孩子的手機。</div>`;
   view.querySelectorAll('[data-mt]').forEach(b => b.onclick = () => { growAlbum.mt = b.dataset.mt; rerender(); });
+  view.querySelectorAll('[data-rg]').forEach(b => b.onclick = () => { growAlbum.rg = b.dataset.rg; rerender(); });
+  bindMonths(view);
   view.querySelectorAll('[data-gph]').forEach(b => b.onclick = () => { const x = ph.find(p => p.id === b.dataset.gph); viewer(x, ph, { cap: p => `<b>${fmtDate(p.ts)}</b><small>${esc(k.name)}的成長</small>` }); });
   view.querySelectorAll('[data-gedit]').forEach(b => b.onclick = () => growSheet(k.id, L.find(c => c.id === b.dataset.gedit)));
   $('#gadd').onclick = () => growSheet(k.id);
   // 從月曆點進來：頁面從最上面開始（先看到曲線），點的那一次在列表裡亮起來，不自動捲下去
-  if (focusId) { const el = view.querySelector(`[data-gedit="${focusId}"]`); if (el) el.classList.add('gr-focus'); }
+  if (focusId) { const el = view.querySelector(`[data-gedit="${focusId}"]`); if (el) { el.classList.add('gr-focus'); const sec = el.closest('.mo-sec'); if (sec && !sec.classList.contains('open')) { sec.classList.add('open'); sec.querySelector('.mo-h').setAttribute('aria-expanded', true); } } }
   $('#gvid').onclick = () => { const d = new Date(ph[ph.length - 1].ts); growthSheet({ name: `${k.name}的成長`, e: '🌱', cnt: '記了幾次', key: 'grow' }, L, ph, d.getFullYear(), d.getMonth(), null); };
 }
 // 記一次／修改一次（rec 有值＝修改）
