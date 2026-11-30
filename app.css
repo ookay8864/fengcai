@@ -1573,3 +1573,9 @@ span.calym{cursor:default}
 .gc-res{text-align:center;margin:10px 0 4px}.gc-res b{display:block;font-size:17px;color:var(--honey-deep,#B86E00)}
 .gc-res small{color:var(--muted,#8a7a60);font-size:12px}
 .gc-dot{display:inline-block;width:5px;height:5px;border-radius:50%;background:var(--honey-deep,#B86E00);vertical-align:2px;margin-right:2px}
+/* v0.34.4 孩子頁「全部」：卡片顏色線跟著打卡的孩子；兩個孩子上下兩色 */
+.kp-card.two{border-left:5px solid transparent;background:linear-gradient(var(--card),var(--card)) padding-box,linear-gradient(var(--kc) 0 50%,var(--kc2) 50% 100%) border-box}
+/* v0.34.4 打卡成功「＋ 設為例行」、孩子頁聽錄音「▶ 0:12」 */
+.rt-add{margin-top:8px;padding:5px 12px;border-radius:16px;border:1.5px dashed var(--honey,#F5A623);background:transparent;color:var(--honey-deep,#B86E00);font:700 13px var(--font)}
+.kp-au{width:auto;height:30px;border-radius:15px;padding:0 10px;gap:3px;display:inline-flex;align-items:center;font:800 12.5px var(--font-num,var(--font));color:var(--honey-deep,#B86E00);background:#FFE9A8}
+.kp-au .ic{width:12px;height:12px}

@@ -469,7 +469,7 @@ function pickPlace(pos, list) {
 
 function afterCheckin(c) {
   const rt = routineOf(c);
-  openSheet(`<div class="center"><div class="bloom">${icon('flower', 'big')}</div><h2 class="h2" style="justify-content:center">打卡成功！</h2><p>${esc(c.placeName)} · ${fmtTime(c.ts)}</p>${rt ? `<p class="rt-ok" id="rtok">${rIcon(rt)} 已記成${esc(rt.name)} ✓ <button class="linkbtn" id="rtno">不是</button></p>` : ''}</div>
+  openSheet(`<div class="center"><div class="bloom">${icon('flower', 'big')}</div><h2 class="h2" style="justify-content:center">打卡成功！</h2><p>${esc(c.placeName)} · ${fmtTime(c.ts)}</p>${rt ? `<p class="rt-ok" id="rtok">${rIcon(rt)} 已記成${esc(rt.name)} ✓ <button class="linkbtn" id="rtno">不是</button></p>` : dailyId_(c.tripId) && isAdult(c) ? `<button class="rt-add" id="rtadd2">＋ 設為例行（健身、補習…）</button>` : ''}</div>
     <div class="stack">
       <label class="btn main file">${icon('camera')}加照片／影片<input type="file" accept="image/*,video/*" multiple id="f"></label>
       <button class="btn" id="rec">${icon('mic')}錄一段聲音</button>
@@ -479,6 +479,7 @@ function afterCheckin(c) {
   $('#rec').onclick = () => recordSheet(c.id);
   $('#later').onclick = closeSheet;
   if ($('#rtno')) $('#rtno').onclick = async () => { c.rt = 'none'; await store.saveCheckin(c); $('#rtok').textContent = '好，這次算一般日常'; };
+  if ($('#rtadd2')) $('#rtadd2').onclick = () => routineSetSheet(c);
 }
 // ---------- 例行地點（v0.31.0） ----------
 // 每個月：例行打卡的次數，例如「健身 12 次・補習 8 次」
@@ -2052,13 +2053,16 @@ async function kidsView() {
   days.forEach(d => { const dt = new Date(d.ts), mk = `${dt.getFullYear()}-${dt.getMonth()}`; let mo = kms[kms.length - 1]; if (!mo || mo.mk !== mk) kms.push(mo = { mk, y: dt.getFullYear(), m: dt.getMonth(), ds: [] }); mo.ds.push(d); });
   const cardOf = d => {
     let h = '';
-    const rows = d.its.map(it => { const b = budOf(it.c, it.k), a = auds(it); return `<div class="dtl-row kp-row" style="--kc:${colorHex(it.k)}"><span class="kp-bud">${buddySVG(b.theme, b.idx)}</span><span class="dtl-t">${fmtTime(tsOf(it))}</span><span class="dtl-n">${esc(cleanName(it.c.placeName))}${all ? ` <small class="kp-tag">${esc(it.k.name)}</small>` : ''}</span>${stars(it)}${feel(it)}${a.length ? `<button class="kp-au" data-au="${a[0].id}" aria-label="聽錄音">${icon('mic')}</button>` : ''}</div>`; }).join('');
+    // 卡片左邊的顏色線：這一天是誰打的卡就用誰的顏色；兩個孩子都有就上下兩色
+    const dk = [...new Set(d.its.map(it => it.k.id))].map(id => d.its.find(it => it.k.id === id).k);
+    const kst = dk.length > 1 ? ` two" style="--kc:${colorHex(dk[0])};--kc2:${colorHex(dk[1])}` : dk.length ? `" style="--kc:${colorHex(dk[0])}` : '';
+    const rows = d.its.map(it => { const b = budOf(it.c, it.k), a = auds(it); return `<div class="dtl-row kp-row" style="--kc:${colorHex(it.k)}"><span class="kp-bud">${buddySVG(b.theme, b.idx)}</span><span class="dtl-t">${fmtTime(tsOf(it))}</span><span class="dtl-n">${esc(cleanName(it.c.placeName))}${all ? ` <small class="kp-tag">${esc(it.k.name)}</small>` : ''}</span>${stars(it)}${feel(it)}${a.length ? `<button class="kp-au" data-au="${a[0].id}" aria-label="聽錄音">${icon('play')}${a[0].dur ? `0:${String(Math.min(59, Math.round(a[0].dur))).padStart(2, '0')}` : '聽'}</button>` : ''}</div>`; }).join('');
     const head = `<div class="dc-b"><div class="dc-top"><p class="dc-d"><span>${d.its.length} 個地方</span></p></div><div class="dtl kp-dtl">${rows}</div></div>`;
     if (d.ph.length) {
       const n = d.ph.length, strip = n >= 4;
       const phs = d.ph.map((m, i) => `<button class="dc-tile" data-dph="${d.k}" data-i="${i}" aria-label="看照片"><img src="${ou(m.thumb || m.blob)}" alt="" loading="lazy"${fpos(m)}>${vb(m)}${m.added && m.added.length ? `<span class="kp-ok">${icon('check')}</span>` : ''}</button>`).join('');
-      h += `<div class="dcard kp-card" data-day="${d.k}"><div class="dc-phw"><div class="dc-ph ${strip ? 'strip' : 'n' + n}">${phs}</div></div>${head}</div>`;
-    } else h += `<div class="dcard kp-card nophoto" data-day="${d.k}">${head}</div>`;
+      h += `<div class="dcard kp-card${kst}" data-day="${d.k}"><div class="dc-phw"><div class="dc-ph ${strip ? 'strip' : 'n' + n}">${phs}</div></div>${head}</div>`;
+    } else h += `<div class="dcard kp-card nophoto${kst}" data-day="${d.k}">${head}</div>`;
     const dt = new Date(d.ts);
     return `<div class="tl-row tl-dayrow" data-dk="${d.k}"><div class="tl-date"><b>${dt.getDate()}</b><span>${wk(d.ts)}</span></div>${h}</div>`;
   };

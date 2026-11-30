@@ -195,7 +195,7 @@ async function osmSearch(kw, near) {
     return (j.features || []).map(f => {
       const p = f.properties || {}, [lng, lat] = f.geometry.coordinates;
       return { id: `osm-${p.osm_type || ''}${p.osm_id || ''}`, name: p.name || p.street || '', type: OSM_TYPE([p.osm_key, p.osm_value]), address: [p.city || p.county, p.district, p.street, p.housenumber].filter(Boolean).join(' '), lat, lng, dist: near && near.lat != null ? Math.round(distM(near, { lat, lng })) : null };
-    }).filter(p => p.name);
+    }).filter(p => p.name).filter(p => !(near && near.lat != null) || distM(near, p) <= 80000); // 開放地圖搜尋：只留 80 公里內（不然會跑到北京）
   } catch (e) { return []; } finally { clearTimeout(tm); }
 }
 // 開放地圖：附近有名字的地點（先用 Photon，失敗再用 Overpass；都免費、不用金鑰）
