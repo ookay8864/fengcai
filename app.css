@@ -1633,3 +1633,15 @@ span.calym{cursor:default}
 .pt-two{display:flex;gap:8px}
 .pt-two .inp{flex:1 1 0;min-width:0}
 .pt-move{width:100%;margin-top:6px}
+
+/* v0.37.0 日常月曆下面的例行切換（S3 細線分段） */
+.rtbar{display:flex;overflow-x:auto;scrollbar-width:none;margin:12px 0 6px;border-top:1px solid #E9DCBE;border-bottom:1px solid #E9DCBE}
+.rtbar::-webkit-scrollbar{display:none}
+.rtbar button{flex:1 0 25%;min-width:78px;position:relative;border:0;background:none;padding:9px 4px 8px;font:700 13.5px var(--font);color:var(--ink-soft,#8A7A66);cursor:pointer;white-space:nowrap}
+.rtbar button+button::before{content:"";position:absolute;left:0;top:10px;bottom:10px;width:1px;background:#E9DCBE}
+.rtbar button span{display:inline-flex;align-items:center;gap:3px}
+.rtbar button .r-emo,.rtbar button .r-hex{margin:0}
+.rtbar small{display:block;font-size:11px;color:#B9AB93;font-weight:700;margin-top:1px}
+.rtbar button.on{color:var(--ink);font-weight:900}
+.rtbar button.on::after{content:"";position:absolute;left:50%;bottom:-1px;width:22px;height:3px;border-radius:2px;background:var(--honey,#E8A317);transform:translateX(-50%)}
+.rtbar button.on small{color:#B86E00}

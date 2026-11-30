@@ -41,13 +41,13 @@ async function route(keepScroll = false) {
     if (r === 'foot') { location.replace('#' + (getSetting('footSub') || 'all')); return; }
     else if (r === 'all') { await allView(); footSeg('all'); }
     else if (r === 'trips') { await trips(); footSeg('trips'); }
-    else if (r === 'daily') { await dailyView(); footSeg('daily'); }
+    else if (r === 'daily') { if (dailyRt && getRoutines().some(x => x.id === dailyRt)) await rtAlbum(dailyRt, true); else { dailyRt = null; await dailyView(); } footSeg('daily'); }
     else if (r === 'kids') await kidsView();
     else if (r === 'trip' && dailyId_(id)) { location.replace('#daily'); return; }
     else if (r === 'trip') await trip(id);
     else if (r === 'c') await checkin(id);
     else if (r === 'settings') await settings();
-    else if (r === 'rt') await rtAlbum(id);
+    else if (r === 'rt') { dailyRt = id; location.replace('#daily'); return; } // v0.37.0：例行相簿改在日常裡原地切換
     else if (r === 'map') await mapView(id);
     else if (r === 'card') await cardView(id);
     else if (r === 'video') await videoView(id);
@@ -63,7 +63,7 @@ async function route(keepScroll = false) {
   lastR = r;
 }
 const dailyId_ = id => (id || '').startsWith('daily-');
-let lastR = null, dailyScroll = null;
+let lastR = null, dailyScroll = null, dailyRt = null;
 const rerender = () => route(true);
 // 時光膠囊用到的共用工具；打開蜂采時檢查有沒有到期的膠囊
 initCapsule({ view, ou, overlay: (h) => overlay(h), openSheet: (h) => openSheet(h), closeSheet: () => closeSheet(), rerender });
@@ -551,10 +551,26 @@ async function routineSheet(y, m) {
 // ---------- 例行相簿（v0.32.0）：月曆、比一比、每月成長短片 ----------
 // 例行照片只在這裡出現：不進明信片、旅行短片、孩子頁
 let rtYM = null;
-async function rtAlbum(id) {
+// v0.37.0 日常月曆下面的例行切換（S3 細線分段）：選中的例行＝dailyRt（null＝一般日常，宣告在 route 旁邊）
+function rtBarHTML(sel, y, m, allCs) {
+  const rs = getRoutines(); if (!rs.length) return '';
+  const cnt = id => allCs.filter(c => { if (c.rt !== id) return false; const d = new Date(c.ts); return d.getFullYear() === y && d.getMonth() === m; }).length;
+  return `<div class="rtbar" role="tablist"><button type="button" data-rtsel="" class="${sel ? '' : 'on'}"><span>🌼 日常</span><small>&nbsp;</small></button>${rs.map(r => `<button type="button" data-rtsel="${r.id}" class="${sel === r.id ? 'on' : ''}"><span>${rIcon(r, 'sm')}${esc(r.name)}</span><small>${cnt(r.id)} 次</small></button>`).join('')}</div>`;
+}
+function bindRtBar(y, m) {
+  const bar = view.querySelector('.rtbar'); if (!bar) return;
+  const on = bar.querySelector('.on'); if (on && on.offsetLeft + on.offsetWidth > bar.clientWidth) bar.scrollLeft = on.offsetLeft - 20;
+  bar.querySelectorAll('[data-rtsel]').forEach(b => b.onclick = () => {
+    const id = b.dataset.rtsel || null; if (id === dailyRt) return;
+    dailyRt = id;
+    if (id) rtYM = { id, y, m }; else dailyYM = [y, m];
+    rerender();
+  });
+}
+async function rtAlbum(id, embed = false) {
   const r = getRoutines().find(x => x.id === id);
-  if (!r) { location.hash = 'settings'; return; }
-  const cs = (await rtAll()).filter(c => c.rt === id);
+  if (!r) { if (embed) { dailyRt = null; return dailyView(); } location.hash = 'settings'; return; }
+  const allRt = await rtAll(), cs = allRt.filter(c => c.rt === id);
   const ph = [];
   for (const c of cs) for (const m of await store.listMedia(c.id)) if (m.kind === 'photo' && m.by !== 'kid') ph.push({ ...m, ts: c.ts, cid: c.id });
   ph.sort((a, b) => a.ts - b.ts);
@@ -581,7 +597,7 @@ async function rtAlbum(id) {
   const A = ph.find(x => x.id === rtAlbum.cmp.a) || ph[0], B = ph.find(x => x.id === rtAlbum.cmp.b) || ph[ph.length - 1];
   // 時間軸（和日常一樣）：新的在上面
   const tlRow = c => { const ps = ph.filter(x => x.cid === c.id), d = new Date(c.ts); return `<div class="tl-row" data-rv="${d.getDate()}"><div class="tl-date"><b>${d.getDate()}</b><span>週${'日一二三四五六'[d.getDay()]}</span></div><div class="tl-daycard"><a class="rt-tlh" href="#c/${c.id}"><b>${fmtTime(c.ts)}</b><span>${esc(cleanName(c.placeName))}</span>${c.note ? `<em>${esc(c.note.slice(0, 30))}</em>` : ''}</a>${ps.length ? `<div class="rt-vph">${ps.map(x => `<button data-rp="${x.id}"><img src="${ou(x.thumb || x.blob)}" alt=""${fpos(x)}></button>`).join('')}</div>` : `<a class="rt-vadd" href="#c/${c.id}">${icon('camera')}加照片</a>`}</div></div>`; };
-  view.innerHTML = `<div class="rt-hdr"><a class="back" href="#daily">${icon('back')}日常</a><h1 class="rt-t">${rIcon(r)}${esc(r.name)}</h1><button class="topsearch" id="rsrch" aria-label="搜尋">${icon('search')}</button></div>
+  view.innerHTML = `${embed ? `<div class="row between" style="margin-top:4px"><h1 class="h1" style="margin:0">我的日常</h1><span class="topright"><button class="topsearch" id="rsrch" aria-label="搜尋${esc(r.name)}的備註">${icon('search')}</button></span></div>` : `<div class="rt-hdr"><a class="back" href="#daily">${icon('back')}日常</a><h1 class="rt-t">${rIcon(r)}${esc(r.name)}</h1><button class="topsearch" id="rsrch" aria-label="搜尋">${icon('search')}</button></div>`}
     <div class="srchbar" id="rbar" hidden><span>${icon('search')}</span><input id="rq" type="search" placeholder="搜尋備註，例如：腿、跑步" autocomplete="off"><button class="linkbtn" id="rqx">取消</button></div>
     <div id="rres"></div>
     <div id="rmain">
@@ -591,6 +607,7 @@ async function rtAlbum(id) {
       <div class="calgrid c2">${cal}</div>
       <div class="callegend c2"><span><i class="rt-lgo"></i>有去沒拍</span></div>
     </section>
+    ${embed ? rtBarHTML(id, y, m, allRt) : ''}
     <div class="rt-nums"><div><b>${moCs.length}</b>去了幾次</div><div><b>${moPh.length}</b>拍了幾張</div><div><b>${streak}</b>連續幾週</div></div>
     <button class="btn main" id="rtvid" style="width:100%;margin-top:12px" ${ph.length ? '' : 'disabled'}>🎬 做紀錄短片</button>
     ${moCs.length ? `<div class="tl-rows rt-tl">${moCs.slice().reverse().map(tlRow).join('')}</div>` : `<p class="empty">${m + 1} 月沒有去${esc(r.name)}。</p>`}
@@ -623,6 +640,7 @@ async function rtAlbum(id) {
     sb.querySelectorAll('[data-pk]').forEach(k => k.onclick = async () => { rtAlbum.cmp[side] = k.dataset.pk; await closeSheet(); rerender(); });
   });
   $('#rtvid').onclick = () => growthSheet(r, cs, ph, y, m, prev);
+  if (embed) bindRtBar(y, m);
 }
 // 紀錄短片面板（底片拉桿，v0.34.2）：佔四分之三；照片大、底片左右滑；拖黃框兩邊選範圍
 // 「自己選」彈出日期滾輪；音樂點了直接試聽
@@ -1142,8 +1160,8 @@ async function dailyView() {
   let cs = [];
   for (const t of ts) cs = cs.concat(await store.listCheckins(t.id));
   cs.sort((a, b) => a.ts - b.ts);
-  // 例行打卡（健身、補習…）另外收成每個月一行
-  const rcs = cs.filter(c => routineOf(c));
+  // 例行打卡（健身、補習…）不放在日常；v0.37.0 起在月曆下面的例行切換看
+  const rcs = cs.filter(c => routineOf(c)), allRt = await rtAll();
   cs = cs.filter(c => !routineOf(c));
   const vis = {}, auds = {}, allAud = [];
   for (const c of cs) { const ms = await store.listMedia(c.id); vis[c.id] = ms.filter(m => m.kind !== 'audio' && (m.thumb || m.kind === 'photo')); auds[c.id] = ms.filter(m => m.kind === 'audio'); allAud.push(...auds[c.id]); }
@@ -1162,7 +1180,6 @@ async function dailyView() {
   });
   // 只有例行打卡的月份也要有一段
   const rtMo = {}; rcs.forEach(c => { const d = new Date(c.ts), mk = `${d.getFullYear()}-${d.getMonth()}`; (rtMo[mk] = rtMo[mk] || []).push(c); });
-  for (const mk of Object.keys(rtMo)) if (!months.find(m => m.mk === mk)) { const [y, mm] = mk.split('-').map(Number); months.push({ mk, y, m: mm, items: [] }); }
   months.sort((a, b) => (b.y - a.y) || (b.m - a.m));
   const rtRow = mo => { const g = rtSum(rtMo[mo.mk] || []); return g.length ? g.map(x => `<span class="rt-ln" role="link" data-rtid="${x.r.id}" data-rty="${mo.y}" data-rtm="${mo.m}">${rIcon(x.r, 'sm')}${esc(x.r.name)} ${x.n}</span>`).join('') : ''; };
   // 地方：同名合在一起
@@ -1181,6 +1198,7 @@ async function dailyView() {
       <div class="calgrid" id="calgrid"></div>
       <div class="callegend c2"><span><i class="lg-dot ring"></i>有打卡</span><span><i class="lg-dot ph"></i>有拍照</span><span><i class="lg2 ring"></i>今天</span><button class="linkbtn" id="caltoday">回到本月</button></div>
     </section>
+    <div id="rtbarw"></div>
     ${months.length ? `<div id="dlist" class="mo-list"></div>
       ${days.length ? `<div class="row" style="margin-top:18px"><button class="linkbtn" id="dmv">${icon('trip')}把某幾天搬進旅行包</button></div>` : ''}` : '<p class="empty">還沒有日常打卡。打卡頁的開關在「日常」時打卡，就會出現在這裡。</p>'}
     </div>`;
@@ -1190,7 +1208,7 @@ async function dailyView() {
   const wk = t => `週${'日一二三四五六'[new Date(t).getDay()]}`;
   const timelineDate = ts => { const d = new Date(ts); return `<div class="tl-date"><b>${d.getDate()}</b><span>${wk(ts)}</span></div>`; };
   const drawDays = () => {
-    const h = months.map((mo, mi) => moSec('daily', mo, mi === 0, `${mo.items.length ? `${mo.items.length} 天・${mo.items.reduce((s, e) => s + e.d.cs.length, 0)} 個地方` : ''}${rtRow(mo)}`, mo.items.map(e => {
+    const h = months.map((mo, mi) => moSec('daily', mo, mi === 0, `${mo.items.length ? `${mo.items.length} 天・${mo.items.reduce((s, e) => s + e.d.cs.length, 0)} 個地方` : ''}`, mo.items.map(e => {
       const d = e.d;
       if (d.ph.length) {
         // 照片：1 整張、2 左右、3 一大兩小、4 田字格、5 張以上一整排左右滑（每張一樣大）
@@ -1246,6 +1264,7 @@ async function dailyView() {
     for (let d = 1; d <= n; d++) { const k = `${y}-${m + 1}-${d}`, o = byK[k]; h += `<button class="cd${o ? ' has-daily' : ''}${o && o.ph.length ? ' has-ph' : ''}${k === today ? ' today' : ''}${k === dailyOpenDay ? ' sel' : ''}" data-dk="${k}" ${o ? '' : 'tabindex="-1"'}><span>${d}</span></button>`; }
     $('#calgrid').innerHTML = h;
     $('#calgrid').querySelectorAll('.cd').forEach(b => b.onclick = () => openDay(b.dataset.dk));
+    $('#rtbarw').innerHTML = rtBarHTML(null, y, m, allRt); bindRtBar(y, m);
   };
   // 點月曆：打開那個月，捲到那天的卡片（和旅行包、孩子一樣）
   const openDay = k => {
