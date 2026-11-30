@@ -1753,3 +1753,21 @@ span.calym{cursor:default}
 .lg-gph{display:inline-block;width:13px;height:13px;border-radius:4px;background:linear-gradient(135deg,#F6D8A8,#E2A85A);box-shadow:inset 0 0 0 1.5px var(--honey,#E8A317);margin-right:4px;vertical-align:-2px}
 .gr-pt.on{fill:var(--honey,#E8A317)}
 #kadd:disabled{opacity:.45}
+
+/* v0.41.0 健身身體數據 */
+.bd-box{background:var(--card);border:2px solid var(--line);border-radius:16px;padding:10px}
+.bd-three{display:flex;gap:6px}
+.bd-f{flex:1;min-width:0;display:flex;flex-direction:column;gap:4px}
+.bd-f>span:first-child{font-size:12.5px;font-weight:800;color:var(--ink-soft,#8A7A66)}
+.bd-f .inp{padding-left:8px;padding-right:34px;font-size:16px;font-weight:700}
+.bd-f .gr-in span{right:8px;font-size:12px}
+.bd-bmi{display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;font-size:12.5px;color:var(--ink-soft,#8A7A66);margin:8px 2px 0}
+.bd-bmi b{color:var(--ink)}
+.bd-chart{margin:10px 0 0}
+.bd-chg{font-size:12.5px;color:var(--ink-soft,#8A7A66);margin:2px 2px 4px}
+.bd-chg b{color:var(--ink)}
+.rt-acts #rtbody{flex:none;padding:0 12px}
+.bd-ends{display:flex;flex-direction:column;gap:2px;margin-bottom:4px}
+.bd-ck{display:flex;align-items:center;gap:8px;padding:5px 2px;font-size:14px;font-weight:700}
+.bd-ck input{width:20px;height:20px;accent-color:var(--honey,#E8A317)}
+.bd-ck small{margin-left:auto;color:var(--ink-soft,#8A7A66);font-weight:700;font-size:12.5px}

@@ -82,6 +82,7 @@ export async function makeGrowthVideo(photos, info, onProgress = () => {}, opt =
       g.fillStyle = '#aaa'; g.font = font(700, 50);
       g.fillText(d > 0 ? `比上個月多 ${d} 次 💪` : d < 0 ? `比上個月少 ${-d} 次，下個月加油！` : '和上個月一樣，保持下去！', W / 2, H / 2 + 270);
     }
+    (info.extra || []).forEach((t, i) => { g.fillStyle = HONEY; g.font = font(800, 60); g.fillText(t, W / 2, H / 2 + 290 + i * 86 + (info.prev != null ? 90 : 0)); });
     g.fillStyle = '#888'; g.font = font(700, 44); g.fillText('蜂采 · 飛到哪，甜到哪', W / 2, H - 160);
   };
   draw(0);

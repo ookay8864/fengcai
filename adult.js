@@ -575,6 +575,43 @@ async function routineSheet(y, m) {
   sb.querySelectorAll('a').forEach(a => a.addEventListener('click', () => closeSheet()));
   $('#rtx').onclick = closeSheet;
 }
+// ---------- v0.41.0 健身身體數據：體重、體脂、腰圍（都可不填），BMI 用設定裡的身高自動算 ----------
+// 打卡上存 c.bw／c.bf／c.wa；在家補記的存在 fc-body-<例行id>（設定備份會一起帶走）
+const BODY = [['bw', '體重', 'kg'], ['bf', '體脂', '%'], ['wa', '腰圍', 'cm']];
+const rBody = r => !!(r && r.id && (r.body != null ? r.body : (/健身|gym/i.test(r.name || '') || ['🏋️', '💪'].includes(r.e))));
+function bodyExtra(id) { try { const L = JSON.parse(getSetting('body-' + id, '[]')); return Array.isArray(L) ? L : []; } catch (e) { return []; } }
+const setBodyExtra = (id, L) => setSetting('body-' + id, L.length ? JSON.stringify(L) : '');
+const bodyPts = (cs, id) => cs.filter(c => c.bw || c.bf || c.wa).map(c => ({ ts: c.ts, bw: c.bw, bf: c.bf, wa: c.wa, cid: c.id })).concat(bodyExtra(id)).sort((a, b) => a.ts - b.ts);
+const bmiOf = w => { const h = parseFloat(getSetting('myHgt', '')); return h && w ? Math.round(w / ((h / 100) ** 2) * 10) / 10 : null; };
+const fmtD = (v, u) => `${v > 0 ? '+' : v < 0 ? '−' : '±'}${Math.abs(Math.round(v * 10) / 10)} ${u}`;
+const numIn = v => { const x = parseFloat(String(v || '').replace(',', '.')); return isFinite(x) && x > 0 ? Math.round(x * 10) / 10 : null; };
+// 一段時間內某個數字的變化（至少兩筆才算）
+function bodyChange(pts, key, from = -Infinity, to = Infinity) { const L = pts.filter(p => p[key] && p.ts >= from && p.ts <= to); return L.length >= 2 ? { a: L[0], b: L[L.length - 1], d: L[L.length - 1][key] - L[0][key] } : null; }
+function bodyChart(pts, key) {
+  const P = pts.filter(p => p[key]); if (!P.length) return '';
+  const W = 300, H = 100, vs = P.map(p => +p[key]), lo = Math.min(...vs), hi = Math.max(...vs), t0 = P[0].ts, t1 = P[P.length - 1].ts;
+  const X = p => P.length < 2 ? W / 2 : 12 + (p.ts - t0) / ((t1 - t0) || 1) * (W - 24), Y = p => hi === lo ? H / 2 : 16 + (hi - +p[key]) / (hi - lo) * (H - 36);
+  const lb = p => `<text x="${Math.min(Math.max(X(p), 20), W - 20).toFixed(1)}" y="${Math.max(11, Y(p) - 8).toFixed(1)}" text-anchor="middle" class="gr-lb">${p[key]}</text>`;
+  return `<svg viewBox="0 0 ${W} ${H}" class="gr-svg"><g class="gr-grid"><line x1="0" y1="18" x2="${W}" y2="18"/><line x1="0" y1="${H / 2}" x2="${W}" y2="${H / 2}"/><line x1="0" y1="${H - 18}" x2="${W}" y2="${H - 18}"/></g>${P.length > 1 ? `<polyline points="${P.map(p => `${X(p).toFixed(1)},${Y(p).toFixed(1)}`).join(' ')}" class="gr-pl"/>` : ''}${P.map(p => `<circle cx="${X(p).toFixed(1)}" cy="${Y(p).toFixed(1)}" r="3.4" class="gr-pt"/>`).join('')}${lb(P[0])}${P.length > 1 ? lb(P[P.length - 1]) : ''}<text x="2" y="${H - 3}" class="gr-ax">${mdOf(P[0].ts)}</text>${P.length > 1 ? `<text x="${W - 2}" y="${H - 3}" text-anchor="end" class="gr-ax">${mdOf(P[P.length - 1].ts)}</text>` : ''}</svg>`;
+}
+// 在家量完補記（那天有去健身就寫進那次打卡）
+function bodySheet(r, cs) {
+  const d = new Date(), p2 = n => String(n).padStart(2, '0');
+  openSheet(`<h2 class="h2" style="margin-top:0">${rIcon(r)}${esc(r.name)}・記數據</h2>
+    <div class="bd-three">${BODY.map(([k, n, u]) => `<label class="bd-f"><span>${n}</span><span class="gr-in"><input class="inp" data-bs="${k}" type="number" inputmode="decimal" step="0.1" placeholder="—"><span>${u}</span></span></label>`).join('')}</div>
+    <p class="lbl">日期</p><input id="bsd" class="inp" type="date" value="${d.getFullYear()}-${p2(d.getMonth() + 1)}-${p2(d.getDate())}">
+    <button class="btn main" id="bsok" style="width:100%;margin-top:16px">${icon('check')}儲存</button>
+    <p class="muted sm">都可以不填。那天有去${esc(r.name)}的話，會記在那次打卡上。</p>`);
+  $('#bsok').onclick = async () => {
+    const v = {}; BODY.forEach(([k]) => { v[k] = numIn(sb.querySelector(`[data-bs="${k}"]`).value); });
+    if (!v.bw && !v.bf && !v.wa) { toast('至少填一個數字'); return; }
+    const [y, m, dd] = ($('#bsd').value || '').split('-').map(Number); if (!y) { toast('請選日期'); return; }
+    const day = new Date(y, m - 1, dd), same = cs.filter(c => new Date(c.ts).toDateString() === day.toDateString()).pop();
+    if (same) { BODY.forEach(([k]) => { if (v[k]) same[k] = v[k]; }); await store.saveCheckin(same); }
+    else { const now = new Date(); setBodyExtra(r.id, [...bodyExtra(r.id), { id: uid(), ts: new Date(y, m - 1, dd, now.getHours(), now.getMinutes()).getTime(), ...v }]); }
+    toast('已記下'); closeSheet();
+  };
+}
 // ---------- 例行相簿（v0.32.0）：月曆、比一比、每月成長短片 ----------
 // 例行照片只在這裡出現：不進明信片、旅行短片、孩子頁
 let rtYM = null;
@@ -622,6 +659,18 @@ async function rtAlbum(id, embed = false) {
   // 比一比：第一張 vs 最新一張（可以換）
   if (!rtAlbum.cmp || rtAlbum.cmp.id !== id) rtAlbum.cmp = { id, a: ph[0]?.id, b: ph[ph.length - 1]?.id };
   const A = ph.find(x => x.id === rtAlbum.cmp.a) || ph[0], B = ph.find(x => x.id === rtAlbum.cmp.b) || ph[ph.length - 1];
+  // 身體數據曲線（v0.41.0）：有填過才出現
+  let bodyCard = '';
+  if (rBody(r)) {
+    const pts = bodyPts(cs, id), has = BODY.filter(([k]) => pts.some(p => p[k]));
+    if (has.length) {
+      if (!has.find(([k]) => k === rtAlbum.bk)) rtAlbum.bk = has[0][0];
+      const [bk, bn, bu] = BODY.find(([k]) => k === rtAlbum.bk), ch = bodyChange(pts, bk);
+      const bm = bk === 'bw' && ch ? [bmiOf(ch.a.bw), bmiOf(ch.b.bw)] : null;
+      bodyCard = `<div class="gr-chart bd-chart"><div class="gr-ch"><b>${bn} ${bu}</b>${has.length > 1 ? `<span class="gr-mt">${has.map(([k, n]) => `<button data-bk="${k}" class="${k === bk ? 'on' : ''}">${n}</button>`).join('')}</span>` : ''}</div>${bodyChart(pts, bk)}
+        ${ch ? `<p class="bd-chg">${mdOf(ch.a.ts)} 到 ${mdOf(ch.b.ts)}：<b>${fmtD(ch.d, bu)}</b>${bm && bm[0] && bm[1] ? `・BMI ${bm[0]} → ${bm[1]}` : ''}</p>` : ''}</div>`;
+    }
+  }
   // 時間軸（和日常一樣）：新的在上面
   const tlRow = c => { const ps = ph.filter(x => x.cid === c.id), d = new Date(c.ts); return `<div class="tl-row" data-rv="${d.getDate()}"><div class="tl-date"><b>${d.getDate()}</b><span>週${'日一二三四五六'[d.getDay()]}</span></div><div class="tl-daycard"><a class="rt-tlh" href="#c/${c.id}"><b>${fmtTime(c.ts)}</b><span>${esc(cleanName(c.placeName))}</span>${c.note ? `<em>${esc(c.note.slice(0, 30))}</em>` : ''}</a>${ps.length ? `<div class="rt-vph">${ps.map(x => `<button data-rp="${x.id}"><img src="${ou(x.thumb || x.blob)}" alt=""${fpos(x)}></button>`).join('')}</div>` : `<a class="rt-vadd" href="#c/${c.id}">${icon('camera')}加照片</a>`}</div></div>`; };
   view.innerHTML = `${embed ? `<div class="row between" style="margin-top:4px"><h1 class="h1" style="margin:0">我的日常</h1><span class="topright"><button class="topsearch" id="rsrch" aria-label="搜尋${esc(r.name)}的備註">${icon('search')}</button></span></div>` : `<div class="row between" style="margin-top:4px"><h1 class="h1 rt-t" style="margin:0">${rIcon(r)}${esc(r.name)}</h1><span class="topright"><button class="topsearch rt-pinon" id="rtunpin" aria-label="從底部分頁取消，放回日常">📌</button><button class="topsearch" id="rsrch" aria-label="搜尋">${icon('search')}</button></span></div>`}
@@ -636,7 +685,8 @@ async function rtAlbum(id, embed = false) {
     </section>
     ${embed ? rtBarHTML(id, y, m, allRt) : ''}
     <div class="rt-nums"><div><b>${moCs.length}</b>去了幾次</div><div><b>${moPh.length}</b>拍了幾張</div><div><b>${streak}</b>連續幾週</div></div>
-    <div class="rt-acts"><button class="btn main" id="rtvid" ${ph.length ? '' : 'disabled'}>🎬 做紀錄短片</button>${embed ? `<button class="btn" id="rtpin">📌 釘到底部</button>` : ''}</div>
+    ${bodyCard}
+    <div class="rt-acts"><button class="btn main" id="rtvid" ${ph.length ? '' : 'disabled'}>🎬 做紀錄短片</button>${rBody(r) ? '<button class="btn" id="rtbody">＋ 記數據</button>' : ''}${embed ? `<button class="btn" id="rtpin" aria-label="釘到底部">${rBody(r) ? '📌' : '📌 釘到底部'}</button>` : ''}</div>
     ${moCs.length ? `<div class="tl-rows rt-tl">${moCs.slice().reverse().map(tlRow).join('')}</div>` : `<p class="empty">${m + 1} 月沒有去${esc(r.name)}。</p>`}
     ${ph.length >= 2 ? `<h2 class="h2">比一比</h2>
     <div class="rt-cmp"><button data-cmp="a"><img src="${ou(A.thumb || A.blob)}" alt=""${fpos(A)}><span>${fmtDate(A.ts).replace(/ 週.$/, '')}${A === ph[0] ? '・第一張' : ''}</span></button><button data-cmp="b"><img src="${ou(B.thumb || B.blob)}" alt=""${fpos(B)}><span>${fmtDate(B.ts).replace(/ 週.$/, '')}${B === ph[ph.length - 1] ? '・最新' : ''}</span></button></div>
@@ -668,6 +718,8 @@ async function rtAlbum(id, embed = false) {
   });
   $('#rtvid').onclick = () => growthSheet(r, cs, ph, y, m, prev);
   if (embed) bindRtBar(y, m);
+  view.querySelectorAll('[data-bk]').forEach(b => b.onclick = () => { rtAlbum.bk = b.dataset.bk; rerender(); });
+  if ($('#rtbody')) $('#rtbody').onclick = () => bodySheet(r, cs);
   if ($('#rtpin')) $('#rtpin').onclick = () => { if (!pinRoutine(id)) return; dailyRt = null; toast(`${r.name}已放到底部分頁`); location.hash = `rt/${id}`; };
   if ($('#rtunpin')) $('#rtunpin').onclick = async () => {
     if (!(await confirmDlg(`把「${r.name}」從底部分頁拿掉，放回日常？`, '放回日常', '取消'))) return;
@@ -717,10 +769,14 @@ function growthSheet(r, cs, ph, y, m, prev) {
   if (a < 0) { a = 0; b = N - 1; mode = 'own'; }
   const md = t => { const d = new Date(t); return `${d.getMonth() + 1}/${d.getDate()}`; };
   let mus = getSetting('rtMusic') || 'power';
+  const bpts = rBody(r) ? bodyPts(cs, r.id) : [], bodyEnd = bpts.length > 0;
+  let endSel = []; try { endSel = JSON.parse(getSetting('rtEnd-' + (r.id || ''), '["bw"]')); } catch (e) { endSel = ['bw']; }
+  const endTxt = (k, from, to) => { const ch = bodyChange(bpts, k, from, to), b = BODY.find(x => x[0] === k); return ch ? `${b[1]} ${fmtD(ch.d, b[2])}` : null; };
   openSheet(`<div class="gs"><h2 class="h2" style="margin:0">${rIcon(r)}${esc(r.name)}紀錄短片</h2><p class="gs-sub">左右滑看照片，拖黃色框的兩邊選範圍</p>
     <div class="gs-chips"><button data-gm="month">整個月</button><button data-gm="week">最近一週</button><button data-gm="own">自己選</button></div>
     <div class="gs-filmw" id="gfw"><div class="gs-film" id="gfilm" style="width:${N * 25}%">${ph.map((x, i) => `<i data-gi="${i}" style="background-image:url(${ou(x.thumb || x.blob)})"><em>${md(x.ts)}</em></i>`).join('')}<div class="gs-hdl" id="ghdl"><b class="l"></b><b class="r"></b></div></div></div>
     <div class="gs-sum2"><div class="d" id="gr">–</div><div class="gs-cap" id="gcap" hidden></div><div class="n"><div><b id="gc">0</b>${r.cnt || '去了幾次'}</div><div><b id="gn">0</b>拍了幾張</div><div><b id="gs">0 秒</b>長度</div></div></div>
+    ${bodyEnd ? `<p class="gs-lbl">片尾顯示</p><div class="bd-ends">${BODY.filter(([k]) => bpts.some(p => p[k])).map(([k, n]) => `<label class="bd-ck"><input type="checkbox" data-be="${k}" ${endSel.includes(k) ? 'checked' : ''}><span>${n}變化</span><small id="be-${k}">–</small></label>`).join('')}</div>` : ''}
     <p class="gs-lbl">音樂</p><div class="gs-chips gs-mus">${[['power', '💪 動感'], ['bright', '🎵 輕快'], ['gentle', '🌙 溫柔'], ['none', '🔇 不要']].map(([k, n]) => `<button data-mu="${k}" class="${k === mus ? 'on' : ''}">${n}</button>`).join('')}</div><p class="gs-note">點一下可以試聽；iPhone 靜音模式下聽不到試聽（做出來的短片還是有音樂）。</p>
     <button class="btn main gs-go" id="ggo">開始製作</button><p class="muted sm" id="gst" style="text-align:center"></p></div>`);
   sheet.classList.add('gsheet');
@@ -734,6 +790,7 @@ function growthSheet(r, cs, ph, y, m, prev) {
     $('#gcap').hidden = n0 <= GROWTH_MAX; $('#gcap').textContent = `選了 ${n0} 張，會挑 ${GROWTH_MAX} 張：${st ? `先放 ${Math.min(st, GROWTH_MAX)} 張精選，` : ''}其他平均挑`;
     const f0 = new Date(ph[a].ts), f1 = new Date(ph[b].ts); f0.setHours(0, 0, 0, 0); f1.setHours(23, 59, 59, 999);
     $('#gc').textContent = cs.filter(c => c.ts >= f0.getTime() && c.ts <= f1.getTime()).length;
+    if (bodyEnd) BODY.forEach(([k]) => { const el = $('#be-' + k); if (el) { const t = endTxt(k, f0.getTime(), f1.getTime()); el.textContent = t ? t.split(' ').slice(1).join(' ') : '這段時間不到兩筆'; } });
     $('#gn').textContent = n; $('#gr').textContent = fmtRange(ph[a].ts, ph[b].ts); $('#gs').textContent = `${Math.round(1.6 + n * per + 3.2)} 秒`;
     sb.querySelectorAll('[data-gm]').forEach(x => x.classList.toggle('on', x.dataset.gm === mode));
     if (scroll) fw.scrollTo({ left: Math.max(0, film.scrollWidth * a / N - 8), behavior: 'smooth' });
@@ -798,6 +855,7 @@ function growthSheet(r, cs, ph, y, m, prev) {
   });
   film.addEventListener('pointerup', () => { drag = null; });
   upd(true);
+  sb.querySelectorAll('[data-be]').forEach(x => x.onchange = () => { endSel = [...sb.querySelectorAll('[data-be]:checked')].map(y => y.dataset.be); setSetting('rtEnd-' + r.id, JSON.stringify(endSel)); });
   // 音樂：點了就選定並直接播大約 8 秒
   preparePreviews();
   sb.querySelectorAll('[data-mu]').forEach(x => x.onclick = () => { mus = x.dataset.mu; setSetting('rtMusic', mus); sb.querySelectorAll('[data-mu]').forEach(y => y.classList.toggle('on', y === x)); playPreview(mus).catch(() => {}); });
@@ -810,7 +868,7 @@ function growthSheet(r, cs, ph, y, m, prev) {
     const count = cs.filter(c => c.ts >= from.getTime() && c.ts <= to.getTime()).length;
     const whole = mode === 'month';
     try {
-      const out = await makeGrowthVideo(sel.map(x => ({ blob: x.blob, ts: x.ts, focus: x.focus })), { title: r.name, e: r.e, count, photos: b - a + 1, prev: null, label: whole ? `${y} 年 ${m + 1} 月` : fmtRange(ph[a].ts, ph[b].ts), span: whole ? '這個月' : '這段時間' }, p => { $('#gst').textContent = `製作中… ${Math.round(p * 100)}%（請不要切到別的 App）`; }, { music: mus, ac });
+      const out = await makeGrowthVideo(sel.map(x => ({ blob: x.blob, ts: x.ts, focus: x.focus })), { title: r.name, e: r.e, count, photos: b - a + 1, prev: null, extra: bodyEnd ? endSel.map(k => endTxt(k, from.getTime(), to.getTime())).filter(Boolean) : [], label: whole ? `${y} 年 ${m + 1} 月` : fmtRange(ph[a].ts, ph[b].ts), span: whole ? '這個月' : '這段時間' }, p => { $('#gst').textContent = `製作中… ${Math.round(p * 100)}%（請不要切到別的 App）`; }, { music: mus, ac });
       const file = new File([out.blob], `蜂采-${r.name}-${from.getMonth() + 1}${String(from.getDate()).padStart(2, '0')}-${to.getMonth() + 1}${String(to.getDate()).padStart(2, '0')}.${out.ext}`, { type: out.blob.type });
       const u = ou(out.blob);
       openSheet(`<div class="gs"><h2 class="h2" style="margin-top:0">${rIcon(r)}${esc(r.name)}紀錄短片</h2><video src="${u}" controls playsinline autoplay style="width:100%;max-height:55vh;border-radius:14px;background:#000"></video>
@@ -2526,6 +2584,8 @@ async function checkin(id) {
   const pending = isKid(c) && !c.confirmed;
   const inDaily = isDaily(t) || dailyId_(c.tripId);
   const myRt = routineOf(c);
+  const bodyOn = isAdult(c) && rBody(myRt);
+  const bodyPrev = bodyOn ? bodyPts((await rtAll()).filter(x => x.rt === myRt.id && x.id !== c.id), myRt.id).filter(p => p.ts < c.ts && p.bw).pop() : null;
   view.innerHTML = `<a class="back" href="${inDaily ? '#daily' : `#trip/${c.tripId}`}">${icon('back')}${inDaily ? '日常' : esc(t?.name || '旅行包')}</a>
     <div class="detail-head"><div class="card-ic lg">${icon(b.icon)}</div><div><h1 class="h1">${esc(c.placeName)}</h1><p class="muted">${fmtDate(c.ts)} ${fmtTime(c.ts)}${c.acc ? ` · 誤差約 ${c.acc} 公尺` : ''}</p>${isKid(c) && isAdult(c) ? '<span class="tag kid">孩子＋大人一起打卡</span>' : ''}</div></div>
     ${pending ? `<div class="kidbox">${icon('honey')}<div><b>這是孩子蓋的章（${esc(b.name)}）</b><p>系統自動選了最近的地點，請確認是否正確。</p><div class="row"><button class="btn main sm" id="conf">${icon('check')}地點正確</button><button class="btn sm" id="ren">${icon('pin')}修改地點</button></div></div></div>` : ''}
@@ -2536,6 +2596,7 @@ async function checkin(id) {
       ${vis.length < MAX ? `<label class="tile add">${icon('plus')}<span>加照片<br>或影片</span><input type="file" accept="image/*,video/*" multiple id="f"></label>` : ''}
     </div>
     <p class="muted sm">點右上角星星設為「精選」，之後生成短片會優先使用。</p>
+    ${bodyOn ? `<h2 class="h2">身體數據 <small>都可以不填</small></h2><div class="bd-box"><div class="bd-three">${BODY.map(([k, n, u]) => `<label class="bd-f"><span>${n}</span><span class="gr-in"><input class="inp" data-bd="${k}" type="number" inputmode="decimal" step="0.1" placeholder="—" value="${c[k] || ''}"><span>${u}</span></span></label>`).join('')}</div><p class="bd-bmi" id="bdbmi"></p></div>` : ''}
     ${kidHTML}
     <h2 class="h2">聲音</h2>
     ${aud.map(x => `<div class="audrow"><span class="tag">大人</span><audio controls preload="metadata" src="${ou(x.blob)}"></audio><button class="icon-btn" data-d="${x.id}" aria-label="刪除這段聲音">${icon('trash')}</button></div>`).join('') || '<p class="muted">還沒有聲音。</p>'}
@@ -2554,6 +2615,11 @@ async function checkin(id) {
   if ($('#conf')) $('#conf').onclick = async () => { c.confirmed = true; await store.saveCheckin(c); toast('已確認'); rerender(); };
   if ($('#f')) $('#f').onchange = async e => { await addFiles(id, e.target.files); rerender(); };
   if ($('#rec')) $('#rec').onclick = () => recordSheet(id);
+  if (bodyOn) {
+    const upB = () => { const b = bmiOf(c.bw), h = getSetting('myHgt', ''); $('#bdbmi').innerHTML = `<span>${c.bw ? (b ? `BMI <b>${b}</b>（身高 ${esc(h)} cm）` : '到「設定 → 例行地點 → 編輯」填身高，就會算 BMI') : '填體重會自動算 BMI'}</span>${c.bw && bodyPrev ? `<span>比上次 <b>${fmtD(c.bw - bodyPrev.bw, 'kg')}</b></span>` : ''}`; };
+    let bt = null; upB();
+    view.querySelectorAll('[data-bd]').forEach(inp => inp.oninput = () => { c[inp.dataset.bd] = numIn(inp.value); upB(); clearTimeout(bt); bt = setTimeout(() => store.saveCheckin(c), 500); });
+  }
   let nt = null;
   $('#note').oninput = e => { clearTimeout(nt); nt = setTimeout(async () => { c.note = e.target.value; await store.saveCheckin(c); }, 500); };
   view.querySelectorAll('[data-s]').forEach(btn => btn.onclick = async e => {
@@ -2825,11 +2891,14 @@ async function settings() {
     const d = { name: r.name, e: r.e === '🔁' ? '' : r.e };
     openSheet(`<h2 class="h2" style="margin-top:0">編輯例行地點</h2><label class="lbl">名字</label><input id="ren2" class="inp" maxlength="8" value="${esc(d.name)}">
       <p class="lbl">圖示 <small class="muted">（不選＝蜂巢徽章）</small></p><div class="rt-icons">${ROUTINE_ICONS.map(e => `<button class="${d.e === e ? 'on' : ''}" data-ri="${e}">${e}</button>`).join('')}<button class="${!d.e ? 'on' : ''}" data-ri="">${rIcon({ name: d.name })}</button></div>
+      <label class="switch" style="margin-top:14px"><span><b>記錄身體數據</b><br><span class="muted sm">打卡內頁可以填體重、體脂、腰圍，相簿裡有曲線，短片片尾可以放變化</span></span><input type="checkbox" id="rbd" ${rBody(r) ? 'checked' : ''}></label>
+      <div id="rhw" ${rBody(r) ? '' : 'hidden'}><p class="lbl">我的身高（算 BMI 用，所有例行共用）</p><label class="gr-in"><input id="rhg" class="inp" type="number" inputmode="decimal" step="0.1" placeholder="例如 175" value="${esc(getSetting('myHgt', ''))}"><span>cm</span></label></div>
       <div class="row"><button class="btn main" id="rsv">${icon('check')}儲存</button><button class="btn sm" id="rcx">取消</button></div>`);
+    $('#rbd').onchange = e => { $('#rhw').hidden = !e.target.checked; };
     $('#ren2').oninput = e => { d.name = e.target.value; const h = sb.querySelector('[data-ri=""] .r-hex'); if (h) h.textContent = [...(d.name || '?')][0]; };
     sb.querySelectorAll('[data-ri]').forEach(x => x.onclick = () => { d.e = x.dataset.ri; sb.querySelectorAll('[data-ri]').forEach(y => y.classList.toggle('on', y === x)); });
     $('#rcx').onclick = closeSheet;
-    $('#rsv').onclick = async () => { if (!d.name.trim()) { toast('請填名字'); return; } updateRoutine({ ...r, name: d.name.trim().slice(0, 8), e: d.e }); await closeSheet(); toast('已儲存'); };
+    $('#rsv').onclick = async () => { if (!d.name.trim()) { toast('請填名字'); return; } updateRoutine({ ...r, name: d.name.trim().slice(0, 8), e: d.e, body: $('#rbd').checked }); const hg = numIn($('#rhg').value); setSetting('myHgt', hg ? String(hg) : getSetting('myHgt', '')); await closeSheet(); toast('已儲存'); };
   });
   view.querySelectorAll('[data-rtdel]').forEach(b => b.onclick = async () => { const r = getRoutines().find(x => x.id === b.dataset.rtdel); if (!r) return; if (!(await confirmDlg(`取消例行「${r.name}」？以前的打卡會回到一般日常（不會刪掉）。`, '取消例行', '不要'))) return; for (const c of await rtAll()) if (c.rt === r.id) { delete c.rt; await store.saveCheckin(c); } removeRoutine(r.id); toast('已取消'); rerender(); });
   view.querySelectorAll('[data-kph]').forEach(b => b.onclick = () => { const [id, a] = b.dataset.kph.split(':'); const kk = kidById(id); if (kk && kk.age !== a) { upsertKid({ ...kk, age: a }); rerender(); } });
