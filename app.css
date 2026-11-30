@@ -1645,3 +1645,26 @@ span.calym{cursor:default}
 .rtbar button.on{color:var(--ink);font-weight:900}
 .rtbar button.on::after{content:"";position:absolute;left:50%;bottom:-1px;width:22px;height:3px;border-radius:2px;background:var(--honey,#E8A317);transform:translateX(-50%)}
 .rtbar button.on small{color:#B86E00}
+
+/* v0.38.0 底部分頁：釘到底部、設定拖拉排序 */
+.tabs a .tab-e{height:22px;display:grid;place-items:center;font-size:19px;line-height:1}
+.tabs a .tab-e .r-hex{font-size:15px}
+.tabs a .tab-n{max-width:5em;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.rt-acts{display:flex;gap:8px;margin-top:12px}
+.rt-acts .btn.main{flex:1}
+.rt-acts #rtpin{flex:none;padding:0 14px}
+.rt-t{display:flex;align-items:center;gap:6px}
+.rt-pinon{background:#FFE9A8 !important;font-size:17px}
+.tb-list{display:flex;flex-direction:column}
+.tb-row{display:flex;align-items:center;gap:10px;padding:10px 2px;border-top:1.5px dashed var(--line);background:var(--card)}
+.tb-list>.tb-row:first-child{border-top:0}
+#tbdrag .tb-row{border-top:1.5px dashed var(--line)}
+.tb-row b{flex:1;min-width:0;font-size:15px}
+.tb-n{width:22px;height:22px;border-radius:50%;background:#F1E6CC;color:#B86E00;display:grid;place-items:center;font-size:12px;font-weight:900;flex:none}
+.tb-ic{width:26px;display:grid;place-items:center;font-size:19px;flex:none}
+.tb-lock{font-size:12px;color:#B9AB93}
+.tb-x{border:0;background:none;color:#B9AB93;font-size:15px;padding:4px 6px;cursor:pointer}
+.tb-h{color:#B9AB93;font-size:20px;letter-spacing:-3px;padding:4px 6px 4px 8px;touch-action:none;cursor:grab;user-select:none;-webkit-user-select:none}
+.tb-row.drag{box-shadow:0 6px 18px rgba(80,60,20,.18);border-radius:12px;position:relative;z-index:2}
+.tb-row.add .btn{flex:none}
+.tb-row.add .btn:disabled{opacity:.4;cursor:default}

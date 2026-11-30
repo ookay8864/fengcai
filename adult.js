@@ -34,20 +34,19 @@ async function route(keepScroll = false) {
   const dailyId = (id || '').startsWith('daily-');
   const tab = r === 'daily' || r === 'rt' || (r === 'trip' && dailyId) ? 'daily' : r === 'trip' || r === 'c' || r === 'trips' || r === 'card' || r === 'video' || r === 'hive' || r === 'capsule' ? 'trips' : r === 'settings' ? 'settings' : r === 'kids' ? 'kids' : r === 'map' ? (mapFrom || 'trips') : 'home';
   const tabF = tab === 'daily' || tab === 'trips' || r === 'all' || r === 'foot' ? 'foot' : tab; // v0.35.0：旅行包＋日常合成「足跡」
-  document.querySelectorAll('#tabs a').forEach(a => a.classList.toggle('on', a.dataset.t === tabF));
-  const kt = document.querySelector('#tabs [data-t="kids"]'); if (kt) kt.hidden = !(kidOn() && getKids().length);
+  drawTabs(r === 'rt' && isPinned(id) ? 'rt:' + id : tabF);
   if (r !== 'map') mapFrom = tab === 'daily' ? 'daily' : tab === 'kids' ? 'kids' : 'trips';
   try {
     if (r === 'foot') { location.replace('#' + (getSetting('footSub') || 'all')); return; }
     else if (r === 'all') { await allView(); footSeg('all'); }
     else if (r === 'trips') { await trips(); footSeg('trips'); }
-    else if (r === 'daily') { if (dailyRt && getRoutines().some(x => x.id === dailyRt)) await rtAlbum(dailyRt, true); else { dailyRt = null; await dailyView(); } footSeg('daily'); }
+    else if (r === 'daily') { if (dailyRt && getRoutines().some(x => x.id === dailyRt) && !isPinned(dailyRt)) await rtAlbum(dailyRt, true); else { dailyRt = null; await dailyView(); } footSeg('daily'); }
     else if (r === 'kids') await kidsView();
     else if (r === 'trip' && dailyId_(id)) { location.replace('#daily'); return; }
     else if (r === 'trip') await trip(id);
     else if (r === 'c') await checkin(id);
     else if (r === 'settings') await settings();
-    else if (r === 'rt') { dailyRt = id; location.replace('#daily'); return; } // v0.37.0：例行相簿改在日常裡原地切換
+    else if (r === 'rt') { if (isPinned(id)) await rtAlbum(id); else { dailyRt = id; location.replace('#daily'); return; } } // v0.37.0：例行在日常裡原地切換；v0.38.0：釘到底部的例行有自己的分頁
     else if (r === 'map') await mapView(id);
     else if (r === 'card') await cardView(id);
     else if (r === 'video') await videoView(id);
@@ -65,6 +64,31 @@ async function route(keepScroll = false) {
 const dailyId_ = id => (id || '').startsWith('daily-');
 let lastR = null, dailyScroll = null, dailyRt = null;
 const rerender = () => route(true);
+// ---------- v0.38.0 底部分頁：打卡、足跡固定；另外最多 3 格（孩子、釘到底部的例行），照釘的先後排，設定裡可拖拉 ----------
+const TAB_MAX = 3;
+function rawTabs() { try { const t = JSON.parse(getSetting('tabs', '')); if (Array.isArray(t)) return t; } catch (e) {} return ['kids']; } // 沒設定過＝跟以前一樣（有孩子就有孩子分頁）
+function tabOK(x) { if (x === 'kids') return !!(kidOn() && getKids().length); return x.startsWith('rt:') && getRoutines().some(r => r.id === x.slice(3)); }
+function getTabs() { return rawTabs().filter(tabOK).slice(0, TAB_MAX); }
+function setTabs(t) { setSetting('tabs', JSON.stringify(t)); }
+const isPinned = id => getTabs().includes('rt:' + id);
+function pinRoutine(id) {
+  if (isPinned(id)) return true;
+  if (getTabs().length >= TAB_MAX) { toast(`底部已滿（最多 ${TAB_MAX} 個），先到「設定 → 底部分頁」取消一個`); return false; }
+  setTabs([...rawTabs().filter(x => x !== 'rt:' + id), 'rt:' + id]); return true;
+}
+function unpinTab(key) { setTabs(rawTabs().filter(x => x !== key)); }
+function tabLabel(x) {
+  if (x === 'kids') return { ic: `<svg class="ic" aria-hidden="true"><use href="./icons.svg#sprout"/></svg>`, name: '孩子', href: '#kids' };
+  const r = getRoutines().find(q => q.id === x.slice(3));
+  return { ic: `<span class="tab-e">${rIcon(r)}</span>`, name: r.name, href: `#rt/${r.id}` };
+}
+function drawTabs(on) {
+  const nav = document.getElementById('tabs'); if (!nav) return;
+  const t = getTabs();
+  nav.innerHTML = `<a href="#" data-t="home"><svg class="ic" aria-hidden="true"><use href="./icons.svg#bee"/></svg>打卡</a><a href="#foot" data-t="foot"><svg class="ic" aria-hidden="true"><use href="./icons.svg#feet"/></svg>足跡</a>`
+    + t.map(x => { const L = tabLabel(x); return `<a href="${L.href}" data-t="${esc(x)}">${L.ic}<span class="tab-n">${esc(L.name)}</span></a>`; }).join('');
+  nav.querySelectorAll('a').forEach(a => a.classList.toggle('on', a.dataset.t === on));
+}
 // 時光膠囊用到的共用工具；打開蜂采時檢查有沒有到期的膠囊
 initCapsule({ view, ou, overlay: (h) => overlay(h), openSheet: (h) => openSheet(h), closeSheet: () => closeSheet(), rerender });
 setTimeout(() => checkDue().catch(e => console.warn(e)), 300);
@@ -553,7 +577,7 @@ async function routineSheet(y, m) {
 let rtYM = null;
 // v0.37.0 日常月曆下面的例行切換（S3 細線分段）：選中的例行＝dailyRt（null＝一般日常，宣告在 route 旁邊）
 function rtBarHTML(sel, y, m, allCs) {
-  const rs = getRoutines(); if (!rs.length) return '';
+  const rs = getRoutines().filter(r => !isPinned(r.id)); if (!rs.length) return '';
   const cnt = id => allCs.filter(c => { if (c.rt !== id) return false; const d = new Date(c.ts); return d.getFullYear() === y && d.getMonth() === m; }).length;
   return `<div class="rtbar" role="tablist"><button type="button" data-rtsel="" class="${sel ? '' : 'on'}"><span>🌼 日常</span><small>&nbsp;</small></button>${rs.map(r => `<button type="button" data-rtsel="${r.id}" class="${sel === r.id ? 'on' : ''}"><span>${rIcon(r, 'sm')}${esc(r.name)}</span><small>${cnt(r.id)} 次</small></button>`).join('')}</div>`;
 }
@@ -597,7 +621,7 @@ async function rtAlbum(id, embed = false) {
   const A = ph.find(x => x.id === rtAlbum.cmp.a) || ph[0], B = ph.find(x => x.id === rtAlbum.cmp.b) || ph[ph.length - 1];
   // 時間軸（和日常一樣）：新的在上面
   const tlRow = c => { const ps = ph.filter(x => x.cid === c.id), d = new Date(c.ts); return `<div class="tl-row" data-rv="${d.getDate()}"><div class="tl-date"><b>${d.getDate()}</b><span>週${'日一二三四五六'[d.getDay()]}</span></div><div class="tl-daycard"><a class="rt-tlh" href="#c/${c.id}"><b>${fmtTime(c.ts)}</b><span>${esc(cleanName(c.placeName))}</span>${c.note ? `<em>${esc(c.note.slice(0, 30))}</em>` : ''}</a>${ps.length ? `<div class="rt-vph">${ps.map(x => `<button data-rp="${x.id}"><img src="${ou(x.thumb || x.blob)}" alt=""${fpos(x)}></button>`).join('')}</div>` : `<a class="rt-vadd" href="#c/${c.id}">${icon('camera')}加照片</a>`}</div></div>`; };
-  view.innerHTML = `${embed ? `<div class="row between" style="margin-top:4px"><h1 class="h1" style="margin:0">我的日常</h1><span class="topright"><button class="topsearch" id="rsrch" aria-label="搜尋${esc(r.name)}的備註">${icon('search')}</button></span></div>` : `<div class="rt-hdr"><a class="back" href="#daily">${icon('back')}日常</a><h1 class="rt-t">${rIcon(r)}${esc(r.name)}</h1><button class="topsearch" id="rsrch" aria-label="搜尋">${icon('search')}</button></div>`}
+  view.innerHTML = `${embed ? `<div class="row between" style="margin-top:4px"><h1 class="h1" style="margin:0">我的日常</h1><span class="topright"><button class="topsearch" id="rsrch" aria-label="搜尋${esc(r.name)}的備註">${icon('search')}</button></span></div>` : `<div class="row between" style="margin-top:4px"><h1 class="h1 rt-t" style="margin:0">${rIcon(r)}${esc(r.name)}</h1><span class="topright"><button class="topsearch rt-pinon" id="rtunpin" aria-label="從底部分頁取消，放回日常">📌</button><button class="topsearch" id="rsrch" aria-label="搜尋">${icon('search')}</button></span></div>`}
     <div class="srchbar" id="rbar" hidden><span>${icon('search')}</span><input id="rq" type="search" placeholder="搜尋備註，例如：腿、跑步" autocomplete="off"><button class="linkbtn" id="rqx">取消</button></div>
     <div id="rres"></div>
     <div id="rmain">
@@ -609,7 +633,7 @@ async function rtAlbum(id, embed = false) {
     </section>
     ${embed ? rtBarHTML(id, y, m, allRt) : ''}
     <div class="rt-nums"><div><b>${moCs.length}</b>去了幾次</div><div><b>${moPh.length}</b>拍了幾張</div><div><b>${streak}</b>連續幾週</div></div>
-    <button class="btn main" id="rtvid" style="width:100%;margin-top:12px" ${ph.length ? '' : 'disabled'}>🎬 做紀錄短片</button>
+    <div class="rt-acts"><button class="btn main" id="rtvid" ${ph.length ? '' : 'disabled'}>🎬 做紀錄短片</button>${embed ? `<button class="btn" id="rtpin">📌 釘到底部</button>` : ''}</div>
     ${moCs.length ? `<div class="tl-rows rt-tl">${moCs.slice().reverse().map(tlRow).join('')}</div>` : `<p class="empty">${m + 1} 月沒有去${esc(r.name)}。</p>`}
     ${ph.length >= 2 ? `<h2 class="h2">比一比</h2>
     <div class="rt-cmp"><button data-cmp="a"><img src="${ou(A.thumb || A.blob)}" alt=""${fpos(A)}><span>${fmtDate(A.ts).replace(/ 週.$/, '')}${A === ph[0] ? '・第一張' : ''}</span></button><button data-cmp="b"><img src="${ou(B.thumb || B.blob)}" alt=""${fpos(B)}><span>${fmtDate(B.ts).replace(/ 週.$/, '')}${B === ph[ph.length - 1] ? '・最新' : ''}</span></button></div>
@@ -641,6 +665,11 @@ async function rtAlbum(id, embed = false) {
   });
   $('#rtvid').onclick = () => growthSheet(r, cs, ph, y, m, prev);
   if (embed) bindRtBar(y, m);
+  if ($('#rtpin')) $('#rtpin').onclick = () => { if (!pinRoutine(id)) return; dailyRt = null; toast(`${r.name}已放到底部分頁`); location.hash = `rt/${id}`; };
+  if ($('#rtunpin')) $('#rtunpin').onclick = async () => {
+    if (!(await confirmDlg(`把「${r.name}」從底部分頁拿掉，放回日常？`, '放回日常', '取消'))) return;
+    unpinTab('rt:' + id); dailyRt = id; rtYM = { id, y, m }; toast(`${r.name}已放回日常`); location.hash = 'daily';
+  };
 }
 // 紀錄短片面板（底片拉桿，v0.34.2）：佔四分之三；照片大、底片左右滑；拖黃框兩邊選範圍
 // 「自己選」彈出日期滾輪；音樂點了直接試聽
@@ -2492,6 +2521,42 @@ function kidEditor(k) {
 }
 
 // ---------- 設定 ----------
+// 設定 → 底部分頁（v0.38.0）：已放的可以拖拉 ⋮⋮ 換順序、✕ 拿掉；下面是還可以加入的
+function tabSec() {
+  const box = $('#tabsec'); if (!box) return;
+  const t = getTabs(), full = t.length >= TAB_MAX;
+  const cand = [...(kidOn() && getKids().length ? ['kids'] : []), ...getRoutines().map(r => 'rt:' + r.id)].filter(x => !t.includes(x));
+  const row = (x, i) => { const L = tabLabel(x); return `<div class="tb-row" data-tk="${esc(x)}"><span class="tb-n">${i + 3}</span><span class="tb-ic">${L.ic}</span><b>${esc(L.name)}</b><button type="button" class="tb-x" data-tbx="${esc(x)}" aria-label="從底部拿掉">✕</button><span class="tb-h" aria-label="按住拖拉換順序">⋮⋮</span></div>`; };
+  box.innerHTML = `<h2 class="h2">底部分頁</h2>
+    <p class="muted sm">打卡、足跡固定；另外最多放 ${TAB_MAX} 個（還可以放 ${TAB_MAX - t.length} 個）。按住右邊 ⋮⋮ 拖拉換順序。例行地點拿掉後會回到日常月曆下面。</p>
+    <div class="tb-list">
+      <div class="tb-row fix"><span class="tb-n">1</span><span class="tb-ic"><svg class="ic"><use href="./icons.svg#bee"/></svg></span><b>打卡</b><span class="tb-lock">固定</span></div>
+      <div class="tb-row fix"><span class="tb-n">2</span><span class="tb-ic"><svg class="ic"><use href="./icons.svg#feet"/></svg></span><b>足跡</b><span class="tb-lock">固定</span></div>
+      <div id="tbdrag">${t.map(row).join('')}</div>
+    </div>
+    ${cand.length ? `<p class="lbl" style="margin-top:14px">可以加入</p><div class="tb-list">${cand.map(x => { const L = tabLabel(x); return `<div class="tb-row add"><span class="tb-ic">${L.ic}</span><b>${esc(L.name)}</b><button type="button" class="btn sm" data-tba="${esc(x)}" ${full ? 'disabled' : ''}>＋ 加入</button></div>`; }).join('')}</div>${full ? '<p class="muted sm">底部已滿，先拿掉一個才能加入。</p>' : ''}` : ''}`;
+  const redo = () => { tabSec(); drawTabs('settings'); };
+  box.querySelectorAll('[data-tbx]').forEach(b => b.onclick = () => { unpinTab(b.dataset.tbx); redo(); });
+  box.querySelectorAll('[data-tba]').forEach(b => b.onclick = () => { const x = b.dataset.tba; if (getTabs().length >= TAB_MAX) return; setTabs([...rawTabs().filter(y => y !== x), x]); redo(); });
+  // 拖拉排序
+  const list = $('#tbdrag');
+  list.querySelectorAll('.tb-h').forEach(h => h.addEventListener('pointerdown', e => {
+    e.preventDefault();
+    const rowEl = h.closest('.tb-row'); rowEl.classList.add('drag');
+    const move = ev => {
+      const sibs = [...list.children].filter(c => c !== rowEl);
+      const after = sibs.find(c => { const b = c.getBoundingClientRect(); return ev.clientY < b.top + b.height / 2; });
+      if (after) { if (rowEl.nextElementSibling !== after) list.insertBefore(rowEl, after); } else if (list.lastElementChild !== rowEl) list.appendChild(rowEl);
+    };
+    const up = () => {
+      document.removeEventListener('pointermove', move); document.removeEventListener('pointerup', up); document.removeEventListener('pointercancel', up);
+      rowEl.classList.remove('drag');
+      const order = [...list.children].map(c => c.dataset.tk), rest = rawTabs().filter(x => !order.includes(x));
+      setTabs([...order, ...rest]); redo();
+    };
+    document.addEventListener('pointermove', move); document.addEventListener('pointerup', up); document.addEventListener('pointercancel', up);
+  }));
+}
 async function settings() {
   const base = location.href.split('#')[0].split('?')[0].replace(/[^/]*$/, '');
   const adultUrl = `${base}index.html?tap=1`, kidUrl0 = `${base}kid.html?tap=1`;
@@ -2500,6 +2565,8 @@ async function settings() {
   let persisted = false;
   try { persisted = await navigator.storage?.persisted?.(); } catch (e) {}
   view.innerHTML = `<a class="back" href="#">${icon('back')}回到打卡</a>${topbar(false)}
+    <p class="sgrp">底部分頁</p>
+    <section class="sec" id="tabsec"></section>
     <p class="sgrp">家人</p>
     <section class="sec">
       <h2 class="h2">家人與吊飾</h2>
@@ -2580,6 +2647,7 @@ async function settings() {
   (async () => { const cs = await rtAll(), now = new Date(); view.querySelectorAll('[data-rtn]').forEach(el => { el.textContent = cs.filter(c => c.rt === el.dataset.rtn && new Date(c.ts).getMonth() === now.getMonth() && new Date(c.ts).getFullYear() === now.getFullYear()).length; }); })();
   if ($('#rtall')) $('#rtall').onclick = () => routineSheet(null, null);
   $('#rtadd').onclick = routinePickSheet;
+  tabSec();
   view.querySelectorAll('[data-rted]').forEach(b => b.onclick = () => {
     const r = getRoutines().find(x => x.id === b.dataset.rted); if (!r) return;
     const d = { name: r.name, e: r.e === '🔁' ? '' : r.e };
