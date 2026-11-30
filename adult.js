@@ -68,7 +68,7 @@ const rerender = () => route(true);
 // ---------- v0.38.0 底部分頁：打卡、足跡固定；另外最多 3 格（孩子、釘到底部的例行），照釘的先後排，設定裡可拖拉 ----------
 const TAB_MAX = 3;
 function rawTabs() { try { const t = JSON.parse(getSetting('tabs', '')); if (Array.isArray(t)) return t; } catch (e) {} return ['kids']; } // 沒設定過＝跟以前一樣（有孩子就有孩子分頁）
-function tabOK(x) { if (x === 'kids') return !!(kidOn() && getKids().length); return x.startsWith('rt:') && getRoutines().some(r => r.id === x.slice(3)); }
+function tabOK(x) { if (x === 'kids') return kidsTabOn(); return x.startsWith('rt:') && getRoutines().some(r => r.id === x.slice(3)); }
 function getTabs() { return rawTabs().filter(tabOK).slice(0, TAB_MAX); }
 function setTabs(t) { setSetting('tabs', JSON.stringify(t)); }
 const isPinned = id => getTabs().includes('rt:' + id);
@@ -121,6 +121,9 @@ const topbar = (gear = true) => `<header class="top">${smallKids().length ? `<bu
 
 // ---------- 孩子打卡：可以開或關（沒有孩子的人就看不到孩子相關的東西） ----------
 const kidOn = () => getSetting('kidMode') !== 'off';
+// v0.42.0 孩子打卡、孩子成長分開開關（全家共用）；孩子分頁只要有一個開著就在
+const growOn = () => getSetting('kidGrow') !== 'off';
+const kidsTabOn = () => !!(getKids().length && (kidOn() || growOn()));
 // 第一次打開時問一次；已經有孩子蓋章的人直接開著
 async function askKidMode() {
   if (getSetting('kidMode')) return;
@@ -2223,7 +2226,7 @@ async function growSheet(kidId, rec = null) {
 // 每月提醒：打卡面板關掉後，頁面上方小提示 3 秒自動消失；每個孩子本月還沒記才提醒；一個月最多兩次（第一次後過一週再一次）
 async function growNudge() {
   try {
-    if (!(kidOn() && getKids().length) || !sheet.hidden || location.hash.startsWith('#grow')) return;
+    if (!(growOn() && getKids().length) || !sheet.hidden || location.hash.startsWith('#grow')) return;
     const now = new Date(), mk = `${now.getFullYear()}-${now.getMonth()}`;
     let st = {}; try { st = JSON.parse(getSetting('growNudge', '{}')); } catch (e) {}
     if (st.mk !== mk) st = { mk, n: 0, at: 0 };
@@ -2250,8 +2253,9 @@ async function kidsView() {
   const one = all ? null : (kids.find(k => k.id === selId) || kids[0]);
   const shown = all ? kids : [one];
   const datas = [];
-  for (const k of shown) datas.push({ k, ...(await kidData(k)) });
-  const strays = await findStrays();
+  const ckOn = kidOn(), gOn = growOn();
+  if (ckOn) for (const k of shown) datas.push({ k, ...(await kidData(k)) });
+  const strays = ckOn ? await findStrays() : { n: 0 };
   const items = [];
   datas.forEach(d => d.cs.forEach(c => items.push({ c, k: d.k, boxId: d.boxId, md: d.media[c.id] || [] })));
   const tsOf = it => it.c.kidTs || it.c.ts;
@@ -2272,24 +2276,24 @@ async function kidsView() {
   const wk = t => `週${'日一二三四五六'[new Date(t).getDay()]}`;
   const beeI = (cls = '') => `<i class="cbee ${cls}">${beeSVG('')}</i>`;
   const col = all ? 'var(--honey-deep)' : colorHex(one);
-  const title = all ? '孩子們的打卡' : `${esc(one.name)}的打卡`;
+  const title = !ckOn ? (all ? '孩子的成長' : `${esc(one.name)}的成長`) : all ? '孩子們的打卡' : `${esc(one.name)}的打卡`;
   // 收集冊：遇到的夥伴（最新的在前面，每個孩子各算各的）
   const seen = new Set(), buds = [];
   items.slice().reverse().forEach(it => { const b = budOf(it.c, it.k), key = `${it.k.id}:${b.theme}:${b.idx}`; if (!seen.has(key)) { seen.add(key); buds.push({ ...b, k: it.k }); } });
   const left = shown.reduce((s, k) => { const ths = [...new Set([themeOfKid(k), ...buds.filter(b => b.k.id === k.id).map(b => b.theme)])]; return s + ths.reduce((t, th) => t + buddyList(th).length - buds.filter(b => b.k.id === k.id && b.theme === th).length, 0); }, 0);
-  const growHTML = await growCardHTML(shown);
+  const growHTML = gOn ? await growCardHTML(shown) : '';
   // v0.40.0 月曆合併成長：每天有哪些孩子記了成長（單一孩子時放那天的第一張成長照片）
   const grByK = {};
-  for (const k of shown) for (const c of await store.listCheckins(growId(k))) {
+  if (gOn) for (const k of shown) for (const c of await store.listCheckins(growId(k))) {
     const dk = dayKey(c.ts), g = grByK[dk] = grByK[dk] || [];
     let ph = null; if (!all) { const ms = (await store.listMedia(c.id)).filter(x => x.kind === 'photo'); ph = ms[0] || null; }
     g.push({ k, c, ph });
   }
-  const legend = all ? kids.map(k => `<span><i class="lg2"><i class="cdot" style="background:${colorHex(k)}"></i></i>${esc(k.name)}</span>`).join('') : `<span><i class="lg2"><i class="cdot" style="background:${col}"></i></i>有打卡</span>`;
+  const legend = !ckOn ? '' : all ? kids.map(k => `<span><i class="lg2"><i class="cdot" style="background:${colorHex(k)}"></i></i>${esc(k.name)}</span>`).join('') : `<span><i class="lg2"><i class="cdot" style="background:${col}"></i></i>有打卡</span>`;
   const legendG = Object.keys(grByK).length ? (all ? '<span>🌱 成長</span>' : '<span><i class="lg-gph"></i>成長</span>') : '';
   view.innerHTML = `<div class="kidpage" style="--kc:${col}">
-    <div class="row between" style="margin-top:4px"><h1 class="h1 kp-h1" style="margin:0">${beeI('h')}${title}</h1><span class="topright"><a class="topsearch" href="#map/all-kid" aria-label="孩子的足跡地圖">${icon('map')}</a><button class="topsearch" id="kdsrch" aria-label="搜尋孩子的打卡">${icon('search')}</button></span></div>
-    <div class="gr-labrow"><span class="gr-lab">🌱 成長</span>${kids.length > 1 ? `<div class="seg kp-who" role="group" aria-label="看哪個孩子"><button data-kid="all" class="${all ? 'on' : ''}" style="--kc:var(--honey-deep)">全部</button>${kids.map(k => `<button data-kid="${esc(k.id)}" class="${!all && k.id === one.id ? 'on' : ''}" style="--kc:${colorHex(k)}">${esc(k.name)}</button>`).join('')}</div>` : ''}</div>
+    <div class="row between" style="margin-top:4px"><h1 class="h1 kp-h1" style="margin:0">${ckOn ? beeI('h') : '🌱 '}${title}</h1><span class="topright"${ckOn ? '' : ' style="display:none"'}><a class="topsearch" href="#map/all-kid" aria-label="孩子的足跡地圖">${icon('map')}</a><button class="topsearch" id="kdsrch" aria-label="搜尋孩子的打卡">${icon('search')}</button></span></div>
+    <div class="gr-labrow">${gOn && ckOn ? '<span class="gr-lab">🌱 成長</span>' : '<span></span>'}${kids.length > 1 ? `<div class="seg kp-who" role="group" aria-label="看哪個孩子"><button data-kid="all" class="${all ? 'on' : ''}" style="--kc:var(--honey-deep)">全部</button>${kids.map(k => `<button data-kid="${esc(k.id)}" class="${!all && k.id === one.id ? 'on' : ''}" style="--kc:${colorHex(k)}">${esc(k.name)}</button>`).join('')}</div>` : ''}</div>
     <div class="srchbar" id="ksearchbar" hidden><span>${icon('search')}</span><input id="kq" type="search" placeholder="搜尋孩子的地點或備註" autocomplete="off"><button class="linkbtn" id="kqx">取消</button></div>
     <div id="ksearchres"></div>
     <div id="kmain">
@@ -2307,7 +2311,7 @@ async function kidsView() {
       <p class="kb-s">遇到的小夥伴</p>
       <div class="kb-buds">${buds.map(b => `<button class="kb-bud" data-dex="${esc(b.k.id)}" style="--kc:${colorHex(b.k)}" aria-label="${esc(buddyName(b.theme, b.idx))}">${buddySVG(b.theme, b.idx)}</button>`).join('')}${left > 0 ? `<button class="kb-bud lock" data-dex="${all ? 'all' : esc(one.id)}" aria-label="夥伴圖鑑">?</button><span class="kb-left">還有 ${left} 個<br>沒遇到</span>` : ''}</div>
     </section>
-      <div id="klist"></div>` : `<p class="empty">${all ? '還沒有孩子的打卡。' : `還沒有${esc(one.name)}的打卡。${one.age === 'big' ? `請${esc(one.name)}在自己的手機點左上角的蜜蜂 →「傳給爸媽」，再到「設定 → 備份 → 加入孩子的打卡」。` : '按打卡首頁的 Logo 翻面到他的頁面蓋章，就會出現在這裡。'}`}</p>`}
+      <div id="klist"></div>` : !ckOn ? '' : `<p class="empty">${all ? '還沒有孩子的打卡。' : `還沒有${esc(one.name)}的打卡。${one.age === 'big' ? `請${esc(one.name)}在自己的手機點左上角的蜜蜂 →「傳給爸媽」，再到「設定 → 備份 → 加入孩子的打卡」。` : '按打卡首頁的 Logo 翻面到他的頁面蓋章，就會出現在這裡。'}`}</p>`}
     </div>
   </div>`;
   const flash = day => revealFlash(view.querySelector(`[data-day="${day}"]`));
@@ -2730,6 +2734,18 @@ function viewer(x, list, opt = {}) {
 }
 
 // ---------- 孩子：新增／編輯 ----------
+// v0.42.0 新增第一個孩子時問一句：要打卡也記成長，還是只記成長
+function kidModeAsk(name) {
+  openSheet(`<h2 class="h2" style="margin-top:0">要讓${esc(name)}自己打卡嗎？</h2>
+    <p class="muted" style="margin-top:0">打卡：孩子用吊飾蓋章、收集夥伴。成長：記身高、體重和成長照片。</p>
+    <button class="kmode-opt" data-km="both"><b>🐝 要打卡，也記成長</b><small>孩子有自己的打卡頁和吊飾</small></button>
+    <button class="kmode-opt" data-km="grow"><b>🌱 只記成長</b><small>不給孩子打卡，只有爸媽記錄</small></button>
+    <p class="muted sm">之後可以在「設定 → 家人」改。</p>`);
+  sb.querySelectorAll('[data-km]').forEach(b => b.onclick = async () => {
+    setSetting('kidGrow', 'on'); setSetting('kidMode', b.dataset.km === 'both' ? 'on' : 'off');
+    await closeSheet(); toast(b.dataset.km === 'both' ? '孩子可以打卡，也可以記成長' : '只記成長：孩子頁只有成長'); rerender();
+  });
+}
 function kidEditor(k) {
   if (!k && getKids().length >= 3) { toast('目前最多 3 個孩子'); return; }
   const d = k ? { theme: 'garden', ...k } : { name: '', color: Object.keys(KID_COLORS)[getKids().length % 6], age: 'small', theme: 'garden' };
@@ -2750,8 +2766,10 @@ function kidEditor(k) {
     $('#kx').onclick = closeSheet;
     $('#ksave').onclick = async () => {
       if (!d.name.trim()) { toast('請填小名'); return; }
+      const first = !k && !getKids().length;
       if (k) upsertKid({ ...d, name: d.name.trim() }); else newKid(d.name, d.color, d.age, d.theme);
       await closeSheet(); toast('已儲存'); rerender();
+      if (first) kidModeAsk(d.name.trim());
     };
     if ($('#kdel')) $('#kdel').onclick = async () => { if (await confirmDlg(`刪除「${k.name}」的設定？他的章和照片都會留著。`, '刪除')) { removeKid(k.id); await closeSheet(); rerender(); } };
   };
@@ -2763,7 +2781,7 @@ function kidEditor(k) {
 function tabSec() {
   const box = $('#tabsec'); if (!box) return;
   const t = getTabs(), full = t.length >= TAB_MAX;
-  const cand = [...(kidOn() && getKids().length ? ['kids'] : []), ...getRoutines().map(r => 'rt:' + r.id)].filter(x => !t.includes(x));
+  const cand = [...(kidsTabOn() ? ['kids'] : []), ...getRoutines().map(r => 'rt:' + r.id)].filter(x => !t.includes(x));
   const row = (x, i) => { const L = tabLabel(x); return `<div class="tb-row" data-tk="${esc(x)}"><span class="tb-n">${i + 3}</span><span class="tb-ic">${L.ic}</span><b>${esc(L.name)}</b><button type="button" class="tb-x" data-tbx="${esc(x)}" aria-label="從底部拿掉">✕</button><span class="tb-h" aria-label="按住拖拉換順序">⋮⋮</span></div>`; };
   box.innerHTML = `<h2 class="h2">底部分頁</h2>
     <p class="muted sm">打卡、足跡固定；另外最多放 ${TAB_MAX} 個（還可以放 ${TAB_MAX - t.length} 個）。按住右邊 ⋮⋮ 拖拉換順序。例行地點拿掉後會回到日常月曆下面。</p>
@@ -2812,12 +2830,13 @@ async function settings() {
       <div class="kidlist"><div class="kidcard" style="--kc:var(--honey)"><span class="kidbee">${beeSVG('')}</span><div class="card-main"><b>我（大人）</b><small>碰了直接跳出打卡</small></div></div>
         <div class="copyrow kidurl"><code>${esc(adultUrl)}</code><button class="btn sm" data-copy="${esc(adultUrl)}">複製</button></div></div>
       <label class="switch"><span><b>孩子打卡</b><br><span class="muted sm">孩子有自己的打卡頁和吊飾；地圖可以分開看大人和孩子。關掉後只會隱藏，紀錄都還在。</span></span><input type="checkbox" id="kidm" ${kidOn() ? 'checked' : ''}></label>
-      ${kidOn() ? `<div class="kidlist">${getKids().map(k => `<div class="kidcard" style="--kc:${colorHex(k)}"><span class="kidbee">${beeSVG('')}</span><div class="card-main"><b>${esc(k.name)}</b><small>${k.theme === 'block' ? '方塊冒險' : '花園小夥伴'}</small></div><button class="btn sm" data-kedit="${esc(k.id)}">編輯</button></div>
-        <div class="seg kphone" role="group" aria-label="用哪支手機"><button data-kph="${esc(k.id)}:small" class="${k.age !== 'big' ? 'on' : ''}">用爸媽的手機</button><button data-kph="${esc(k.id)}:big" class="${k.age === 'big' ? 'on' : ''}">用自己的手機</button></div>
+      <label class="switch"><span><b>孩子成長</b><br><span class="muted sm">記身高、體重、成長照片；孩子頁有成長相簿，每個月提醒一次。關掉後只會隱藏，紀錄都還在。</span></span><input type="checkbox" id="kgrow" ${growOn() ? 'checked' : ''}></label>
+      ${kidOn() || growOn() ? `<div class="kidlist">${getKids().map(k => `<div class="kidcard" style="--kc:${colorHex(k)}"><span class="kidbee">${beeSVG('')}</span><div class="card-main"><b>${esc(k.name)}</b><small>${k.theme === 'block' ? '方塊冒險' : '花園小夥伴'}</small></div><button class="btn sm" data-kedit="${esc(k.id)}">編輯</button></div>
+        ${kidOn() ? `<div class="seg kphone" role="group" aria-label="用哪支手機"><button data-kph="${esc(k.id)}:small" class="${k.age !== 'big' ? 'on' : ''}">用爸媽的手機</button><button data-kph="${esc(k.id)}:big" class="${k.age === 'big' ? 'on' : ''}">用自己的手機</button></div>
         <p class="muted sm" style="margin:2px 0 4px">${k.age === 'big' ? '碰他自己的吊飾打卡，打完用 AirDrop／微信傳回來合併。' : '按打卡首頁 Logo 翻面就到他的頁面；也可以把下面的網址寫進他的吊飾。'}</p>
-        <div class="copyrow kidurl"><code>${esc(kidUrl(base, k))}</code><button class="btn sm" data-copy="${esc(kidUrl(base, k))}">複製</button><a class="btn sm" href="${esc(kidUrl(base, k).replace('tap=1&', ''))}">打開</a></div>`).join('') || '<p class="muted sm">還沒有設定孩子。新增後，每個孩子會有自己的吊飾網址。</p>'}</div>
+        <div class="copyrow kidurl"><code>${esc(kidUrl(base, k))}</code><button class="btn sm" data-copy="${esc(kidUrl(base, k))}">複製</button><a class="btn sm" href="${esc(kidUrl(base, k).replace('tap=1&', ''))}">打開</a></div>` : ''}`).join('') || '<p class="muted sm">還沒有設定孩子。新增後，每個孩子會有自己的吊飾網址。</p>'}</div>
       <div class="row"><button class="btn sm" id="kadd" ${getKids().length >= 3 ? 'disabled' : ''}>${icon('plus')}新增孩子</button>${getKids().length >= 3 ? '<span class="muted sm">目前最多 3 個孩子</span>' : ''}</div>
-      <p class="muted sm">用自己手機的孩子：用他的手機碰吊飾（或打開網址），之後再「加入主畫面」。以後換手機，只要改上面的選項，以前的資料不用搬。</p>` : ''}
+      ${kidOn() ? '<p class="muted sm">用自己手機的孩子：用他的手機碰吊飾（或打開網址），之後再「加入主畫面」。以後換手機，只要改上面的選項，以前的資料不用搬。</p>' : ''}` : ''}
     </section>
     ${kidOn() && !getKids().length ? `<section class="sec"><h2 class="h2">孩子吊飾（還沒分是哪個孩子）</h2><div class="copyrow"><code>${esc(kidUrl0)}</code><button class="btn sm" data-copy="${esc(kidUrl0)}">複製</button></div></section>` : ''}
     <section class="sec">
@@ -2903,6 +2922,7 @@ async function settings() {
   view.querySelectorAll('[data-rtdel]').forEach(b => b.onclick = async () => { const r = getRoutines().find(x => x.id === b.dataset.rtdel); if (!r) return; if (!(await confirmDlg(`取消例行「${r.name}」？以前的打卡會回到一般日常（不會刪掉）。`, '取消例行', '不要'))) return; for (const c of await rtAll()) if (c.rt === r.id) { delete c.rt; await store.saveCheckin(c); } removeRoutine(r.id); toast('已取消'); rerender(); });
   view.querySelectorAll('[data-kph]').forEach(b => b.onclick = () => { const [id, a] = b.dataset.kph.split(':'); const kk = kidById(id); if (kk && kk.age !== a) { upsertKid({ ...kk, age: a }); rerender(); } });
   $('#kidm').onchange = e => { setSetting('kidMode', e.target.checked ? 'on' : 'off'); toast(e.target.checked ? '已開啟孩子打卡' : '已關閉孩子打卡，紀錄都還在'); rerender(); };
+  $('#kgrow').onchange = e => { setSetting('kidGrow', e.target.checked ? 'on' : 'off'); toast(e.target.checked ? '已開啟孩子成長' : '已關閉孩子成長，紀錄都還在'); rerender(); };
   $('#demo').checked = isDemo();
   $('#demo').onchange = e => { if (e.target.checked) setSetting('demo', '1'); else demoOff(); toast(e.target.checked ? '已開啟模擬模式' : '已關閉模擬模式'); };
   view.querySelectorAll('[data-copy]').forEach(b => b.onclick = async () => { try { await navigator.clipboard.writeText(b.dataset.copy); toast('已複製'); } catch (e) { toast('無法複製，請長按網址手動複製'); } });
