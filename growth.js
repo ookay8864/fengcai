@@ -41,7 +41,8 @@ export async function makeGrowthVideo(photos, info, onProgress = () => {}, opt =
   const ensure = i => { if (i < photos.length && !cache[i]) { cache[i] = 'loading'; loadImg(photos[i].blob).then(im => { cache[i] = im; }).catch(() => { cache[i] = null; }); } };
   for (let i = 0; i < Math.min(4, photos.length); i++) { cache[i] = await loadImg(photos[i].blob); onProgress((i + 1) / 4 * 0.3); }
   let lastImg = null;
-  const per = photos.length > 20 ? 0.3 : photos.length > 8 ? 0.45 : 0.7; // 張數多就切快一點
+  // v0.44.0：每張秒數由面板的「影片長度」拉桿決定（opt.per）；沒給就用舊的自動算法
+  const per = opt.per > 0 ? opt.per : photos.length > 20 ? 0.3 : photos.length > 8 ? 0.45 : 0.7;
   const introS = 1.6, outroS = 3.2, total = introS + per * imgs.length + outroS;
   const cv = document.createElement('canvas'); cv.width = W; cv.height = H;
   const g = cv.getContext('2d');
@@ -87,13 +88,15 @@ export async function makeGrowthVideo(photos, info, onProgress = () => {}, opt =
   };
   draw(0);
   const stream = cv.captureStream(FPS), tracks = [...stream.getVideoTracks()];
-  let ac = null, src = null;
+  let ac = null, src = null, fadeGain = null;
   if (opt.music && opt.music !== 'none') {
     ac = opt.ac || new (window.AudioContext || window.webkitAudioContext)();
     try { await ac.resume(); } catch (e) {}
     const buf = await renderMusic(opt.music, total);
     const dest = ac.createMediaStreamDestination();
-    src = ac.createBufferSource(); src.buffer = buf; src.connect(dest);
+    // v0.44.0 音樂淡入淡出：開頭約 1.5 秒慢慢變大，結尾約 2.5 秒慢慢變小到無聲
+    const gain = ac.createGain(); gain.connect(dest); fadeGain = { gain, ac };
+    src = ac.createBufferSource(); src.buffer = buf; src.connect(gain);
     tracks.push(...dest.stream.getAudioTracks());
   }
   const rec = new MediaRecorder(new MediaStream(tracks), mime ? { mimeType: mime, videoBitsPerSecond: 6000000, audioBitsPerSecond: 128000 } : undefined);
@@ -101,7 +104,10 @@ export async function makeGrowthVideo(photos, info, onProgress = () => {}, opt =
   rec.ondataavailable = e => { if (e.data && e.data.size) chunks.push(e.data); };
   const done = new Promise(res => { rec.onstop = res; });
   rec.start(250);
-  if (src) src.start();
+  if (src) {
+    if (fadeGain) { const G = fadeGain.gain.gain, n0 = fadeGain.ac.currentTime, fi = Math.min(1.5, total / 4), fo = Math.min(2.5, total / 3); G.setValueAtTime(0.0001, n0); G.linearRampToValueAtTime(1, n0 + fi); G.setValueAtTime(1, n0 + Math.max(fi, total - fo)); G.linearRampToValueAtTime(0.0001, n0 + total); }
+    src.start();
+  }
   const t0 = performance.now();
   await new Promise(res => {
     const tick = () => {

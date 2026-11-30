@@ -11,7 +11,7 @@ import { makeVideo, estimate, canMakeVideo, selectVisuals, layoutItems, stopDura
 import { TRACKS, renderMusic } from './music.js';
 import { $, esc, toast, confirmDlg, inputDlg, fmtTime, fmtDate, dayKey, uid, icon } from './ui.js';
 import { loadBee, beeSVG } from './bee.js';
-import { makeGrowthVideo } from './growth.js';
+import { makeGrowthVideo } from './growth.js?v=0.44.0'; // 加版本號：避免手機用到快取的舊版（只有這裡引用 growth.js）
 import { ROUTINE_ICONS, rIcon, ROUTINE_KINDS, ROUTINE_R, getRoutines, addRoutine, updateRoutine, removeRoutine, matchRoutine, routineOf, nearRoutine } from './routines.js';
 import { themeOfKid, buddyList, buddySVG, buddyName, BUDDY_THEMES } from './buddies.js';
 import { kidHead, planMerge, applyMerge, findStrays, moveStrays, kidData, myStopsOn, copyToMine, addBees } from './kidsync.js';
@@ -773,30 +773,45 @@ function growthSheet(r, cs, ph, y, m, prev) {
   let a = ph.findIndex(inMo), b = N - 1 - ph.slice().reverse().findIndex(inMo), mode = 'month';
   if (a < 0) { a = 0; b = N - 1; mode = 'own'; }
   const md = t => { const d = new Date(t); return `${d.getMonth() + 1}/${d.getDate()}`; };
-  let mus = getSetting('rtMusic') || 'power';
+  // v0.44.0 音樂和影片長度：健身（例行）預設動感、孩子成長預設溫柔，各自記住；每張秒數跟音樂節拍走，可以用拉桿改
+  const mkey = r.id || r.key || 'grow';
+  let mus = getSetting('rtMusic-' + mkey) || (r.id ? getSetting('rtMusic') || 'power' : 'gentle');
+  const PER = { power: 1, bright: 1.6, gentle: 2.2, none: 1.5 };
+  let perU = parseFloat(getSetting('rtPer-' + mkey, '')) || null; // null＝跟著音樂的建議
+  const perNow = () => perU || PER[mus] || 1.5;
   const bpts = rBody(r) ? bodyPts(cs, r.id) : [], bodyEnd = bpts.length > 0;
   let endSel = []; try { endSel = JSON.parse(getSetting('rtEnd-' + (r.id || ''), '["bw"]')); } catch (e) { endSel = ['bw']; }
   const endTxt = (k, from, to) => { const ch = bodyChange(bpts, k, from, to), b = BODY.find(x => x[0] === k); return ch ? `${b[1]} ${fmtD(ch.d, b[2])}` : null; };
-  openSheet(`<div class="gs"><h2 class="h2" style="margin:0">${rIcon(r)}${esc(r.name)}紀錄短片</h2><p class="gs-sub">左右滑看照片，拖黃色框的兩邊選範圍</p>
+  openSheet(`<div class="gs"><h2 class="h2" style="margin:0">${rIcon(r)}${esc(r.name)}${r.key === 'grow' ? '短片' : '紀錄短片'}</h2><p class="gs-sub">左右滑看照片，拖黃色框的兩邊選範圍</p>
     <div class="gs-chips"><button data-gm="month">整個月</button><button data-gm="week">最近一週</button><button data-gm="own">自己選</button></div>
     <div class="gs-filmw" id="gfw"><div class="gs-film" id="gfilm" style="width:${N * 25}%">${ph.map((x, i) => `<i data-gi="${i}" style="background-image:url(${ou(x.thumb || x.blob)})"><em>${md(x.ts)}</em></i>`).join('')}<div class="gs-hdl" id="ghdl"><b class="l"></b><b class="r"></b></div></div></div>
     <div class="gs-sum2"><div class="d" id="gr">–</div><div class="gs-cap" id="gcap" hidden></div><div class="n"><div><b id="gc">0</b>${r.cnt || '去了幾次'}</div><div><b id="gn">0</b>拍了幾張</div><div><b id="gs">0 秒</b>長度</div></div></div>
     ${bodyEnd ? `<p class="gs-lbl">片尾顯示</p><div class="bd-ends">${BODY.filter(([k]) => bpts.some(p => p[k])).map(([k, n]) => `<label class="bd-ck"><input type="checkbox" data-be="${k}" ${endSel.includes(k) ? 'checked' : ''}><span>${n}變化</span><small id="be-${k}">–</small></label>`).join('')}</div>` : ''}
     <p class="gs-lbl">音樂</p><div class="gs-chips gs-mus">${[['power', '💪 動感'], ['bright', '🎵 輕快'], ['gentle', '🌙 溫柔'], ['none', '🔇 不要']].map(([k, n]) => `<button data-mu="${k}" class="${k === mus ? 'on' : ''}">${n}</button>`).join('')}</div><p class="gs-note">點一下可以試聽；iPhone 靜音模式下聽不到試聽（做出來的短片還是有音樂）。</p>
+    <p class="gs-lbl gs-lenh">影片長度 <span><b id="glen">–</b><small id="grec">建議</small><button type="button" class="linkbtn" id="greset" hidden>回到建議</button></span></p>
+    <div class="gs-len"><input type="range" id="gper" min="0.3" max="5" step="0.1"><i id="gmark"></i></div>
+    <div class="gs-lens"><span>快</span><span id="gperT">每張約 – 秒</span><span>慢</span></div>
+    ${mus !== 'none' ? '' : ''}<p class="gs-note">🎵 音樂開頭慢慢進來，結尾慢慢變小。</p>
     <button class="btn main gs-go" id="ggo">開始製作</button><p class="muted sm" id="gst" style="text-align:center"></p></div>`);
   sheet.classList.add('gsheet');
   const fw = $('#gfw'), film = $('#gfilm'), hdl = $('#ghdl');
+  const lenUI = n => {
+    const per = perNow(), rec = PER[mus] || 1.5, pct = v => ((v - 0.3) / 4.7 * 100).toFixed(1) + '%';
+    $('#gper').value = per; $('#gper').style.setProperty('--p', pct(per)); $('#gmark').style.left = pct(rec);
+    $('#glen').textContent = `${Math.round(1.6 + n * per + 3.2)} 秒`; $('#grec').hidden = !!perU; $('#greset').hidden = !perU;
+    $('#gperT').textContent = `每張約 ${per} 秒`;
+  };
   const upd = (scroll) => {
     if (a > b) [a, b] = [b, a];
     const w = 100 / N; hdl.style.left = `${a * w}%`; hdl.style.width = `${(b - a + 1) * w}%`;
     film.querySelectorAll('i').forEach((el, i) => el.classList.toggle('off', i < a || i > b));
-    const n0 = b - a + 1, n = Math.min(n0, GROWTH_MAX), per = n > 20 ? 0.3 : n > 8 ? 0.45 : 0.7;
+    const n0 = b - a + 1, n = Math.min(n0, GROWTH_MAX), per = perNow();
     const st = starCnt(ph.slice(a, b + 1));
     $('#gcap').hidden = n0 <= GROWTH_MAX; $('#gcap').textContent = `選了 ${n0} 張，會挑 ${GROWTH_MAX} 張：${st ? `先放 ${Math.min(st, GROWTH_MAX)} 張精選，` : ''}其他平均挑`;
     const f0 = new Date(ph[a].ts), f1 = new Date(ph[b].ts); f0.setHours(0, 0, 0, 0); f1.setHours(23, 59, 59, 999);
     $('#gc').textContent = cs.filter(c => c.ts >= f0.getTime() && c.ts <= f1.getTime()).length;
     if (bodyEnd) BODY.forEach(([k]) => { const el = $('#be-' + k); if (el) { const t = endTxt(k, f0.getTime(), f1.getTime()); el.textContent = t ? t.split(' ').slice(1).join(' ') : '這段時間不到兩筆'; } });
-    $('#gn').textContent = n; $('#gr').textContent = fmtRange(ph[a].ts, ph[b].ts); $('#gs').textContent = `${Math.round(1.6 + n * per + 3.2)} 秒`;
+    $('#gn').textContent = n; $('#gr').textContent = fmtRange(ph[a].ts, ph[b].ts); $('#gs').textContent = `${Math.round(1.6 + n * per + 3.2)} 秒`; lenUI(n);
     sb.querySelectorAll('[data-gm]').forEach(x => x.classList.toggle('on', x.dataset.gm === mode));
     if (scroll) fw.scrollTo({ left: Math.max(0, film.scrollWidth * a / N - 8), behavior: 'smooth' });
   };
@@ -863,7 +878,10 @@ function growthSheet(r, cs, ph, y, m, prev) {
   sb.querySelectorAll('[data-be]').forEach(x => x.onchange = () => { endSel = [...sb.querySelectorAll('[data-be]:checked')].map(y => y.dataset.be); setSetting('rtEnd-' + r.id, JSON.stringify(endSel)); });
   // 音樂：點了就選定並直接播大約 8 秒
   preparePreviews();
-  sb.querySelectorAll('[data-mu]').forEach(x => x.onclick = () => { mus = x.dataset.mu; setSetting('rtMusic', mus); sb.querySelectorAll('[data-mu]').forEach(y => y.classList.toggle('on', y === x)); playPreview(mus).catch(() => {}); });
+  sb.querySelectorAll('[data-mu]').forEach(x => x.onclick = () => { mus = x.dataset.mu; setSetting('rtMusic-' + mkey, mus); sb.querySelectorAll('[data-mu]').forEach(y => y.classList.toggle('on', y === x)); upd(); playPreview(mus).catch(() => {}); });
+  // 影片長度拉桿：值＝每張秒數；拉到哪，照片平均分配
+  $('#gper').oninput = e => { perU = Math.round(parseFloat(e.target.value) * 10) / 10; if (Math.abs(perU - (PER[mus] || 1.5)) < 0.05) perU = null; setSetting('rtPer-' + mkey, perU ? String(perU) : ''); upd(); };
+  $('#greset').onclick = () => { perU = null; setSetting('rtPer-' + mkey, ''); upd(); };
   $('#ggo').onclick = async () => {
     stopPreview();
     const bt = $('#ggo'); bt.disabled = true;
@@ -873,7 +891,7 @@ function growthSheet(r, cs, ph, y, m, prev) {
     const count = cs.filter(c => c.ts >= from.getTime() && c.ts <= to.getTime()).length;
     const whole = mode === 'month';
     try {
-      const out = await makeGrowthVideo(sel.map(x => ({ blob: x.blob, ts: x.ts, focus: x.focus })), { title: r.name, e: r.e, count, photos: b - a + 1, prev: null, extra: bodyEnd ? endSel.map(k => endTxt(k, from.getTime(), to.getTime())).filter(Boolean) : [], label: whole ? `${y} 年 ${m + 1} 月` : fmtRange(ph[a].ts, ph[b].ts), span: whole ? '這個月' : '這段時間' }, p => { $('#gst').textContent = `製作中… ${Math.round(p * 100)}%（請不要切到別的 App）`; }, { music: mus, ac });
+      const out = await makeGrowthVideo(sel.map(x => ({ blob: x.blob, ts: x.ts, focus: x.focus })), { title: r.name, e: r.e, count, photos: b - a + 1, prev: null, extra: bodyEnd ? endSel.map(k => endTxt(k, from.getTime(), to.getTime())).filter(Boolean) : [], label: whole ? `${y} 年 ${m + 1} 月` : fmtRange(ph[a].ts, ph[b].ts), span: whole ? '這個月' : '這段時間' }, p => { $('#gst').textContent = `製作中… ${Math.round(p * 100)}%（請不要切到別的 App）`; }, { music: mus, ac, per: perNow() });
       const file = new File([out.blob], `蜂采-${r.name}-${from.getMonth() + 1}${String(from.getDate()).padStart(2, '0')}-${to.getMonth() + 1}${String(to.getDate()).padStart(2, '0')}.${out.ext}`, { type: out.blob.type });
       const u = ou(out.blob);
       openSheet(`<div class="gs"><h2 class="h2" style="margin-top:0">${rIcon(r)}${esc(r.name)}紀錄短片</h2><video src="${u}" controls playsinline autoplay style="width:100%;max-height:55vh;border-radius:14px;background:#000"></video>
@@ -2167,7 +2185,7 @@ async function growAlbum(kidId, focusId = null) {
   $('#gadd').onclick = () => growSheet(k.id);
   // 從月曆點進來：頁面從最上面開始（先看到曲線），點的那一次在列表裡亮起來，不自動捲下去
   if (focusId) { const el = view.querySelector(`[data-gedit="${focusId}"]`); if (el) el.classList.add('gr-focus'); }
-  $('#gvid').onclick = () => { const d = new Date(ph[ph.length - 1].ts); growthSheet({ name: `${k.name}的成長`, e: '🌱', cnt: '記了幾次' }, L, ph, d.getFullYear(), d.getMonth(), null); };
+  $('#gvid').onclick = () => { const d = new Date(ph[ph.length - 1].ts); growthSheet({ name: `${k.name}的成長`, e: '🌱', cnt: '記了幾次', key: 'grow' }, L, ph, d.getFullYear(), d.getMonth(), null); };
 }
 // 記一次／修改一次（rec 有值＝修改）
 async function growSheet(kidId, rec = null) {

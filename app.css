@@ -1833,3 +1833,20 @@ span.calym{cursor:default}
 /* v0.43.3 成長時間軸、從月曆點進來那一次亮起來 */
 .gr-tag{display:inline-block;font-size:12px;font-weight:800;color:#fff;background:var(--kc,#E8A317);border-radius:999px;padding:1px 8px;margin-right:2px}
 .gr-focus{box-shadow:0 0 0 2.5px var(--honey,#E8A317),0 4px 14px rgba(232,163,23,.25)}
+
+/* v0.44.0 短片影片長度拉桿 */
+.gs-lenh{display:flex;justify-content:space-between;align-items:baseline}
+.gs-lenh span{display:flex;align-items:baseline;gap:6px}
+.gs-lenh b{font-size:15px;color:var(--ink)}
+.gs-lenh small{font-size:11px;font-weight:800;color:#B86E00;background:#FFE9A8;border-radius:6px;padding:1px 6px}
+.gs-lenh small[hidden]{display:none}
+.gs-lenh .linkbtn{font-size:12.5px;font-weight:800;color:#B86E00}
+.gs-len{position:relative;margin:2px 4px 0}
+.gs-len input{-webkit-appearance:none;appearance:none;width:100%;height:28px;background:transparent;margin:0;position:relative;z-index:2}
+.gs-len input::-webkit-slider-runnable-track{height:5px;border-radius:3px;background:linear-gradient(90deg,#E8A317 var(--p,30%),#EADBB8 var(--p,30%))}
+.gs-len input::-webkit-slider-thumb{-webkit-appearance:none;width:26px;height:26px;margin-top:-10.5px;border-radius:50%;background:#fff;box-shadow:0 1px 5px rgba(0,0,0,.28)}
+.gs-len input::-moz-range-track{height:5px;border-radius:3px;background:#EADBB8}
+.gs-len input::-moz-range-progress{height:5px;border-radius:3px;background:#E8A317}
+.gs-len i{position:absolute;top:5px;width:2px;height:18px;margin-left:-1px;background:#B86E00;opacity:.45;z-index:1;pointer-events:none}
+.gs-lens{display:flex;justify-content:space-between;font-size:11.5px;color:var(--ink-soft,#8A7A66);margin:0 2px 4px}
+.gs-lens span:nth-child(2){font-weight:700;color:var(--ink)}
