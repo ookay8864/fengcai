@@ -32,7 +32,7 @@ async function route(keepScroll = false) {
   if (curMap) { curMap.destroy(); curMap = null; }
   const [r, id] = location.hash.slice(1).split('/');
   const dailyId = (id || '').startsWith('daily-');
-  const tab = r === 'daily' || r === 'rt' || (r === 'trip' && dailyId) ? 'daily' : r === 'trip' || r === 'c' || r === 'trips' || r === 'card' || r === 'video' || r === 'hive' || r === 'capsule' ? 'trips' : r === 'settings' ? 'settings' : r === 'kids' ? 'kids' : r === 'map' ? (mapFrom || 'trips') : 'home';
+  const tab = r === 'daily' || r === 'rt' || (r === 'trip' && dailyId) ? 'daily' : r === 'trip' || r === 'c' || r === 'trips' || r === 'card' || r === 'video' || r === 'hive' || r === 'capsule' ? 'trips' : r === 'settings' ? 'settings' : r === 'kids' || r === 'grow' ? 'kids' : r === 'map' ? (mapFrom || 'trips') : 'home';
   const tabF = tab === 'daily' || tab === 'trips' || r === 'all' || r === 'foot' ? 'foot' : tab; // v0.35.0：旅行包＋日常合成「足跡」
   drawTabs(r === 'rt' && isPinned(id) ? 'rt:' + id : tabF);
   if (r !== 'map') mapFrom = tab === 'daily' ? 'daily' : tab === 'kids' ? 'kids' : 'trips';
@@ -42,6 +42,7 @@ async function route(keepScroll = false) {
     else if (r === 'trips') { await trips(); footSeg('trips'); }
     else if (r === 'daily') { if (dailyRt && getRoutines().some(x => x.id === dailyRt) && !isPinned(dailyRt)) await rtAlbum(dailyRt, true); else { dailyRt = null; await dailyView(); } footSeg('daily'); }
     else if (r === 'kids') await kidsView();
+    else if (r === 'grow') await growAlbum(id);
     else if (r === 'trip' && dailyId_(id)) { location.replace('#daily'); return; }
     else if (r === 'trip') await trip(id);
     else if (r === 'c') await checkin(id);
@@ -358,7 +359,8 @@ function bindModeBar() {
 let activeRec = null;
 function openSheet(html) { sb.innerHTML = html; sheet.classList.remove('ck', 'gsheet'); sheet.hidden = false; document.body.classList.add('noscroll'); }
 // 打卡面板：只佔畫面三分之二；點上面暗的地方、按 ✕、或往下拉都可以關掉
-function openCk(html) { openSheet(html); sheet.classList.add('ck'); }
+function openCk(html) { openSheet(html); sheet.classList.add('ck'); nudgeArm = true; }
+let nudgeArm = false; // v0.39.0：打卡面板關掉（或打卡完成）後才提醒記成長，不和打卡面板重疊
 sheet.addEventListener('click', e => { if (e.target === sheet && sheet.classList.contains('ck')) closeSheet(); });
 {
   let y0 = null;
@@ -372,6 +374,7 @@ async function closeSheet() {
   stopPreview();
   sheet.hidden = true; sheet.classList.remove('ck', 'gsheet'); sb.innerHTML = ''; document.body.classList.remove('noscroll');
   rerender();
+  if (nudgeArm) { nudgeArm = false; setTimeout(growNudge, 700); }
 }
 $('#sheetx').onclick = closeSheet;
 sb.addEventListener('click', e => { if (e.target.closest('[data-ckx]')) closeSheet(); });
@@ -717,7 +720,7 @@ function growthSheet(r, cs, ph, y, m, prev) {
   openSheet(`<div class="gs"><h2 class="h2" style="margin:0">${rIcon(r)}${esc(r.name)}紀錄短片</h2><p class="gs-sub">左右滑看照片，拖黃色框的兩邊選範圍</p>
     <div class="gs-chips"><button data-gm="month">整個月</button><button data-gm="week">最近一週</button><button data-gm="own">自己選</button></div>
     <div class="gs-filmw" id="gfw"><div class="gs-film" id="gfilm" style="width:${N * 25}%">${ph.map((x, i) => `<i data-gi="${i}" style="background-image:url(${ou(x.thumb || x.blob)})"><em>${md(x.ts)}</em></i>`).join('')}<div class="gs-hdl" id="ghdl"><b class="l"></b><b class="r"></b></div></div></div>
-    <div class="gs-sum2"><div class="d" id="gr">–</div><div class="gs-cap" id="gcap" hidden></div><div class="n"><div><b id="gc">0</b>去了幾次</div><div><b id="gn">0</b>拍了幾張</div><div><b id="gs">0 秒</b>長度</div></div></div>
+    <div class="gs-sum2"><div class="d" id="gr">–</div><div class="gs-cap" id="gcap" hidden></div><div class="n"><div><b id="gc">0</b>${r.cnt || '去了幾次'}</div><div><b id="gn">0</b>拍了幾張</div><div><b id="gs">0 秒</b>長度</div></div></div>
     <p class="gs-lbl">音樂</p><div class="gs-chips gs-mus">${[['power', '💪 動感'], ['bright', '🎵 輕快'], ['gentle', '🌙 溫柔'], ['none', '🔇 不要']].map(([k, n]) => `<button data-mu="${k}" class="${k === mus ? 'on' : ''}">${n}</button>`).join('')}</div><p class="gs-note">點一下可以試聽；iPhone 靜音模式下聽不到試聽（做出來的短片還是有音樂）。</p>
     <button class="btn main gs-go" id="ggo">開始製作</button><p class="muted sm" id="gst" style="text-align:center"></p></div>`);
   sheet.classList.add('gsheet');
@@ -2037,6 +2040,149 @@ function budOf(c, k) {
   if (v == null) { let h = 0; for (const ch of String(c.id)) h = (h * 31 + ch.charCodeAt(0)) >>> 0; v = h % n; }
   return { theme, idx: v % n };
 }
+// ---------- v0.39.0 兒童成長：每個孩子一本成長相簿（不綁地點；照片最多 3 張、身高體重可不填） ----------
+// 資料：trips 裡 { id: 'grow-<孩子id>', growth: true }（store.listTrips 不列），每次記錄＝一筆 checkin（kind:'growth'，hgt、wgt、note）
+// 成長照片只在這裡出現：不進明信片、旅行短片、地圖
+const growId = k => `grow-${k.id}`;
+// 保險：就算手機還快取著舊的 store.js，成長紀錄也不會出現在旅行包／日常
+{ const lt = store.listTrips.bind(store); store.listTrips = async () => (await lt()).filter(t => !t.growth); }
+const GROW_PH = 3;
+const daysAgo = ts => Math.max(0, Math.floor((new Date().setHours(0, 0, 0, 0) - new Date(ts).setHours(0, 0, 0, 0)) / 864e5));
+const mdOf = t => { const d = new Date(t); return `${d.getMonth() + 1}/${d.getDate()}`; };
+async function ensureGrow(k) { let t = await store.getTrip(growId(k)); if (!t) { t = { id: growId(k), growth: true, kidId: k.id, name: `${k.name}的成長`, createdAt: Date.now() }; await store.saveTrip(t); } return t; }
+const lastOf = (L, f) => { for (let i = L.length - 1; i >= 0; i--) if (L[i][f]) return L[i]; return null; };
+async function growCardHTML(kids) {
+  const rows = [];
+  for (const k of kids) {
+    const L = await store.listCheckins(growId(k)), last = L[L.length - 1], lh = lastOf(L, 'hgt'), lw = lastOf(L, 'wgt');
+    const nums = [lh ? `${lh.hgt} cm` : '', lw ? `${lw.wgt} kg` : ''].filter(Boolean).join('・'), ago = last ? daysAgo(last.ts) : 0;
+    rows.push(`<button class="gr-row" data-grow="${esc(k.id)}" style="--kc:${colorHex(k)}"><span class="gr-av">${esc([...k.name][0] || '?')}</span><span class="gr-tx"><span class="gr-l1"><b>${esc(k.name)}</b>${nums ? `<em>${nums}</em>` : ''}</span><small>${last ? `上次 ${mdOf(last.ts)}，<span class="${ago > 30 ? 'late' : ''}">${ago ? `${ago} 天前` : '今天'}</span>` : '還沒有記錄'}</small></span><span class="gr-go">›</span></button>`);
+  }
+  return `<section class="gr-card"><div class="gr-h"><b>🌱 成長</b><button type="button" class="linkbtn" id="growadd">＋ 記一次</button></div>${rows.join('')}</section>`;
+}
+function bindGrowCard() {
+  view.querySelectorAll('[data-grow]').forEach(b => b.onclick = () => { location.hash = `grow/${b.dataset.grow}`; });
+  const a = $('#growadd'); if (a) a.onclick = () => { const sel = getSetting('kidsSel2', 'all'); growSheet(sel !== 'all' ? sel : getKids()[0]?.id); };
+}
+async function growAlbum(kidId) {
+  const k = getKids().find(x => x.id === kidId);
+  if (!k) { location.replace('#kids'); return; }
+  const L = await store.listCheckins(growId(k)), ph = [];
+  for (const c of L) for (const m of await store.listMedia(c.id)) if (m.kind === 'photo') ph.push({ ...m, ts: c.ts, cid: c.id });
+  ph.sort((a, b) => a.ts - b.ts);
+  const hs = L.filter(c => c.hgt), ws = L.filter(c => c.wgt);
+  if (!growAlbum.mt || (growAlbum.mt === 'h' && !hs.length) || (growAlbum.mt === 'w' && !ws.length)) growAlbum.mt = hs.length ? 'h' : 'w';
+  const mt = growAlbum.mt, pts = mt === 'h' ? hs : ws, key = mt === 'h' ? 'hgt' : 'wgt', unit = mt === 'h' ? 'cm' : 'kg';
+  // 曲線（有填才有）
+  let chart = '';
+  if (hs.length || ws.length) {
+    const W = 300, H = 110, vs = pts.map(c => +c[key]), lo = Math.min(...vs), hi = Math.max(...vs), t0 = pts[0].ts, t1 = pts[pts.length - 1].ts;
+    const X = c => pts.length < 2 ? W / 2 : 12 + (c.ts - t0) / ((t1 - t0) || 1) * (W - 24), Y = c => hi === lo ? H / 2 : 14 + (hi - +c[key]) / (hi - lo) * (H - 34);
+    const poly = pts.map(c => `${X(c).toFixed(1)},${Y(c).toFixed(1)}`).join(' ');
+    const lb = c => `<text x="${Math.min(Math.max(X(c), 20), W - 20).toFixed(1)}" y="${Math.max(11, Y(c) - 8).toFixed(1)}" text-anchor="middle" class="gr-lb">${c[key]}</text>`;
+    chart = `<div class="gr-chart"><div class="gr-ch"><b>${mt === 'h' ? '身高' : '體重'} ${unit}</b>${hs.length && ws.length ? `<span class="gr-mt"><button data-mt="h" class="${mt === 'h' ? 'on' : ''}">身高</button><button data-mt="w" class="${mt === 'w' ? 'on' : ''}">體重</button></span>` : ''}</div>
+      <svg viewBox="0 0 ${W} ${H}" class="gr-svg"><g class="gr-grid"><line x1="0" y1="20" x2="${W}" y2="20"/><line x1="0" y1="${H / 2}" x2="${W}" y2="${H / 2}"/><line x1="0" y1="${H - 20}" x2="${W}" y2="${H - 20}"/></g>
+      ${pts.length > 1 ? `<polyline points="${poly}" class="gr-pl"/>` : ''}${pts.map(c => `<circle cx="${X(c).toFixed(1)}" cy="${Y(c).toFixed(1)}" r="3.6" class="gr-pt"/>`).join('')}${lb(pts[0])}${pts.length > 1 ? lb(pts[pts.length - 1]) : ''}
+      <text x="2" y="${H - 4}" class="gr-ax">${mdOf(pts[0].ts)}</text>${pts.length > 1 ? `<text x="${W - 2}" y="${H - 4}" text-anchor="end" class="gr-ax">${mdOf(pts[pts.length - 1].ts)}</text>` : ''}</svg></div>`;
+  }
+  const diff = hs.length > 1 ? (+hs[hs.length - 1].hgt - +hs[0].hgt) : null;
+  const sub = [`記了 ${L.length} 次`, diff != null && diff > 0 ? `比 ${new Date(hs[0].ts).getFullYear()}/${mdOf(hs[0].ts)} 長高 ${Math.round(diff * 10) / 10} cm` : ''].filter(Boolean).join('・');
+  const A = ph[0], B = ph[ph.length - 1];
+  const rec = c => { const ps = ph.filter(x => x.cid === c.id), d = new Date(c.ts); return `<div class="tl-row"><div class="tl-date"><b>${d.getDate()}</b><span>${d.getMonth() + 1}月</span></div><button class="tl-daycard gr-rec" data-gedit="${c.id}">
+      <span class="gr-rt"><b>${d.getFullYear()} 年 ${d.getMonth() + 1} 月 ${d.getDate()} 日</b>${[c.hgt ? `${c.hgt} cm` : '', c.wgt ? `${c.wgt} kg` : ''].filter(Boolean).map(x => `<em>${x}</em>`).join('')}</span>
+      ${c.note ? `<span class="gr-note">${esc(c.note)}</span>` : ''}${ps.length ? `<span class="rt-vph">${ps.map(x => `<img src="${ou(x.thumb || x.blob)}" alt=""${fpos(x)}>`).join('')}</span>` : ''}</button></div>`; };
+  view.innerHTML = `<a class="back" href="#kids">${icon('back')}孩子</a>
+    <div class="gr-ah" style="--kc:${colorHex(k)}"><span class="gr-av lg">${esc([...k.name][0] || '?')}</span><div><h1 class="h1" style="margin:0">${esc(k.name)}的成長</h1><p class="muted sm" style="margin:2px 0 0">${sub}</p></div></div>
+    ${chart}
+    ${ph.length >= 2 && A.cid !== B.cid ? `<div class="rt-cmp gr-cmp"><button data-gph="${A.id}"><img src="${ou(A.thumb || A.blob)}" alt=""${fpos(A)}><span>${new Date(A.ts).getFullYear()}/${mdOf(A.ts)}・第一次</span></button><button data-gph="${B.id}"><img src="${ou(B.thumb || B.blob)}" alt=""${fpos(B)}><span>${new Date(B.ts).getFullYear()}/${mdOf(B.ts)}・最新</span></button></div>` : ''}
+    <div class="rt-acts"><button class="btn" id="gvid" ${ph.length ? '' : 'disabled'}>🎬 成長短片</button><button class="btn main" id="gadd">＋ 記一次</button></div>
+    ${L.length ? `<div class="tl-rows rt-tl">${L.slice().reverse().map(rec).join('')}</div>` : `<p class="empty">還沒有記錄。按「＋ 記一次」拍張照片、量個身高，之後就能看到${esc(k.name)}長大的樣子。</p>`}
+    <div class="rt-lock">🔒 成長照片只存在這支手機，只出現在這一頁：不會放進明信片、旅行短片和地圖，也不會傳給孩子的手機。</div>`;
+  view.querySelectorAll('[data-mt]').forEach(b => b.onclick = () => { growAlbum.mt = b.dataset.mt; rerender(); });
+  view.querySelectorAll('[data-gph]').forEach(b => b.onclick = () => { const x = ph.find(p => p.id === b.dataset.gph); viewer(x, ph, { cap: p => `<b>${fmtDate(p.ts)}</b><small>${esc(k.name)}的成長</small>` }); });
+  view.querySelectorAll('[data-gedit]').forEach(b => b.onclick = () => growSheet(k.id, L.find(c => c.id === b.dataset.gedit)));
+  $('#gadd').onclick = () => growSheet(k.id);
+  $('#gvid').onclick = () => { const d = new Date(ph[ph.length - 1].ts); growthSheet({ name: `${k.name}的成長`, e: '🌱', cnt: '記了幾次' }, L, ph, d.getFullYear(), d.getMonth(), null); };
+}
+// 記一次／修改一次（rec 有值＝修改）
+async function growSheet(kidId, rec = null) {
+  const kids = getKids(); if (!kids.length) return;
+  let kid = kids.find(x => x.id === kidId) || kids[0];
+  const old = rec ? (await store.listMedia(rec.id)).filter(m => m.kind === 'photo') : [];
+  const gone = new Set(), pend = [];
+  const d = new Date(rec ? rec.ts : Date.now()), p2 = n => String(n).padStart(2, '0');
+  openSheet(`<h2 class="h2" style="margin-top:0">${rec ? '修改這次成長' : '記一次成長'}</h2>
+    ${!rec && kids.length > 1 ? `<p class="lbl">誰</p><div class="gr-who">${kids.map(x => `<button type="button" data-gk="${esc(x.id)}" style="--kc:${colorHex(x)}" class="${x.id === kid.id ? 'on' : ''}">${esc(x.name)}</button>`).join('')}</div>` : `<p class="muted" style="margin-top:0">${esc(kid.name)}</p>`}
+    <p class="lbl">照片（最多 ${GROW_PH} 張）</p><div class="gr-slots" id="gslots"></div>
+    <p class="muted sm" style="margin-top:4px">建議每次在同一個地方、同一個角度拍（例如靠著同一面牆），之後比一比最清楚。</p>
+    <p class="lbl">身高・體重（可以不填）</p>
+    <div class="pt-two"><label class="gr-in"><input id="gh" class="inp" type="number" inputmode="decimal" step="0.1" min="30" max="220" placeholder="身高" value="${rec && rec.hgt ? rec.hgt : ''}"><span>cm</span></label><label class="gr-in"><input id="gw" class="inp" type="number" inputmode="decimal" step="0.1" min="2" max="150" placeholder="體重" value="${rec && rec.wgt ? rec.wgt : ''}"><span>kg</span></label></div>
+    <p class="lbl">說一句</p><input id="gn" class="inp" maxlength="60" placeholder="例如：今天換牙了" value="${esc(rec?.note || '')}">
+    <p class="lbl">日期</p><input id="gd" class="inp" type="date" value="${d.getFullYear()}-${p2(d.getMonth() + 1)}-${p2(d.getDate())}">
+    <button class="btn main" id="gok" style="width:100%;margin-top:16px">${icon('check')}儲存</button>
+    ${rec ? `<div class="row"><button class="btn danger sm" id="gdel">${icon('trash')}刪除這次</button></div>` : ''}`);
+  const purls = [];
+  const slots = () => {
+    const keep = old.filter(m => !gone.has(m.id)), n = keep.length + pend.length;
+    purls.forEach(u => URL.revokeObjectURL(u)); purls.length = 0;
+    $('#gslots').innerHTML = keep.map(m => `<span class="gr-slot f"><img src="${ou(m.thumb || m.blob)}" alt=""><button type="button" data-go="${m.id}" aria-label="拿掉">✕</button></span>`).join('')
+      + pend.map((f, i) => { const u = URL.createObjectURL(f); purls.push(u); return `<span class="gr-slot f"><img src="${u}" alt=""><button type="button" data-gp="${i}" aria-label="拿掉">✕</button></span>`; }).join('')
+      + (n < GROW_PH ? `<label class="gr-slot add">＋<input type="file" accept="image/*" multiple id="gf"></label>` : '');
+    sb.querySelectorAll('[data-go]').forEach(b => b.onclick = () => { gone.add(b.dataset.go); slots(); });
+    sb.querySelectorAll('[data-gp]').forEach(b => b.onclick = () => { pend.splice(+b.dataset.gp, 1); slots(); });
+    const f = $('#gf'); if (f) f.onchange = e => { const room = GROW_PH - n, fs = [...e.target.files]; pend.push(...fs.slice(0, room)); if (fs.length > room) toast(`最多 ${GROW_PH} 張，只加入前 ${room} 張`); slots(); };
+  };
+  slots();
+  sb.querySelectorAll('[data-gk]').forEach(b => b.onclick = () => { kid = kids.find(x => x.id === b.dataset.gk); sb.querySelectorAll('[data-gk]').forEach(x => x.classList.toggle('on', x === b)); });
+  const num = id => { const v = parseFloat(($(id).value || '').replace(',', '.')); return isFinite(v) && v > 0 ? Math.round(v * 10) / 10 : null; };
+  $('#gok').onclick = async () => {
+    const hgt = num('#gh'), wgt = num('#gw'), note = $('#gn').value.trim();
+    const [y, m, dd] = ($('#gd').value || '').split('-').map(Number);
+    if (!y || !m || !dd) { toast('請選一個日期'); return; }
+    const keepN = old.filter(x => !gone.has(x.id)).length + pend.length;
+    if (!keepN && !hgt && !wgt && !note) { toast('拍一張照片，或填身高、體重、一句話'); return; }
+    const now = new Date(), same = rec && new Date(rec.ts).toDateString() === new Date(y, m - 1, dd).toDateString();
+    const ts = same ? rec.ts : new Date(y, m - 1, dd, now.getHours(), now.getMinutes()).getTime();
+    if (ts > Date.now() + 60e3) { toast('不能選未來的日期'); return; }
+    $('#gok').disabled = true;
+    await ensureGrow(kid);
+    const c = rec || { id: uid(), tripId: growId(kid), kind: 'growth', by: 'adult', kidId: kid.id, placeName: '成長' };
+    Object.assign(c, { ts, hgt, wgt, note });
+    await store.saveCheckin(c);
+    for (const id of gone) await store.deleteMedia(id);
+    if (pend.length) await addFiles(c.id, pend);
+    purls.forEach(u => URL.revokeObjectURL(u));
+    toast(rec ? '已更新' : `已記下${kid.name}的成長 🌱`);
+    await closeSheet();
+    if (!rec && !location.hash.startsWith('#grow/')) location.hash = `grow/${kid.id}`;
+  };
+  if ($('#gdel')) $('#gdel').onclick = async () => {
+    if (!(await confirmDlg('刪除這次成長記錄？照片會一起刪除，無法復原。', '刪除', '取消'))) return;
+    await store.deleteCheckin(rec.id); toast('已刪除'); closeSheet();
+  };
+}
+// 每月提醒：打卡面板關掉後，頁面上方小提示 3 秒自動消失；每個孩子本月還沒記才提醒；一個月最多兩次（第一次後過一週再一次）
+async function growNudge() {
+  try {
+    if (!(kidOn() && getKids().length) || !sheet.hidden || location.hash.startsWith('#grow')) return;
+    const now = new Date(), mk = `${now.getFullYear()}-${now.getMonth()}`;
+    let st = {}; try { st = JSON.parse(getSetting('growNudge', '{}')); } catch (e) {}
+    if (st.mk !== mk) st = { mk, n: 0, at: 0 };
+    if (st.n >= 2 || (st.n === 1 && Date.now() - st.at < 7 * 864e5)) return;
+    const due = [];
+    for (const k of getKids()) { const L = await store.listCheckins(growId(k)), last = L[L.length - 1]; if (!last || new Date(last.ts).getFullYear() !== now.getFullYear() || new Date(last.ts).getMonth() !== now.getMonth()) due.push(k); }
+    if (!due.length || !sheet.hidden) return;
+    st.n++; st.at = Date.now(); setSetting('growNudge', JSON.stringify(st));
+    document.querySelector('.gr-nudge')?.remove();
+    const el = document.createElement('button');
+    el.className = 'gr-nudge'; el.type = 'button';
+    el.innerHTML = `🌱 ${due.map(k => esc(k.name)).join('、')}這個月還沒記成長<small>點這裡記一次</small>`;
+    el.onclick = () => { el.remove(); growSheet(due[0].id); };
+    document.body.appendChild(el);
+    requestAnimationFrame(() => el.classList.add('in'));
+    setTimeout(() => { el.classList.remove('in'); setTimeout(() => el.remove(), 400); }, 3000);
+  } catch (e) {}
+}
 async function kidsView() {
   const kids = getKids();
   if (!kids.length) { view.innerHTML = '<h1 class="h1">孩子的打卡</h1><p class="empty">還沒有設定孩子。到「設定 → 孩子」新增。</p>'; return; }
@@ -2072,6 +2218,7 @@ async function kidsView() {
   const seen = new Set(), buds = [];
   items.slice().reverse().forEach(it => { const b = budOf(it.c, it.k), key = `${it.k.id}:${b.theme}:${b.idx}`; if (!seen.has(key)) { seen.add(key); buds.push({ ...b, k: it.k }); } });
   const left = shown.reduce((s, k) => { const ths = [...new Set([themeOfKid(k), ...buds.filter(b => b.k.id === k.id).map(b => b.theme)])]; return s + ths.reduce((t, th) => t + buddyList(th).length - buds.filter(b => b.k.id === k.id && b.theme === th).length, 0); }, 0);
+  const growHTML = await growCardHTML(shown);
   const legend = all ? kids.map(k => `<span><i class="lg2"><i class="cdot" style="background:${colorHex(k)}"></i></i>${esc(k.name)}</span>`).join('') : `<span><i class="lg2"><i class="cdot" style="background:${col}"></i></i>有打卡</span>`;
   view.innerHTML = `<div class="kidpage" style="--kc:${col}">
     <div class="row between" style="margin-top:4px"><h1 class="h1 kp-h1" style="margin:0">${beeI('h')}${title}</h1><span class="topright"><a class="topsearch" href="#map/all-kid" aria-label="孩子的足跡地圖">${icon('map')}</a><button class="topsearch" id="kdsrch" aria-label="搜尋孩子的打卡">${icon('search')}</button></span></div>
@@ -2079,6 +2226,7 @@ async function kidsView() {
     <div class="srchbar" id="ksearchbar" hidden><span>${icon('search')}</span><input id="kq" type="search" placeholder="搜尋孩子的地點或備註" autocomplete="off"><button class="linkbtn" id="kqx">取消</button></div>
     <div id="ksearchres"></div>
     <div id="kmain">
+    ${growHTML}
     ${strays.n ? `<div class="note kabsorb">${icon('honey')}<div><b>有 ${strays.n} 站孩子的打卡還混在你的旅行裡</b><p>是之前合併進去的，或孩子用你的手機蓋的。搬回孩子頁，你的旅行包和日常就只剩你自己的。建議先做一次備份。</p><button class="btn sm main" id="strays">${icon('check')}搬回孩子頁</button></div></div>` : ''}
     <section class="calbox">
       <div class="calhead c3"><span class="calsp"></span><span class="calmid"><button class="calnav" data-mv="-1" aria-label="上個月">${icon('back')}</button><button class="calym" id="calym" aria-label="年月"></button><button class="calnav nx" data-mv="1" aria-label="下個月">${icon('back')}</button></span><span class="calsp"></span></div>
@@ -2096,6 +2244,7 @@ async function kidsView() {
     </div>
   </div>`;
   const flash = day => revealFlash(view.querySelector(`[data-day="${day}"]`));
+  bindGrowCard();
   const doKidSearch = q => {
     q = norm(q.trim());
     $('#kmain').hidden = !!q;

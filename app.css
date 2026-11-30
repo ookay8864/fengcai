@@ -1668,3 +1668,54 @@ span.calym{cursor:default}
 .tb-row.drag{box-shadow:0 6px 18px rgba(80,60,20,.18);border-radius:12px;position:relative;z-index:2}
 .tb-row.add .btn{flex:none}
 .tb-row.add .btn:disabled{opacity:.4;cursor:default}
+
+/* v0.39.0 兒童成長 */
+.gr-card{background:var(--card);border:2px solid var(--line);border-radius:18px;padding:10px 12px 4px;margin:4px 0 14px}
+.gr-h{display:flex;justify-content:space-between;align-items:center;margin-bottom:2px}
+.gr-h b{font-size:15.5px}
+.gr-h .linkbtn{font-weight:800;color:#B86E00}
+.gr-row{display:flex;align-items:center;gap:10px;width:100%;padding:9px 0;border:0;border-top:1.5px dashed var(--line);background:none;text-align:left;font:inherit;color:var(--ink);cursor:pointer}
+.gr-h+.gr-row{border-top:0}
+.gr-av{width:40px;height:40px;border-radius:50%;background:var(--kc,#E8A317);color:#fff;font-weight:900;font-size:17px;display:grid;place-items:center;flex:none}
+.gr-av.lg{width:48px;height:48px;font-size:21px}
+.gr-tx{flex:1;min-width:0;display:flex;flex-direction:column;gap:1px}
+.gr-l1{display:flex;align-items:baseline;gap:8px;flex-wrap:wrap}
+.gr-l1 b{font-size:15px}
+.gr-l1 em{font-style:normal;font-size:13px;color:var(--ink-soft,#8A7A66);font-weight:700}
+.gr-tx small{font-size:12.5px;color:var(--ink-soft,#8A7A66)}
+.gr-tx .late{color:#C0661A;font-weight:800}
+.gr-go{color:#B86E00;font-weight:900;font-size:18px}
+.gr-ah{display:flex;align-items:center;gap:12px;margin:6px 0 12px}
+.gr-chart{background:var(--card);border:2px solid var(--line);border-radius:18px;padding:10px 10px 4px;margin-bottom:12px}
+.gr-ch{display:flex;justify-content:space-between;align-items:center;font-size:13px;margin-bottom:2px}
+.gr-mt{display:flex;background:#F1E6CC;border-radius:999px;padding:2px}
+.gr-mt button{border:0;background:none;border-radius:999px;padding:3px 10px;font:700 12px var(--font);color:var(--ink-soft,#8A7A66)}
+.gr-mt button.on{background:#fff;color:#B86E00}
+.gr-svg{width:100%;height:auto;display:block}
+.gr-grid line{stroke:#EFE4CB;stroke-width:1}
+.gr-pl{fill:none;stroke:var(--honey,#E8A317);stroke-width:3;stroke-linejoin:round;stroke-linecap:round}
+.gr-pt{fill:#fff;stroke:var(--honey,#E8A317);stroke-width:2.5}
+.gr-lb{font-size:11px;font-weight:800;fill:#B86E00}
+.gr-ax{font-size:10px;fill:#8A7A66}
+.gr-cmp{margin-bottom:4px}
+.gr-rec{display:flex;flex-direction:column;align-items:stretch;gap:6px;width:100%;text-align:left;font:inherit;color:var(--ink);border:0;cursor:pointer}
+.gr-rt{display:flex;align-items:baseline;gap:8px;flex-wrap:wrap}
+.gr-rt b{font-size:14px}
+.gr-rt em{font-style:normal;font-size:13px;font-weight:800;color:#B86E00}
+.gr-note{font-size:13.5px;color:var(--ink-soft,#6a5a46)}
+.gr-rec .rt-vph img{width:64px;height:64px;object-fit:cover;border-radius:10px}
+.gr-who{display:flex;gap:8px}
+.gr-who button{flex:1;padding:9px 0;border-radius:12px;border:2px solid var(--line);background:var(--card);font:800 14px var(--font);color:var(--ink)}
+.gr-who button.on{border-color:var(--kc);background:color-mix(in srgb,var(--kc) 14%,#fff)}
+.gr-slots{display:flex;gap:8px}
+.gr-slot{position:relative;width:86px;height:86px;border-radius:14px;overflow:hidden;flex:none}
+.gr-slot.add{border:2px dashed var(--line);display:grid;place-items:center;font-size:26px;color:var(--ink-soft,#8A7A66);cursor:pointer}
+.gr-slot.add input{display:none}
+.gr-slot img{width:100%;height:100%;object-fit:cover}
+.gr-slot button{position:absolute;top:4px;right:4px;width:24px;height:24px;border-radius:50%;border:0;background:rgba(0,0,0,.55);color:#fff;font-size:12px}
+.gr-in{flex:1;position:relative;display:block}
+.gr-in .inp{width:100%;padding-right:40px}
+.gr-in span{position:absolute;right:12px;top:50%;transform:translateY(-50%);color:var(--ink-soft,#8A7A66);font-size:13px;pointer-events:none}
+.gr-nudge{position:fixed;left:50%;top:calc(env(safe-area-inset-top) + 10px);transform:translate(-50%,-140%);z-index:30;border:0;border-radius:16px;background:#fff;box-shadow:0 8px 24px rgba(60,40,10,.2);padding:10px 16px;font:800 14px var(--font);color:var(--ink);display:flex;flex-direction:column;align-items:center;gap:1px;transition:transform .35s ease;max-width:90vw}
+.gr-nudge small{font-size:11.5px;color:#B86E00;font-weight:700}
+.gr-nudge.in{transform:translate(-50%,0)}

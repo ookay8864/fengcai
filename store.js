@@ -75,7 +75,8 @@ export async function capsuleFromData(c) {
 
 export const LocalStore = {
   // 旅行包和日常（不含「孩子盒」：大童傳來的打卡放在孩子自己的盒子裡，不跟大人的混在一起）
-  async listTrips() { return (await all('trips')).filter(t => !t.kidbox).sort((a, b) => b.createdAt - a.createdAt); },
+  // v0.39.0：孩子的成長紀錄（growth:true，id grow-<孩子id>）也不列在這裡，只在孩子頁的成長相簿出現
+  async listTrips() { return (await all('trips')).filter(t => !t.kidbox && !t.growth).sort((a, b) => b.createdAt - a.createdAt); },
   async listKidBoxes() { return (await all('trips')).filter(t => t.kidbox); },
   getTrip: id => get('trips', id),
   saveTrip: t => put('trips', t),
