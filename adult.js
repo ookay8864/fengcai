@@ -2056,9 +2056,9 @@ async function growCardHTML(kids) {
   for (const k of kids) {
     const L = await store.listCheckins(growId(k)), last = L[L.length - 1], lh = lastOf(L, 'hgt'), lw = lastOf(L, 'wgt');
     const nums = [lh ? `${lh.hgt} cm` : '', lw ? `${lw.wgt} kg` : ''].filter(Boolean).join('・'), ago = last ? daysAgo(last.ts) : 0;
-    rows.push(`<button class="gr-row" data-grow="${esc(k.id)}" style="--kc:${colorHex(k)}"><span class="gr-av">${esc([...k.name][0] || '?')}</span><span class="gr-tx"><span class="gr-l1"><b>${esc(k.name)}</b>${nums ? `<em>${nums}</em>` : ''}</span><small>${last ? `上次 ${mdOf(last.ts)}，<span class="${ago > 30 ? 'late' : ''}">${ago ? `${ago} 天前` : '今天'}</span>` : '還沒有記錄'}</small></span><span class="gr-go">›</span></button>`);
+    rows.push(`<button class="gr-row" data-grow="${esc(k.id)}" style="--kc:${colorHex(k)}"><span class="gr-av">${esc([...k.name][0] || '?')}</span><b class="gr-nm">${esc(k.name)}</b><span class="gr-num">${nums}</span><span class="gr-ago${last && ago > 30 ? ' late' : ''}">${last ? (ago ? `${ago} 天前` : '今天') : '還沒記'} ›</span></button>`);
   }
-  return `<section class="gr-card"><div class="gr-h"><b>🌱 成長</b><button type="button" class="linkbtn" id="growadd">＋ 記一次</button></div>${rows.join('')}</section>`;
+  return `<section class="gr-card b"><div class="gr-h"><b>🌱 成長</b><button type="button" class="linkbtn" id="growadd">＋ 記一次</button></div>${rows.join('')}</section>`;
 }
 function bindGrowCard() {
   view.querySelectorAll('[data-grow]').forEach(b => b.onclick = () => { location.hash = `grow/${b.dataset.grow}`; });
