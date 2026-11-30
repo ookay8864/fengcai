@@ -2753,17 +2753,12 @@ function kidEditor(k) {
     openSheet(`<h2 class="h2" style="margin-top:0">${k ? '編輯孩子' : '新增孩子'}</h2>
       <label class="lbl" for="kn">小名</label><input id="kn" class="inp" maxlength="8" placeholder="例如：小寶、豆豆" value="${esc(d.name)}">
       <p class="lbl">蜜蜂顏色</p><div class="kcolors">${Object.entries(KID_COLORS).map(([key, c]) => `<button data-kc="${key}" class="${d.color === key ? 'on' : ''}" style="--kc:${c.hex}" aria-label="${c.name}"><span class="kidbee">${beeSVG('')}</span><small>${c.name}</small></button>`).join('')}</div>
-      <p class="lbl">花園主題</p><div class="seg" role="group" aria-label="花園主題"><button data-kt="garden" class="${d.theme !== 'block' ? 'on' : ''}">花園小夥伴</button><button data-kt="block" class="${d.theme === 'block' ? 'on' : ''}">方塊冒險</button></div>
-      <p class="muted sm">每蓋一個章，就會遇到一個新夥伴。${d.theme === 'block' ? '方塊冒險：像素方塊世界和方塊夥伴。' : '花園小夥伴：原本的花園和小昆蟲夥伴。'}</p>
-      <p class="lbl">用哪支手機打卡</p><div class="seg" role="group" aria-label="用哪支手機"><button data-ka="small" class="${d.age !== 'big' ? 'on' : ''}">用爸媽的手機</button><button data-ka="big" class="${d.age === 'big' ? 'on' : ''}">用自己的手機</button></div>
-      <p class="muted sm">${d.age === 'big' ? '用自己的手機（或備用機）：碰他自己的吊飾打卡，打完再用 AirDrop 或微信傳回你的手機合併。' : '用爸媽的手機：按打卡首頁的 Logo 翻面就到他的頁面，打卡直接存在這支手機。'}每一站都可以拍 3 張照片、錄 1 段 10 秒影片、說 1 句 15 秒的話。</p>
-      <div class="row"><button class="btn main" id="ksave">${icon('check')}儲存</button>${k ? `<button class="btn danger sm" id="kdel">${icon('trash')}刪除</button>` : ''}<button class="btn sm" id="kx">取消</button></div>
-      ${k ? '<p class="muted sm">刪除只會拿掉這個孩子的設定；他蓋過的章和拍的照片都還在。</p>' : ''}`);
+      <p class="muted sm">顏色會用在月曆的圓點、成長照片外框、孩子頁的頭像。</p>
+      ${k && kidOn() ? `<div class="st-g" style="margin-top:12px"><a class="st-r" href="${esc(kidUrl(location.href.split('#')[0].split('?')[0].replace(/[^/]*$/, ''), k).replace('tap=1&', ''))}"><span class="st-t">打開${esc(k.name)}的打卡頁</span><span class="st-ch">›</span></a></div>` : ''}
+      <button class="btn main" id="ksave" style="width:100%;margin-top:16px">${icon('check')}儲存</button>
+      ${k ? `<div class="st-g" style="margin-top:12px"><button type="button" class="st-r st-red" id="kdel">刪除${esc(k.name)}的設定（章和照片會留著）</button></div>` : ''}`);
     $('#kn').oninput = e => { d.name = e.target.value; };
     sb.querySelectorAll('[data-kc]').forEach(b => b.onclick = () => { d.color = b.dataset.kc; draw(); });
-    sb.querySelectorAll('[data-ka]').forEach(b => b.onclick = () => { d.age = b.dataset.ka; draw(); });
-    sb.querySelectorAll('[data-kt]').forEach(b => b.onclick = () => { d.theme = b.dataset.kt; draw(); });
-    $('#kx').onclick = closeSheet;
     $('#ksave').onclick = async () => {
       if (!d.name.trim()) { toast('請填小名'); return; }
       const first = !k && !getKids().length;
@@ -2783,14 +2778,13 @@ function tabSec() {
   const t = getTabs(), full = t.length >= TAB_MAX;
   const cand = [...(kidsTabOn() ? ['kids'] : []), ...getRoutines().map(r => 'rt:' + r.id)].filter(x => !t.includes(x));
   const row = (x, i) => { const L = tabLabel(x); return `<div class="tb-row" data-tk="${esc(x)}"><span class="tb-n">${i + 3}</span><span class="tb-ic">${L.ic}</span><b>${esc(L.name)}</b><button type="button" class="tb-x" data-tbx="${esc(x)}" aria-label="從底部拿掉">✕</button><span class="tb-h" aria-label="按住拖拉換順序">⋮⋮</span></div>`; };
-  box.innerHTML = `<h2 class="h2">底部分頁</h2>
-    <p class="muted sm">打卡、足跡固定；另外最多放 ${TAB_MAX} 個（還可以放 ${TAB_MAX - t.length} 個）。按住右邊 ⋮⋮ 拖拉換順序。例行地點拿掉後會回到日常月曆下面。</p>
-    <div class="tb-list">
-      <div class="tb-row fix"><span class="tb-n">1</span><span class="tb-ic"><svg class="ic"><use href="./icons.svg#bee"/></svg></span><b>打卡</b><span class="tb-lock">固定</span></div>
-      <div class="tb-row fix"><span class="tb-n">2</span><span class="tb-ic"><svg class="ic"><use href="./icons.svg#feet"/></svg></span><b>足跡</b><span class="tb-lock">固定</span></div>
+  box.innerHTML = `<p class="st-h">底部分頁<span>打卡、足跡固定，另外最多 ${TAB_MAX} 個・按住 ⋮⋮ 拖拉</span></p>
+    <div class="st-g tb-list">
       <div id="tbdrag">${t.map(row).join('')}</div>
+      ${cand.map(x => { const L = tabLabel(x); return `<div class="tb-row add"><span class="tb-ic">${L.ic}</span><b>${esc(L.name)}</b><button type="button" class="st-cp" data-tba="${esc(x)}" ${full ? 'disabled' : ''}>＋ 加入</button></div>`; }).join('')}
+      ${!t.length && !cand.length ? '<div class="st-r"><span class="st-t"><small>有孩子或例行地點時，可以放到底部。</small></span></div>' : ''}
     </div>
-    ${cand.length ? `<p class="lbl" style="margin-top:14px">可以加入</p><div class="tb-list">${cand.map(x => { const L = tabLabel(x); return `<div class="tb-row add"><span class="tb-ic">${L.ic}</span><b>${esc(L.name)}</b><button type="button" class="btn sm" data-tba="${esc(x)}" ${full ? 'disabled' : ''}>＋ 加入</button></div>`; }).join('')}</div>${full ? '<p class="muted sm">底部已滿，先拿掉一個才能加入。</p>' : ''}` : ''}`;
+    ${cand.length && full ? '<p class="st-note">底部已滿，先按 ✕ 拿掉一個才能加入。</p>' : ''}`;
   const redo = () => { tabSec(); drawTabs('settings'); };
   box.querySelectorAll('[data-tbx]').forEach(b => b.onclick = () => { unpinTab(b.dataset.tbx); redo(); });
   box.querySelectorAll('[data-tba]').forEach(b => b.onclick = () => { const x = b.dataset.tba; if (getTabs().length >= TAB_MAX) return; setTabs([...rawTabs().filter(y => y !== x), x]); redo(); });
@@ -2817,127 +2811,114 @@ async function settings() {
   const base = location.href.split('#')[0].split('?')[0].replace(/[^/]*$/, '');
   const adultUrl = `${base}index.html?tap=1`, kidUrl0 = `${base}kid.html?tap=1`;
   let usage = '';
-  try { const e = await navigator.storage?.estimate?.(); if (e) usage = `已使用約 ${(e.usage / 1048576).toFixed(1)} MB`; } catch (e) {}
+  try { const e = await navigator.storage?.estimate?.(); if (e) usage = `已用 ${Math.round(e.usage / 1048576)} MB`; } catch (e) {}
   let persisted = false;
   try { persisted = await navigator.storage?.persisted?.(); } catch (e) {}
-  view.innerHTML = `<a class="back" href="#">${icon('back')}回到打卡</a>${topbar(false)}
-    <p class="sgrp">底部分頁</p>
-    <section class="sec" id="tabsec"></section>
-    <p class="sgrp">家人</p>
-    <section class="sec">
-      <h2 class="h2">家人與吊飾</h2>
-      <p class="muted sm">每個人一個吊飾網址，按「複製」再用「NFC Tools」App 寫進吊飾。</p>
-      <div class="kidlist"><div class="kidcard" style="--kc:var(--honey)"><span class="kidbee">${beeSVG('')}</span><div class="card-main"><b>我（大人）</b><small>碰了直接跳出打卡</small></div></div>
-        <div class="copyrow kidurl"><code>${esc(adultUrl)}</code><button class="btn sm" data-copy="${esc(adultUrl)}">複製</button></div></div>
-      <label class="switch"><span><b>孩子打卡</b><br><span class="muted sm">孩子有自己的打卡頁和吊飾；地圖可以分開看大人和孩子。關掉後只會隱藏，紀錄都還在。</span></span><input type="checkbox" id="kidm" ${kidOn() ? 'checked' : ''}></label>
-      <label class="switch"><span><b>孩子成長</b><br><span class="muted sm">記身高、體重、成長照片；孩子頁有成長相簿，每個月提醒一次。關掉後只會隱藏，紀錄都還在。</span></span><input type="checkbox" id="kgrow" ${growOn() ? 'checked' : ''}></label>
-      ${kidOn() || growOn() ? `<div class="kidlist">${getKids().map(k => `<div class="kidcard" style="--kc:${colorHex(k)}"><span class="kidbee">${beeSVG('')}</span><div class="card-main"><b>${esc(k.name)}</b><small>${k.theme === 'block' ? '方塊冒險' : '花園小夥伴'}</small></div><button class="btn sm" data-kedit="${esc(k.id)}">編輯</button></div>
-        ${kidOn() ? `<div class="seg kphone" role="group" aria-label="用哪支手機"><button data-kph="${esc(k.id)}:small" class="${k.age !== 'big' ? 'on' : ''}">用爸媽的手機</button><button data-kph="${esc(k.id)}:big" class="${k.age === 'big' ? 'on' : ''}">用自己的手機</button></div>
-        <p class="muted sm" style="margin:2px 0 4px">${k.age === 'big' ? '碰他自己的吊飾打卡，打完用 AirDrop／微信傳回來合併。' : '按打卡首頁 Logo 翻面就到他的頁面；也可以把下面的網址寫進他的吊飾。'}</p>
-        <div class="copyrow kidurl"><code>${esc(kidUrl(base, k))}</code><button class="btn sm" data-copy="${esc(kidUrl(base, k))}">複製</button><a class="btn sm" href="${esc(kidUrl(base, k).replace('tap=1&', ''))}">打開</a></div>` : ''}`).join('') || '<p class="muted sm">還沒有設定孩子。新增後，每個孩子會有自己的吊飾網址。</p>'}</div>
-      <div class="row"><button class="btn sm" id="kadd" ${getKids().length >= 3 ? 'disabled' : ''}>${icon('plus')}新增孩子</button>${getKids().length >= 3 ? '<span class="muted sm">目前最多 3 個孩子</span>' : ''}</div>
-      ${kidOn() ? '<p class="muted sm">用自己手機的孩子：用他的手機碰吊飾（或打開網址），之後再「加入主畫面」。以後換手機，只要改上面的選項，以前的資料不用搬。</p>' : ''}` : ''}
-    </section>
-    ${kidOn() && !getKids().length ? `<section class="sec"><h2 class="h2">孩子吊飾（還沒分是哪個孩子）</h2><div class="copyrow"><code>${esc(kidUrl0)}</code><button class="btn sm" data-copy="${esc(kidUrl0)}">複製</button></div></section>` : ''}
-    <section class="sec">
-      <h2 class="h2">例行地點</h2>
-      <p class="muted sm">健身房、補習班這類常去的地方。在那裡打一次卡，打開那一站按「🔁 設為例行」；之後人在附近打卡，打卡面板會直接選好那個地方，按一下就打完並自動歸類；附近別的地方（例如樓下餐廳）照常算日常。日常裡每個月收成一行，不會洗版。</p>
-      ${getRoutines().length ? `<div class="cards">${getRoutines().map(r => `<div class="card rt-card" style="align-items:center"><span class="rt-e">${rIcon(r)}</span><div class="card-main"><a class="card-t" href="#rt/${r.id}">${esc(r.name)} ›</a><small class="muted">${esc(cleanName(r.place))}・這個月 <b data-rtn="${r.id}">…</b> 次</small></div><button class="btn sm" data-rted="${r.id}">編輯</button><button class="icon-btn" data-rtdel="${r.id}" aria-label="取消例行">${icon('trash')}</button></div>`).join('')}</div>
-      <div class="row"><button class="btn sm" id="rtall">看全部例行打卡</button></div>` : '<p class="muted">還沒有例行地點。</p>'}
-      <div class="row"><button class="btn main sm" id="rtadd">${icon('plus')}新增例行地點</button></div>
-    </section>
-    <p class="sgrp">地圖</p>
-    <section class="sec">
-      <h2 class="h2">高德地圖（真實地圖、附近地點）</h2>
-      <p class="muted sm">在中國大陸使用：到高德開放平台建立「Web 端（JS API）」應用後，把 Key 和安全密鑰貼在這裡。只存在這支手機上。<br>沒填的話，或在台灣、港澳和國外，會自動用免費的開放地圖（OpenStreetMap）；大陸的地點資料高德比較齊全。</p>
-      <label class="lbl" for="ak">Key</label><input id="ak" class="inp" value="${esc(getSetting('amapKey'))}" autocomplete="off" autocapitalize="off" spellcheck="false">
-      <label class="lbl" for="as">安全密鑰</label><input id="as" class="inp" value="${esc(getSetting('amapSec'))}" autocomplete="off" autocapitalize="off" spellcheck="false">
-      <div class="row"><button class="btn main sm" id="saveKey">儲存</button><button class="btn sm" id="testKey">測試</button></div>
-      <p id="keyres" class="keyres" hidden></p>
-    </section>
-    <section class="sec">
-      <h2 class="h2">地圖樣式</h2>
-      <p class="muted sm">會用在採蜜地圖和一鍵短片。夜空在短片和明信片裡最明顯。</p>
-      ${styleSeg()}
-    </section>
-    <p class="sgrp">資料</p>
-    <section class="sec">
-      <h2 class="h2">備份</h2>
-      <p class="muted sm">資料只存在這支手機的 Safari 裡。${usage ? `${usage}${persisted ? '，已設定為不自動清除' : ''}。` : ''}</p>
-      <div class="bkinfo" id="bkinfo">讀取中…</div>
-      <div class="row"><button class="btn main sm" id="expnew">${icon('check')}備份新增的</button><button class="btn sm" id="expall">完整備份</button></div>
-      <div class="row"><label class="btn sm file">從備份還原<input type="file" id="imp" multiple></label>${kidOn() ? `<label class="btn sm file">${icon('honey')}加入孩子的打卡<input type="file" id="kimp"></label>` : ''}</div>
-      ${kidOn() ? '<p class="muted sm">「加入孩子的打卡」：孩子傳來的檔案或孩子手機的備份都可以。會放在「孩子」分頁，不跟你的旅行混在一起。<b>只會加進來，不會覆蓋你的資料。</b></p>' : ''}
-      <p class="muted sm">存的時候選「儲存到檔案」，放在 iCloud 雲碟的「蜂采備份」資料夾。還原時可以把資料夾裡的檔案一次全選。做過完整備份後，之前的小檔案就可以刪掉。</p>
-    </section>
-    <section class="sec">
-      <h2 class="h2">隱私與安全</h2>
-      <ul>
-        <li>目前所有照片、影片和聲音都只存在這支 iPhone 上，不會上傳到任何伺服器。</li>
-        <li>照片加入時會重新壓縮，照片裡隱藏的 GPS 等資訊會一併移除。</li>
-        <li>原始照片仍保留在你的 iPhone 相簿，蜂采只存一份較小的副本。</li>
-        <li>注意：清除 Safari 網站資料，或太久沒有打開蜂采，資料可能會被系統清掉，請記得備份。</li>
-      </ul>
-    </section>
-    <p class="sgrp">進階</p>
-    <section class="sec">
-      <h2 class="h2">試用</h2>
-      <label class="switch"><span><b>模擬模式</b><br><span class="muted sm">不用出門，用雲南的示範地點試玩打卡流程</span></span><input type="checkbox" id="demo" ${getSetting('demo') === '1' ? 'checked' : ''}></label>
-    </section>
-    <section class="sec"${kidOn() ? '' : ' hidden'}>
-      <h2 class="h2">自訂花園主題</h2>
-      <p class="muted sm">做好的主題會出現在孩子的「今天是什麼冒險？」選單裡。</p>
-      <div class="cards">${listCustom().map(t => `<div class="card" style="align-items:center">${themeIcon(t, 44)}<div class="card-main"><div class="card-t">${esc(t.name)}</div></div><button class="btn sm" data-ced="${esc(t.id)}">編輯</button><button class="icon-btn" data-cdel="${esc(t.id)}" aria-label="刪除主題">${icon('trash')}</button></div>`).join('') || '<p class="muted">還沒有自訂主題。</p>'}</div>
-      <div class="row"><button class="btn sm" id="cnew">${icon('plus')}新增自訂主題</button></div>
-    </section>
-    <section class="sec">
-      <h2 class="h2">危險區</h2>
-      <div class="row"><button class="btn danger sm" id="wipe">清除這支手機上的所有蜂采資料</button></div>
-      <p class="muted sm">蜂采 v${CONFIG.version}</p>
-    </section>`;
-  $('#cnew').onclick = async () => { if (await customEditor()) rerender(); };
-  view.querySelectorAll('[data-ced]').forEach(b => b.onclick = async () => { const t = listCustom().find(x => x.id === b.dataset.ced); if (t && await customEditor(t)) rerender(); });
-  view.querySelectorAll('[data-cdel]').forEach(b => b.onclick = async () => { if (await confirmDlg('刪除這個自訂主題？已經用這個主題的日子會變回預設草地。', '刪除')) { deleteCustom(b.dataset.cdel); rerender(); } });
-  view.querySelectorAll('[data-style]').forEach(b => b.onclick = () => { setSetting('mapStyle', b.dataset.style); view.querySelectorAll('[data-style]').forEach(x => x.classList.toggle('on', x === b)); toast(`地圖樣式：${b.textContent}`); });
-  if ($('#kadd')) $('#kadd').onclick = () => kidEditor(null);
+  const kids = getKids(), ck = kidOn(), kAv = k => `<span class="st-av" style="background:${colorHex(k)}">${esc([...k.name][0] || '?')}</span>`;
+  const urlRow = (ic, name, url) => `<div class="st-r">${ic}<span class="st-t st-tn">${name}</span><span class="st-url">${esc(url.replace(/^https?:\/\//, ''))}</span><button type="button" class="st-cp" data-copy="${esc(url)}">複製</button></div>`;
+  const chev = '<span class="st-ch">›</span>';
+  // v0.43.0 設定頁整理：一行一行的列表；兩個選項＝開關；網址一行＋複製；細節收進面板
+  view.innerHTML = `<a class="back" href="#">${icon('back')}回到打卡</a><h1 class="h1 st-title">設定</h1>
+    <p class="st-h">孩子</p>
+    <div class="st-g">
+      <label class="st-r"><span class="st-ic">🎫</span><span class="st-t">孩子打卡<small>孩子用吊飾蓋章、收集夥伴</small></span><input type="checkbox" class="st-sw" id="kidm" ${ck ? 'checked' : ''}></label>
+      <label class="st-r"><span class="st-ic">🌱</span><span class="st-t">孩子成長<small>身高體重、成長相簿、每月提醒</small></span><input type="checkbox" class="st-sw" id="kgrow" ${growOn() ? 'checked' : ''}></label>
+      ${ck || growOn() ? kids.map(k => `<div class="st-r"><button type="button" class="st-kid" data-kedit="${esc(k.id)}">${kAv(k)}<span class="st-t">${esc(k.name)}<small>${ck ? (k.age === 'big' ? '📱 用自己的手機' : '📱 和爸媽共用手機') : '改名字、顏色'} ›</small></span></button>${ck ? `<span class="st-v sm">自己的手機</span><input type="checkbox" class="st-sw" data-kown="${esc(k.id)}" aria-label="${esc(k.name)}用自己的手機" ${k.age === 'big' ? 'checked' : ''}>` : ''}</div>`).join('')
+        + `<button type="button" class="st-r st-add" id="kadd" ${kids.length >= 3 ? 'disabled' : ''}><span class="st-ic">＋</span><span class="st-t">新增孩子</span><span class="st-v">最多 3 個</span></button>` : ''}
+    </div>
+    ${ck && kids.some(k => k.age === 'big') ? '<p class="st-note">用自己手機的孩子：用他的手機碰吊飾（或打開網址），之後「加入主畫面」；打完卡用 AirDrop／微信傳回來，到下面「加入孩子的打卡」。</p>' : ''}
+    <p class="st-h">吊飾網址<span>複製後用「NFC Tools」寫進吊飾</span></p>
+    <div class="st-g">
+      ${urlRow('<span class="st-ic">🐝</span>', '我', adultUrl)}
+      ${ck ? (kids.length ? kids.map(k => urlRow(kAv(k), esc(k.name), kidUrl(base, k))).join('') : urlRow('<span class="st-ic">🍯</span>', '孩子', kidUrl0)) : ''}
+    </div>
+    <p class="st-h">例行地點</p>
+    <div class="st-g">
+      ${getRoutines().map(r => `<button type="button" class="st-r" data-rted="${r.id}"><span class="st-ic">${rIcon(r)}</span><span class="st-t">${esc(r.name)}<small>${[esc(cleanName(r.place || '')), rBody(r) ? '記錄身體數據' : ''].filter(Boolean).join('・')}</small></span><span class="st-v">本月 <b data-rtn="${r.id}">…</b> 次</span>${chev}</button>`).join('')}
+      ${getRoutines().length ? `<button type="button" class="st-r" id="rtall"><span class="st-ic">🔁</span><span class="st-t">看全部例行打卡</span>${chev}</button>` : ''}
+      <button type="button" class="st-r st-add" id="rtadd"><span class="st-ic">＋</span><span class="st-t">新增例行地點<small>健身房、補習班這類常去的地方</small></span></button>
+    </div>
+    <section id="tabsec"></section>
+    <p class="st-h">地圖</p>
+    <div class="st-g">
+      <button type="button" class="st-r" id="amaprow"><span class="st-ic">🗺</span><span class="st-t">高德地圖<small>大陸的真實地圖和附近地點</small></span><span class="st-v ${getSetting('amapKey') ? 'ok' : ''}">${getSetting('amapKey') ? '已設定 ✓' : '未設定'}</span>${chev}</button>
+      <div class="st-r"><span class="st-ic">🎨</span><span class="st-t">地圖樣式</span>${styleSeg()}</div>
+    </div>
+    <p class="st-h">資料與備份</p>
+    <div class="st-g">
+      <div class="st-r"><span class="st-ic">💾</span><span class="st-t">備份<small id="bkinfo">讀取中…</small></span>${usage ? `<span class="st-v">${usage}</span>` : ''}</div>
+      <div class="st-btns"><button class="btn main sm" id="expnew">${icon('check')}備份新增的</button><button class="btn sm" id="expall">完整備份</button></div>
+      <label class="st-r"><span class="st-ic">📂</span><span class="st-t">從備份還原<small>可以一次選好幾個檔案</small></span>${chev}<input type="file" id="imp" multiple hidden></label>
+      ${ck ? `<label class="st-r"><span class="st-ic">🍯</span><span class="st-t">加入孩子的打卡<small>孩子傳來的檔案，只會加進來，不會覆蓋</small></span>${chev}<input type="file" id="kimp" hidden></label>` : ''}
+      <button type="button" class="st-r" id="privrow"><span class="st-ic">🔒</span><span class="st-t">隱私與安全</span>${chev}</button>
+    </div>
+    <p class="st-note">備份時選「儲存到檔案」，放在 iCloud 雲碟的「蜂采備份」資料夾。${persisted ? '這支手機已設定不自動清除蜂采的資料。' : ''}</p>
+    <p class="st-h">進階</p>
+    <div class="st-g">
+      <label class="st-r"><span class="st-ic">🧪</span><span class="st-t">模擬模式<small>不用出門，用雲南的示範地點試玩打卡</small></span><input type="checkbox" class="st-sw" id="demo"></label>
+    </div>
+    ${CONFIG.feedbackHook ? `<p class="st-h">關於</p>
+    <div class="st-g">
+      <button type="button" class="st-r" id="fbrow"><span class="st-ic">💬</span><span class="st-t">意見回饋<small>想到什麼都可以告訴我們</small></span>${chev}</button>
+      <button type="button" class="st-r" id="fbstar"><span class="st-ic">⭐</span><span class="st-t">給蜂采評分</span><span class="st-v" style="color:var(--honey)">☆☆☆☆☆</span>${chev}</button>
+    </div>` : ''}
+    <div class="st-g" style="margin-top:22px"><button type="button" class="st-r st-red" id="wipe">清除這支手機上的所有蜂采資料</button></div>
+    <p class="st-ver">蜂采 v${CONFIG.version}</p>`;
+  // 孩子
+  $('#kidm').onchange = e => { setSetting('kidMode', e.target.checked ? 'on' : 'off'); toast(e.target.checked ? '已開啟孩子打卡' : '已關閉孩子打卡，紀錄都還在'); rerender(); };
+  $('#kgrow').onchange = e => { setSetting('kidGrow', e.target.checked ? 'on' : 'off'); toast(e.target.checked ? '已開啟孩子成長' : '已關閉孩子成長，紀錄都還在'); rerender(); };
   view.querySelectorAll('[data-kedit]').forEach(b => b.onclick = () => kidEditor(kidById(b.dataset.kedit)));
+  view.querySelectorAll('[data-kown]').forEach(b => b.onchange = () => { const kk = kidById(b.dataset.kown); if (kk) { upsertKid({ ...kk, age: b.checked ? 'big' : 'small' }); toast(b.checked ? `${kk.name}用自己的手機打卡` : `${kk.name}和爸媽共用手機`); rerender(); } });
+  if ($('#kadd')) $('#kadd').onclick = () => kidEditor(null);
+  view.querySelectorAll('[data-copy]').forEach(b => b.onclick = async () => { try { await navigator.clipboard.writeText(b.dataset.copy); toast('已複製'); } catch (e) { toast('無法複製，請長按網址手動複製'); } });
+  // 例行地點
   (async () => { const cs = await rtAll(), now = new Date(); view.querySelectorAll('[data-rtn]').forEach(el => { el.textContent = cs.filter(c => c.rt === el.dataset.rtn && new Date(c.ts).getMonth() === now.getMonth() && new Date(c.ts).getFullYear() === now.getFullYear()).length; }); })();
   if ($('#rtall')) $('#rtall').onclick = () => routineSheet(null, null);
   $('#rtadd').onclick = routinePickSheet;
-  tabSec();
   view.querySelectorAll('[data-rted]').forEach(b => b.onclick = () => {
     const r = getRoutines().find(x => x.id === b.dataset.rted); if (!r) return;
     const d = { name: r.name, e: r.e === '🔁' ? '' : r.e };
-    openSheet(`<h2 class="h2" style="margin-top:0">編輯例行地點</h2><label class="lbl">名字</label><input id="ren2" class="inp" maxlength="8" value="${esc(d.name)}">
+    openSheet(`<h2 class="h2" style="margin-top:0">${rIcon(r)} ${esc(r.name)}</h2><label class="lbl">名字</label><input id="ren2" class="inp" maxlength="8" value="${esc(d.name)}">
       <p class="lbl">圖示 <small class="muted">（不選＝蜂巢徽章）</small></p><div class="rt-icons">${ROUTINE_ICONS.map(e => `<button class="${d.e === e ? 'on' : ''}" data-ri="${e}">${e}</button>`).join('')}<button class="${!d.e ? 'on' : ''}" data-ri="">${rIcon({ name: d.name })}</button></div>
       <label class="switch" style="margin-top:14px"><span><b>記錄身體數據</b><br><span class="muted sm">打卡內頁可以填體重、體脂、腰圍，相簿裡有曲線，短片片尾可以放變化</span></span><input type="checkbox" id="rbd" ${rBody(r) ? 'checked' : ''}></label>
       <div id="rhw" ${rBody(r) ? '' : 'hidden'}><p class="lbl">我的身高（算 BMI 用，所有例行共用）</p><label class="gr-in"><input id="rhg" class="inp" type="number" inputmode="decimal" step="0.1" placeholder="例如 175" value="${esc(getSetting('myHgt', ''))}"><span>cm</span></label></div>
-      <div class="row"><button class="btn main" id="rsv">${icon('check')}儲存</button><button class="btn sm" id="rcx">取消</button></div>`);
+      <button class="btn main" id="rsv" style="width:100%;margin-top:16px">${icon('check')}儲存</button>
+      <div class="st-g" style="margin-top:12px"><button type="button" class="st-r st-red" id="rdel">取消例行「${esc(r.name)}」（打卡會回到日常，不會刪掉）</button></div>`);
     $('#rbd').onchange = e => { $('#rhw').hidden = !e.target.checked; };
     $('#ren2').oninput = e => { d.name = e.target.value; const h = sb.querySelector('[data-ri=""] .r-hex'); if (h) h.textContent = [...(d.name || '?')][0]; };
     sb.querySelectorAll('[data-ri]').forEach(x => x.onclick = () => { d.e = x.dataset.ri; sb.querySelectorAll('[data-ri]').forEach(y => y.classList.toggle('on', y === x)); });
-    $('#rcx').onclick = closeSheet;
     $('#rsv').onclick = async () => { if (!d.name.trim()) { toast('請填名字'); return; } updateRoutine({ ...r, name: d.name.trim().slice(0, 8), e: d.e, body: $('#rbd').checked }); const hg = numIn($('#rhg').value); setSetting('myHgt', hg ? String(hg) : getSetting('myHgt', '')); await closeSheet(); toast('已儲存'); };
+    $('#rdel').onclick = async () => {
+      if (!(await confirmDlg(`取消例行「${r.name}」？以前的打卡會回到一般日常（不會刪掉）。`, '取消例行', '不要'))) return;
+      for (const c of await rtAll()) if (c.rt === r.id) { delete c.rt; await store.saveCheckin(c); }
+      removeRoutine(r.id); unpinTab('rt:' + r.id); if (dailyRt === r.id) dailyRt = null;
+      await closeSheet(); toast(`已取消例行「${r.name}」`);
+    };
   });
-  view.querySelectorAll('[data-rtdel]').forEach(b => b.onclick = async () => { const r = getRoutines().find(x => x.id === b.dataset.rtdel); if (!r) return; if (!(await confirmDlg(`取消例行「${r.name}」？以前的打卡會回到一般日常（不會刪掉）。`, '取消例行', '不要'))) return; for (const c of await rtAll()) if (c.rt === r.id) { delete c.rt; await store.saveCheckin(c); } removeRoutine(r.id); toast('已取消'); rerender(); });
-  view.querySelectorAll('[data-kph]').forEach(b => b.onclick = () => { const [id, a] = b.dataset.kph.split(':'); const kk = kidById(id); if (kk && kk.age !== a) { upsertKid({ ...kk, age: a }); rerender(); } });
-  $('#kidm').onchange = e => { setSetting('kidMode', e.target.checked ? 'on' : 'off'); toast(e.target.checked ? '已開啟孩子打卡' : '已關閉孩子打卡，紀錄都還在'); rerender(); };
-  $('#kgrow').onchange = e => { setSetting('kidGrow', e.target.checked ? 'on' : 'off'); toast(e.target.checked ? '已開啟孩子成長' : '已關閉孩子成長，紀錄都還在'); rerender(); };
-  $('#demo').checked = isDemo();
-  $('#demo').onchange = e => { if (e.target.checked) setSetting('demo', '1'); else demoOff(); toast(e.target.checked ? '已開啟模擬模式' : '已關閉模擬模式'); };
-  view.querySelectorAll('[data-copy]').forEach(b => b.onclick = async () => { try { await navigator.clipboard.writeText(b.dataset.copy); toast('已複製'); } catch (e) { toast('無法複製，請長按網址手動複製'); } });
-  $('#saveKey').onclick = () => { setSetting('amapKey', $('#ak').value.trim()); setSetting('amapSec', $('#as').value.trim()); toast('已儲存，馬上重新載入'); setTimeout(() => location.reload(), 900); };
-  $('#testKey').onclick = async () => {
-    const box = $('#keyres');
-    if ($('#ak').value.trim() !== getSetting('amapKey') || $('#as').value.trim() !== getSetting('amapSec')) { box.hidden = false; box.className = 'keyres warn'; box.textContent = '你改了 Key 或安全密鑰，請先按「儲存」，重新載入後再按「測試」。'; return; }
-    box.hidden = false; box.className = 'keyres'; box.textContent = '測試中…';
-    const r = await testAMap();
-    box.className = 'keyres ' + (r.ok ? 'ok' : 'warn'); box.textContent = (r.ok ? '✓ ' : '✗ ') + r.msg;
+  tabSec();
+  // 地圖
+  view.querySelectorAll('[data-style]').forEach(b => b.onclick = () => { setSetting('mapStyle', b.dataset.style); view.querySelectorAll('[data-style]').forEach(x => x.classList.toggle('on', x === b)); toast(`地圖樣式：${b.textContent}`); });
+  $('#amaprow').onclick = () => {
+    openSheet(`<h2 class="h2" style="margin-top:0">🗺 高德地圖</h2>
+      <p class="muted sm" style="margin-top:0">在中國大陸使用：到高德開放平台建立「Web 端（JS API）」應用後，把 Key 和安全密鑰貼在這裡，只存在這支手機上。沒填的話，或在台灣、港澳和國外，會自動用免費的開放地圖（OpenStreetMap）。</p>
+      <label class="lbl" for="ak">Key</label><input id="ak" class="inp" value="${esc(getSetting('amapKey'))}" autocomplete="off" autocapitalize="off" spellcheck="false">
+      <label class="lbl" for="as">安全密鑰</label><input id="as" class="inp" value="${esc(getSetting('amapSec'))}" autocomplete="off" autocapitalize="off" spellcheck="false">
+      <div class="st-btns" style="padding:14px 0 0;border:0"><button class="btn main sm" id="saveKey">儲存</button><button class="btn sm" id="testKey">測試</button></div>
+      <p id="keyres" class="keyres" hidden></p>`);
+    $('#saveKey').onclick = () => { setSetting('amapKey', $('#ak').value.trim()); setSetting('amapSec', $('#as').value.trim()); toast('已儲存，馬上重新載入'); setTimeout(() => location.reload(), 900); };
+    $('#testKey').onclick = async () => {
+      const box = $('#keyres');
+      if ($('#ak').value.trim() !== getSetting('amapKey') || $('#as').value.trim() !== getSetting('amapSec')) { box.hidden = false; box.className = 'keyres warn'; box.textContent = '你改了 Key 或安全密鑰，請先按「儲存」，重新載入後再按「測試」。'; return; }
+      box.hidden = false; box.className = 'keyres'; box.textContent = '測試中…';
+      const r = await testAMap();
+      box.className = 'keyres ' + (r.ok ? 'ok' : 'warn'); box.textContent = (r.ok ? '✓ ' : '✗ ') + r.msg;
+    };
   };
+  // 資料與備份
   const drawBk = async () => {
     const b = await store.backupStatus(), el = $('#bkinfo'); if (!el) return;
-    const parts = [b.n.photo && `${b.n.photo} 張照片`, b.n.video && `${b.n.video} 段影片`, b.n.audio && `${b.n.audio} 段聲音`].filter(Boolean);
-    el.innerHTML = b.last ? `上次備份：<b>${fmtDate(b.last)}</b>${b.full ? `・上次完整備份：${fmtDate(b.full).replace(/ 週.$/, '')}` : ''}<br>${parts.length || b.checkins ? `之後新增了 ${[...parts, b.checkins && `${b.checkins} 次打卡`].filter(Boolean).join('、')}` : '之後沒有新增，已經是最新的'}` : '<b>還沒有備份過。</b>建議先做一次完整備份。';
+    const n = (b.n.photo || 0) + (b.n.video || 0) + (b.n.audio || 0);
+    el.textContent = b.last ? `上次 ${fmtDate(b.last).replace(/ 週.$/, '')}・${n || b.checkins ? `之後新增 ${[n && `${n} 個照片影片聲音`, b.checkins && `${b.checkins} 次打卡`].filter(Boolean).join('、')}` : '已經是最新的'}` : '還沒有備份過，建議先做一次完整備份';
   };
   drawBk();
   $('#expnew').onclick = async () => { if (await doBackup('new')) drawBk(); };
@@ -2960,10 +2941,47 @@ async function settings() {
     else toast(`已還原 ${t} 個旅程、${c} 次打卡、${m} 個照片影片聲音`);
     drawBk();
   };
+  $('#privrow').onclick = () => openSheet(`<h2 class="h2" style="margin-top:0">🔒 隱私與安全</h2><ul class="st-ul">
+      <li>所有照片、影片和聲音都只存在這支 iPhone 上，不會上傳到任何伺服器。</li>
+      <li>照片加入時會重新壓縮，照片裡隱藏的 GPS 等資訊會一併移除。</li>
+      <li>原始照片仍保留在你的 iPhone 相簿，蜂采只存一份較小的副本。</li>
+      <li>注意：清除 Safari 網站資料，或太久沒有打開蜂采，資料可能會被系統清掉，請記得備份。</li></ul>`);
+  // 進階
+  $('#demo').checked = isDemo();
+  $('#demo').onchange = e => { if (e.target.checked) setSetting('demo', '1'); else demoOff(); toast(e.target.checked ? '已開啟模擬模式' : '已關閉模擬模式'); };
+  // 關於
+  if ($('#fbrow')) $('#fbrow').onclick = () => feedbackSheet(false);
+  if ($('#fbstar')) $('#fbstar').onclick = () => feedbackSheet(true);
   $('#wipe').onclick = async () => {
     if (!(await confirmDlg('確定要清除所有旅程、打卡、照片和聲音？建議先匯出備份。此動作無法復原。', '全部清除'))) return;
     await store.clearAll(); try { localStorage.removeItem('fc-active'); } catch (e) {}
     toast('已清除'); location.hash = '';
+  };
+}
+// v0.43.0 意見回饋：送到企業微信群機器人（CONFIG.feedbackHook）；面板佔四分之三
+function feedbackSheet(starFirst) {
+  let stars = 0, kind = '建議';
+  openSheet(`<div class="fb"><h2 class="h2" style="margin-top:0">💬 意見回饋</h2>
+    <div class="fb-st" id="fbst">${[1, 2, 3, 4, 5].map(i => `<button type="button" data-fs="${i}" aria-label="${i} 顆星">☆</button>`).join('')}</div>
+    <p class="fb-sub">喜歡蜂采嗎？（可以不選）</p>
+    <div class="seg fb-kind">${['💡 建議', '🐞 問題', '❤️ 喜歡', '其他'].map((k, i) => `<button type="button" data-fk="${k.replace(/^\S+ /, '')}" class="${i ? '' : 'on'}">${k}</button>`).join('')}</div>
+    <textarea id="fbt" class="inp" rows="6" maxlength="1000" placeholder="想說什麼都可以…例如：希望可以把明信片印出來"></textarea>
+    <input id="fbc" class="inp" maxlength="80" placeholder="你的 Email 或微信（想要回覆再填）" style="margin-top:10px">
+    <label class="fb-ck"><input type="checkbox" id="fbi" checked>附上蜂采版本和手機型號（方便找問題）</label>
+    <button class="btn main" id="fbgo" style="width:100%">送出</button></div>`);
+  sheet.classList.add('gsheet');
+  const paint = () => sb.querySelectorAll('[data-fs]').forEach(b => { const on = +b.dataset.fs <= stars; b.textContent = on ? '★' : '☆'; b.classList.toggle('on', on); });
+  sb.querySelectorAll('[data-fs]').forEach(b => b.onclick = () => { stars = stars === +b.dataset.fs ? 0 : +b.dataset.fs; paint(); });
+  sb.querySelectorAll('[data-fk]').forEach(b => b.onclick = () => { kind = b.dataset.fk; sb.querySelectorAll('[data-fk]').forEach(x => x.classList.toggle('on', x === b)); });
+  if (!starFirst) setTimeout(() => $('#fbt')?.focus(), 300);
+  $('#fbgo').onclick = async () => {
+    const txt = $('#fbt').value.trim(), who = $('#fbc').value.trim();
+    if (!txt && !stars) { toast('打幾個字，或選幾顆星'); return; }
+    const info = $('#fbi').checked ? `\n> 蜂采 v${CONFIG.version}・${(navigator.userAgent.match(/\(([^)]+)\)/) || [])[1] || ''}` : '';
+    const md = `## 【蜂采回饋】${kind}${stars ? `　${'★'.repeat(stars)}${'☆'.repeat(5 - stars)}` : ''}\n${txt ? txt.replace(/</g, '＜') : '（只有評分）'}\n${who ? `\n聯絡：${who.replace(/</g, '＜')}` : ''}${info}`;
+    $('#fbgo').disabled = true;
+    try { await fetch(CONFIG.feedbackHook, { method: 'POST', mode: 'no-cors', body: JSON.stringify({ msgtype: 'markdown', markdown: { content: md } }) }); await closeSheet(); toast('已送出，謝謝你！'); }
+    catch (e) { $('#fbgo').disabled = false; toast('送不出去，請檢查網路再試一次'); }
   };
 }
 

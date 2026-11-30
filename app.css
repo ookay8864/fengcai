@@ -1777,3 +1777,55 @@ span.calym{cursor:default}
 .kmode-opt b{display:block;font-size:16px}
 .kmode-opt small{font-size:13px;color:var(--ink-soft,#8A7A66)}
 .kmode-opt:active{border-color:var(--honey,#E8A317);background:#FFF8E2}
+
+/* v0.43.0 設定頁整理：iPhone 設定風格的列表 */
+.st-title{margin:6px 2px 2px}
+.st-h{font-size:12.5px;font-weight:800;color:var(--ink-soft,#8A7A66);margin:18px 6px 6px;letter-spacing:.5px}
+.st-h span{font-weight:600;margin-left:8px;letter-spacing:0}
+.st-g{background:var(--card);border-radius:16px;overflow:hidden;box-shadow:0 1px 4px rgba(80,60,20,.06)}
+.st-r{display:flex;align-items:center;gap:11px;width:100%;min-height:52px;padding:8px 14px;border:0;border-top:1px solid #F0E6D0;background:none;font:inherit;color:var(--ink);text-align:left;text-decoration:none;cursor:pointer;box-sizing:border-box}
+.st-g>.st-r:first-child,.st-g>div:first-child>.st-r:first-child{border-top:0}
+.st-r:disabled{opacity:.45;cursor:default}
+.st-ic{width:30px;height:30px;border-radius:9px;background:#FFF1CC;display:grid;place-items:center;font-size:16px;flex:none}
+.st-ic .r-hex{font-size:14px}
+.st-av{width:30px;height:30px;border-radius:50%;color:#fff;font-weight:900;font-size:13.5px;display:grid;place-items:center;flex:none}
+.st-t{flex:1;min-width:0;font-size:15px;font-weight:700;line-height:1.3}
+.st-t small{display:block;font-size:12px;color:var(--ink-soft,#8A7A66);font-weight:600;margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.st-tn{flex:none;width:52px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.st-v{flex:none;color:var(--ink-soft,#8A7A66);font-size:13.5px;white-space:nowrap}
+.st-v.sm{font-size:12px}
+.st-v.ok{color:#2F8F55;font-weight:800}
+.st-ch{flex:none;color:#C9BBA0;font-size:20px;line-height:1}
+.st-url{flex:1;min-width:0;font-family:ui-monospace,Menlo,monospace;font-size:12px;color:var(--ink-soft,#8A7A66);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;background:#FAF5EA;border-radius:8px;padding:6px 8px}
+.st-cp{flex:none;border:0;background:none;font:800 14px var(--font);color:#B86E00;padding:6px 4px;cursor:pointer}
+.st-cp:disabled{opacity:.4}
+.st-add{color:#B86E00}
+.st-add .st-ic{background:none;color:#B86E00;font-size:22px}
+.st-add .st-t{font-weight:800}
+.st-kid{flex:1;min-width:0;display:flex;align-items:center;gap:11px;border:0;background:none;padding:0;font:inherit;color:inherit;text-align:left;cursor:pointer}
+.st-sw{appearance:none;-webkit-appearance:none;flex:none;width:50px;height:30px;border-radius:99px;background:#E4D9C2;position:relative;cursor:pointer;transition:background .2s;margin:0}
+.st-sw::after{content:"";position:absolute;top:3px;left:3px;width:24px;height:24px;border-radius:50%;background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.3);transition:transform .2s}
+.st-sw:checked{background:#34C759}
+.st-sw:checked::after{transform:translateX(20px)}
+.st-r .seg{flex:none;margin:0}
+.st-r .seg button{padding:6px 10px;font-size:13px}
+.st-btns{display:flex;gap:8px;padding:10px 14px 12px;border-top:1px solid #F0E6D0}
+.st-btns .btn{flex:1}
+.st-red{justify-content:center;color:#D2482F;font-weight:800;text-align:center}
+.st-note{font-size:12px;color:var(--ink-soft,#8A7A66);margin:6px 8px 0;line-height:1.5}
+.st-ver{text-align:center;font-size:12px;color:#B9AB93;margin:16px 0 8px}
+.st-ul{padding-left:20px;line-height:1.7;font-size:14px}
+#tabsec .tb-list{padding:0}
+#tabsec .tb-row{padding:10px 14px;border-top:1px solid #F0E6D0;background:none}
+#tabsec .st-g>#tbdrag>.tb-row:first-child{border-top:0}
+#tabsec #tbdrag:empty+.tb-row{border-top:0}
+#tabsec .tb-row.drag{background:var(--card)}
+/* 意見回饋 */
+.fb-st{display:flex;justify-content:center;gap:4px;margin:4px 0 0}
+.fb-st button{border:0;background:none;font-size:32px;color:#E8A317;padding:0 2px;cursor:pointer;line-height:1.1}
+.fb-sub{text-align:center;font-size:12.5px;color:var(--ink-soft,#8A7A66);margin:2px 0 10px}
+.fb-kind{display:flex;width:100%;margin:0 0 10px}
+.fb-kind button{flex:1}
+.fb #fbt{width:100%;resize:none;min-height:130px}
+.fb-ck{display:flex;align-items:center;gap:8px;font-size:12.5px;color:var(--ink-soft,#8A7A66);margin:10px 2px 12px}
+.fb-ck input{width:18px;height:18px;accent-color:#E8A317}
