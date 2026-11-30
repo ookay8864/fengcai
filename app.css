@@ -1731,3 +1731,16 @@ span.calym{cursor:default}
 .gr-card.b .gr-num{color:var(--ink-soft,#8A7A66);font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
 .gr-card.b .gr-ago{margin-left:auto;font-size:12px;color:var(--ink-soft,#8A7A66);white-space:nowrap;flex:none}
 .gr-card.b .gr-ago.late{color:#C0661A;font-weight:800}
+
+/* v0.39.2 成長：「🌱 成長」和孩子切換同一行（坐在細線上），每個孩子一行右邊 ＋ 記一次 */
+.gr-labrow{display:flex;align-items:flex-end;justify-content:space-between;gap:10px;margin:6px 0 0}
+.gr-labrow .seg.kp-who{margin:0 0 6px auto}
+.gr-lab{font-size:14px;font-weight:800;color:var(--ink-soft,#8A7A66);padding:0 2px 6px;white-space:nowrap}
+.gr-card.c{margin-top:0;padding:2px 2px}
+.gr-card.c .gr-row{display:flex;align-items:center;gap:6px;padding:0;border:0;cursor:default}
+.gr-card.c .gr-main{flex:1;min-width:0;display:flex;align-items:center;gap:8px;border:0;background:none;padding:7px 0;font:inherit;color:var(--ink);text-align:left;cursor:pointer}
+.gr-card.c .gr-av{width:26px;height:26px;font-size:12.5px}
+.gr-card.c .gr-nm{font-size:15px}
+.gr-card.c .gr-num{font-size:14px}
+.gr-card.c .gr-ago{font-size:13.5px}
+.gr-plus{flex:none;width:30px;height:30px;border-radius:50%;border:0;background:var(--honey,#E8A317);color:#fff;font:900 18px/1 var(--font);display:grid;place-items:center;cursor:pointer;box-shadow:0 1px 3px rgba(184,110,0,.3)}

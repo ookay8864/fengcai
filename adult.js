@@ -2056,13 +2056,13 @@ async function growCardHTML(kids) {
   for (const k of kids) {
     const L = await store.listCheckins(growId(k)), last = L[L.length - 1], lh = lastOf(L, 'hgt'), lw = lastOf(L, 'wgt');
     const nums = [lh ? `${lh.hgt} cm` : '', lw ? `${lw.wgt} kg` : ''].filter(Boolean).join('・'), ago = last ? daysAgo(last.ts) : 0;
-    rows.push(`<button class="gr-row" data-grow="${esc(k.id)}" style="--kc:${colorHex(k)}"><span class="gr-av">${esc([...k.name][0] || '?')}</span><b class="gr-nm">${esc(k.name)}</b><span class="gr-num">${nums}</span><span class="gr-ago${last && ago > 30 ? ' late' : ''}">${last ? (ago ? `${ago} 天前` : '今天') : '還沒記'} ›</span></button>`);
+    rows.push(`<div class="gr-row" style="--kc:${colorHex(k)}"><button type="button" class="gr-main" data-grow="${esc(k.id)}"><span class="gr-av">${esc([...k.name][0] || '?')}</span><b class="gr-nm">${esc(k.name)}</b><span class="gr-num">${nums}</span><span class="gr-ago${last && ago > 30 ? ' late' : ''}">${last ? (ago ? `${ago} 天前` : '今天') : '還沒記'} ›</span></button><button type="button" class="gr-plus" data-gadd="${esc(k.id)}" aria-label="幫${esc(k.name)}記一次成長">＋</button></div>`);
   }
-  return `<section class="gr-card b"><div class="gr-h"><b>🌱 成長</b><button type="button" class="linkbtn" id="growadd">＋ 記一次</button></div>${rows.join('')}</section>`;
+  return `<section class="gr-card b c">${rows.join('')}</section>`;
 }
 function bindGrowCard() {
   view.querySelectorAll('[data-grow]').forEach(b => b.onclick = () => { location.hash = `grow/${b.dataset.grow}`; });
-  const a = $('#growadd'); if (a) a.onclick = () => { const sel = getSetting('kidsSel2', 'all'); growSheet(sel !== 'all' ? sel : getKids()[0]?.id); };
+  view.querySelectorAll('[data-gadd]').forEach(b => b.onclick = () => growSheet(b.dataset.gadd));
 }
 async function growAlbum(kidId) {
   const k = getKids().find(x => x.id === kidId);
@@ -2222,7 +2222,7 @@ async function kidsView() {
   const legend = all ? kids.map(k => `<span><i class="lg2"><i class="cdot" style="background:${colorHex(k)}"></i></i>${esc(k.name)}</span>`).join('') : `<span><i class="lg2"><i class="cdot" style="background:${col}"></i></i>有打卡</span>`;
   view.innerHTML = `<div class="kidpage" style="--kc:${col}">
     <div class="row between" style="margin-top:4px"><h1 class="h1 kp-h1" style="margin:0">${beeI('h')}${title}</h1><span class="topright"><a class="topsearch" href="#map/all-kid" aria-label="孩子的足跡地圖">${icon('map')}</a><button class="topsearch" id="kdsrch" aria-label="搜尋孩子的打卡">${icon('search')}</button></span></div>
-    ${kids.length > 1 ? `<div class="seg kp-who" role="group" aria-label="看哪個孩子"><button data-kid="all" class="${all ? 'on' : ''}" style="--kc:var(--honey-deep)">全部</button>${kids.map(k => `<button data-kid="${esc(k.id)}" class="${!all && k.id === one.id ? 'on' : ''}" style="--kc:${colorHex(k)}">${esc(k.name)}</button>`).join('')}</div>` : ''}
+    <div class="gr-labrow"><span class="gr-lab">🌱 成長</span>${kids.length > 1 ? `<div class="seg kp-who" role="group" aria-label="看哪個孩子"><button data-kid="all" class="${all ? 'on' : ''}" style="--kc:var(--honey-deep)">全部</button>${kids.map(k => `<button data-kid="${esc(k.id)}" class="${!all && k.id === one.id ? 'on' : ''}" style="--kc:${colorHex(k)}">${esc(k.name)}</button>`).join('')}</div>` : ''}</div>
     <div class="srchbar" id="ksearchbar" hidden><span>${icon('search')}</span><input id="kq" type="search" placeholder="搜尋孩子的地點或備註" autocomplete="off"><button class="linkbtn" id="kqx">取消</button></div>
     <div id="ksearchres"></div>
     <div id="kmain">
