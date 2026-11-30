@@ -1579,3 +1579,34 @@ span.calym{cursor:default}
 .rt-add{margin-top:8px;padding:5px 12px;border-radius:16px;border:1.5px dashed var(--honey,#F5A623);background:transparent;color:var(--honey-deep,#B86E00);font:700 13px var(--font)}
 .kp-au{width:auto;height:30px;border-radius:15px;padding:0 10px;gap:3px;display:inline-flex;align-items:center;font:800 12.5px var(--font-num,var(--font));color:var(--honey-deep,#B86E00);background:#FFE9A8}
 .kp-au .ic{width:12px;height:12px}
+
+/* ===== v0.35.0 足跡（旅行包＋日常合一頁） ===== */
+.ft-seg{display:flex;margin:2px 0 12px auto;width:fit-content;background:#F1E6CC;border-radius:14px;padding:3px}
+.ft-seg a{padding:7px 14px;border-radius:11px;font:700 14px var(--font);color:var(--muted,#8a7a60);text-decoration:none}
+.ft-seg a.on{background:#fff;color:var(--honey-deep,#B86E00);box-shadow:0 1px 3px #0001}
+.ft-day{padding:8px 12px}
+.ft-ph{display:grid;gap:3px;border-radius:10px;overflow:hidden;margin-bottom:6px;height:90px}
+.ft-ph.n1{grid-template-columns:1fr}.ft-ph.n2{grid-template-columns:1fr 1fr}.ft-ph.n3{grid-template-columns:2fr 1fr 1fr}
+.ft-ph a{position:relative;display:block}.ft-ph img{width:100%;height:100%;object-fit:cover;display:block}
+.ft-l{display:flex;gap:8px;flex:1;min-width:0;text-decoration:none;color:inherit}
+.ft-trip{flex:1;min-width:0;display:block;border-radius:var(--radius-lg,18px);overflow:hidden;background:var(--card);box-shadow:var(--shadow);text-decoration:none;color:inherit}
+.ft-cv{position:relative;height:120px;background:linear-gradient(135deg,#7fb6e0,#e9c27b)}
+.ft-cv img{width:100%;height:100%;object-fit:cover;display:block}
+.ft-cv::after{content:"";position:absolute;inset:0;background:linear-gradient(transparent 45%,rgba(0,0,0,.45))}
+.ft-cv b{position:absolute;left:12px;bottom:10px;z-index:1;color:#fff;font:900 17px var(--font);text-shadow:0 1px 4px #0006}
+.ft-tag{position:absolute;right:10px;top:10px;z-index:1;background:#fff;color:var(--honey-deep,#B86E00);border-radius:8px;padding:2px 8px;font:800 11px var(--font)}
+.ft-tb{display:flex;align-items:center;gap:8px;padding:9px 12px;font-size:12.5px;color:var(--muted,#8a7a60)}
+.ft-tb em{font-style:normal;margin-left:auto;color:var(--honey-deep,#B86E00);font-weight:800}
+/* 錄音、影片按鈕：同一個形狀，細黑框；錄音透明底、影片在照片上淡白底 */
+.vbadge,.dc-tile .vbadge{height:24px;padding:0 9px;gap:3px;border-radius:12px;background:rgba(255,255,255,.88)!important;color:#3a2a10!important;border:1px solid #3a2a10;font:700 12px var(--font-num,var(--font))}
+.vbadge .ic{width:11px;height:11px}
+.vchip{height:24px;padding:0 9px;gap:3px;border-radius:12px;border:1px solid #3a2a10;background:transparent;color:#3a2a10;font:700 12px var(--font-num,var(--font))}
+.vchip .ic{width:13px;height:13px}
+.vchip.playing{background:#3a2a10;color:#fff}
+.kp-au{height:24px;padding:0 9px;gap:3px;border-radius:12px;border:1px solid #3a2a10!important;background:transparent!important;color:#3a2a10!important;font:700 12px var(--font-num,var(--font))}
+.kp-au .ic{width:13px;height:13px}
+/* v0.35.0 加到例行（旅行中也算） */
+.rt-pick2{display:flex;flex-wrap:wrap;gap:8px;margin:6px 0}
+.rt-pick2 button{display:inline-flex;align-items:center;gap:4px;border:1.5px solid var(--line,#eadfc8);background:#fff;border-radius:18px;padding:7px 14px;font:700 14px var(--font)}
+.rt-pick2 button.on{border-color:#F5A623;background:#FFE9A8}
+.tn-rt{margin-left:6px;font-size:14px}
