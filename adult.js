@@ -11,7 +11,7 @@ import { makeVideo, estimate, canMakeVideo, selectVisuals, layoutItems, stopDura
 import { TRACKS, renderMusic } from './music.js';
 import { $, esc, toast, confirmDlg, inputDlg, fmtTime, fmtDate, dayKey, uid, icon } from './ui.js';
 import { loadBee, beeSVG } from './bee.js';
-import { makeGrowthVideo } from './growth.js?v=0.45.0'; // 加版本號：避免手機用到快取的舊版（只有這裡引用 growth.js）
+import { makeGrowthVideo } from './growth.js?v=0.46.0'; // 加版本號：避免手機用到快取的舊版（只有這裡引用 growth.js）
 import { ROUTINE_ICONS, rIcon, ROUTINE_KINDS, ROUTINE_R, getRoutines, addRoutine, updateRoutine, removeRoutine, matchRoutine, routineOf, nearRoutine } from './routines.js';
 import { themeOfKid, buddyList, buddySVG, buddyName, BUDDY_THEMES } from './buddies.js';
 import { kidHead, planMerge, applyMerge, findStrays, moveStrays, kidData, myStopsOn, copyToMine, addBees } from './kidsync.js';
@@ -543,26 +543,99 @@ async function allView() {
   const vis = {}, auds = {}, allAud = [];
   for (const c of dcs) { const ms = await store.listMedia(c.id); vis[c.id] = ms.filter(m => m.kind !== 'audio' && (m.thumb || m.kind === 'photo') && m.by !== 'kid'); auds[c.id] = ms.filter(m => m.kind === 'audio' && m.by !== 'kid'); allAud.push(...auds[c.id]); }
   const days = {}; dcs.forEach(c => { const k = dayKey(c.ts); (days[k] = days[k] || { k, ts: c.ts, cs: [] }).cs.push(c); });
-  const items = [...Object.values(days).map(d => ({ kind: 'd', ts: d.cs[0].ts, d })), ...tinfo.map(x => ({ kind: 't', ts: x.from, x }))].sort((a, b) => b.ts - a.ts);
+  // v0.46.0 時光蜂巢：打開的紀錄也放進時間軸；月曆上開啟那天有小六角
+  const capsOpened = await openedCapsules(), capDays = await capsuleDays();
+  const items = [...Object.values(days).map(d => ({ kind: 'd', ts: d.cs[0].ts, d })), ...tinfo.map(x => ({ kind: 't', ts: x.from, x })), ...capsOpened.map(c => ({ kind: 'c', ts: c.openedAt, c }))].sort((a, b) => b.ts - a.ts);
+  // 每一天有什麼：旅行（底線）、日常（小點）、時光蜂巢（小六角）
+  const marks = {}, mk = k => marks[k] || (marks[k] = { trip: null, tc: 0, daily: false, cap: 0 });
+  [...tinfo].sort((p, q) => p.from - q.from).forEach((x, i) => {
+    for (const d = new Date(x.from); d.getTime() <= x.to; d.setDate(d.getDate() + 1)) { const o = mk(dayKey(d.getTime())); if (!o.trip) { o.trip = x.t.id; o.tc = x.t.kind === 'biz' ? 'b' : i % 3; } }
+  });
+  Object.keys(days).forEach(k => { mk(k).daily = true; });
+  Object.entries(capDays).forEach(([k, n]) => { mk(k).cap = +n || 1; });
+  capsOpened.forEach(c => { mk(dayKey(c.openedAt)).cap++; });
+  if (!allYM) { const d = new Date(); allYM = [d.getFullYear(), d.getMonth()]; }
   const months = [];
   items.forEach(e => { const dt = new Date(e.ts), mk = `${dt.getFullYear()}-${dt.getMonth()}`; let m = months[months.length - 1]; if (!m || m.mk !== mk) months.push(m = { mk, y: dt.getFullYear(), m: dt.getMonth(), items: [] }); m.items.push(e); });
   const wk = t => `週${'日一二三四五六'[new Date(t).getDay()]}`;
   const dayCard = d => {
     const ph = d.cs.flatMap(c => vis[c.id]).slice(0, 3);
-    return `<div class="tl-row"><div class="tl-date"><b>${new Date(d.ts).getDate()}</b><span>${wk(d.ts)}</span></div><div class="tl-daycard ft-day">
+    return `<div class="tl-row" data-dk="${d.k}" data-q="${esc(norm(d.cs.map(c => c.placeName + ' ' + (c.note || '')).join(' ')))}"><div class="tl-date"><b>${new Date(d.ts).getDate()}</b><span>${wk(d.ts)}</span></div><div class="tl-daycard ft-day">
       ${ph.length ? `<div class="ft-ph n${ph.length}">${ph.map(m => `<a href="#c/${d.cs.find(c => vis[c.id].includes(m)).id}"><img src="${ou(m.thumb || m.blob)}" alt="" loading="lazy"${fpos(m)}>${vb(m)}</a>`).join('')}</div>` : ''}
       ${d.cs.map(c => `<div class="dtl-row"><a class="ft-l" href="#c/${c.id}"><span class="dtl-t">${fmtTime(c.ts)}</span><span class="dtl-n">${esc(cleanName(c.placeName))}</span></a>${auds[c.id].slice(0, 1).map(vchip).join('')}</div>`).join('')}</div></div>`;
   };
   const md = t => { const d = new Date(t); return `${d.getMonth() + 1}/${d.getDate()}`; };
-  const tripCard = x => `<div class="tl-row"><div class="tl-date"><b>${new Date(x.from).getDate()}</b><span>${x.days > 1 ? `–${new Date(x.to).getDate()}` : wk(x.from)}</span></div>
-    <a class="ft-trip" href="#trip/${x.t.id}"><div class="ft-cv">${x.cover ? `<img src="${ou(x.cover.thumb || x.cover.blob)}" alt=""${fpos(x.cover)}>` : ''}<span class="ft-tag">${x.t.kind === 'biz' ? '💼 出差' : '🧳 旅行'}</span><b>${esc(x.t.name)}${x.days > 1 ? ` ${x.days} 天` : ''}</b></div>
+  // 旅行卡的顏色跟那趟明信片的配色一樣；還沒做明信片＝淺灰
+  const tcol = t => { const p = palOfTrip(t); return p === 'gray' ? '--tc:#B9B2A2;--tc2:#E8E2D3' : `--tc:var(--pc-${p}-accent);--tc2:var(--pc-${p}-chip)`; };
+  const tripCard = x => `<div class="tl-row" data-tid="${x.t.id}" data-q="${esc(norm(x.t.name + ' ' + x.cs.map(c => c.placeName).join(' ')))}"><div class="tl-date"><b>${new Date(x.from).getDate()}</b><span>${x.days > 1 ? `–${new Date(x.to).getDate()}` : wk(x.from)}</span></div>
+    <a class="ft-trip" style="${tcol(x.t)}" href="#trip/${x.t.id}"><div class="ft-cv">${x.cover ? `<img src="${ou(x.cover.thumb || x.cover.blob)}" alt=""${fpos(x.cover)}>` : ''}<span class="ft-tag">${x.t.kind === 'biz' ? '💼 出差' : '🧳 旅行'}</span><b>${esc(x.t.name)}${x.days > 1 ? ` ${x.days} 天` : ''}</b></div>
     <div class="ft-tb"><span>${md(x.from)}${x.days > 1 ? ` – ${md(x.to)}` : ''}・${x.cs.length} 站・${x.nph} 張照片</span><em>看這趟 ›</em></div></a></div>`;
-  view.innerHTML = `<div class="row between" style="margin-top:4px"><h1 class="h1" style="margin:0">我的足跡</h1></div>
+  const hasBiz = tinfo.some(x => x.t.kind === 'biz');
+  view.innerHTML = `<div class="row between" style="margin-top:4px"><h1 class="h1" style="margin:0">我的足跡</h1><span class="topright"><a class="topsearch" href="#map/all-foot" aria-label="全部足跡地圖">${icon('map')}</a><button class="topsearch" id="asrch" aria-label="搜尋足跡">${icon('search')}</button></span></div>
+    <div class="srchbar" id="asb" hidden><span>${icon('search')}</span><input id="aq" type="search" placeholder="搜尋旅行名稱、地名或備註，例如：雲南、火鍋" autocomplete="off"><button class="linkbtn" id="aqx">取消</button></div>
+    <p class="muted sm" id="aqnone" hidden>找不到符合的足跡</p>
+    <section class="calbox">
+      <div class="calhead c3"><span class="calsp"></span><span class="calmid"><button class="calnav" data-mv="-1" aria-label="上個月">${icon('back')}</button><button class="calym" id="calym" aria-label="選擇年月"></button><button class="calnav nx" data-mv="1" aria-label="下個月">${icon('back')}</button></span><span class="calsp"></span></div>
+      <div class="calgrid wk">${WKS.map(w => `<span>${w}</span>`).join('')}</div>
+      <div class="calgrid c2" id="calgrid"></div>
+      <div class="callegend c2"><span><i class="lg2"><i class="cdot"></i></i>日常</span><span><i class="lg2"><i class="chl c0 s e"></i></i>旅行</span>${hasBiz ? '<span><i class="lg2"><i class="chl cb s e"></i></i>出差</span>' : ''}<span><i class="lg2"><i class="chx"></i></i>時光蜂巢</span><span><i class="lg2 ring"></i>今天</span><button class="linkbtn" id="caltoday">回到本月</button></div>
+    </section>
     ${months.length ? `<div id="alist" class="mo-list">${months.map((mo, i) => {
-      const nt = mo.items.filter(e => e.kind === 't').length, nd = mo.items.filter(e => e.kind === 'd').length;
-      return moSec('all', mo, i === 0, [nt ? `${nt} 趟旅行` : '', nd ? `${nd} 天日常` : ''].filter(Boolean).join('・'), mo.items.map(e => e.kind === 't' ? tripCard(e.x) : dayCard(e.d)).join(''));
+      const nt = mo.items.filter(e => e.kind === 't').length, nd = mo.items.filter(e => e.kind === 'd').length, nc = mo.items.filter(e => e.kind === 'c').length;
+      return moSec('all', mo, i === 0, [nt ? `${nt} 趟旅行` : '', nd ? `${nd} 天日常` : '', nc ? `${nc} 格時光蜂巢` : ''].filter(Boolean).join('・'), mo.items.map(e => e.kind === 't' ? tripCard(e.x) : e.kind === 'c' ? entryHTML({ kind: 'cap', ts: e.ts, c: e.c }) : dayCard(e.d)).join(''));
     }).join('')}</div>` : '<p class="empty">還沒有足跡。到「打卡」碰一下吊飾，第一朵花就會開在這裡。</p>'}`;
-  if ($('#alist')) { bindMonths($('#alist')); bindVchips($('#alist'), allAud); }
+  if ($('#alist')) { bindMonths($('#alist')); bindVchips($('#alist'), allAud); fillMemThumbs(view, capsOpened); view.querySelectorAll('.tl-capcard [data-cap]').forEach(b => b.onclick = () => viewCapsule(b.dataset.cap)); }
+  // 月曆（和旅行、日常同一個樣子）：點日子＝打開那個月、捲到那一天或那一趟的卡片
+  const drawCal = () => {
+    const [y, m] = allYM, first = new Date(y, m, 1).getDay(), n = new Date(y, m + 1, 0).getDate(), today = dayKey(Date.now());
+    $('#calym').innerHTML = `${y} 年 ${m + 1} 月${icon('back', 'dn')}`;
+    let h = '<span></span>'.repeat(first);
+    const K = d => `${y}-${m + 1}-${d}`;
+    for (let d = 1; d <= n; d++) {
+      const k = K(d), o = marks[k], col = (first + d - 1) % 7;
+      let hl = '';
+      if (o?.trip) {
+        const prev = d > 1 && col !== 0 && marks[K(d - 1)]?.trip === o.trip, next = d < n && col !== 6 && marks[K(d + 1)]?.trip === o.trip;
+        hl = `<i class="chl c${o.tc}${prev ? '' : ' s'}${next ? '' : ' e'}"></i>`;
+      }
+      const cap = o?.cap ? (o.cap > 1 ? '<i class="chx two1"></i><i class="chx two2"></i>' : '<i class="chx"></i>') : '';
+      h += `<button class="cd2${o ? ' on' : ''}${k === today ? ' today' : ''}" data-dk="${k}" ${o ? '' : 'tabindex="-1"'} aria-label="${m + 1}月${d}日">${hl}${cap}<span class="cn">${d}</span>${o?.daily ? '<i class="cdot"></i>' : ''}</button>`;
+    }
+    $('#calgrid').innerHTML = h;
+    $('#calgrid').querySelectorAll('.cd2').forEach(b => b.onclick = () => { if (marks[b.dataset.dk]) { $('#calgrid').querySelectorAll('.cd2.sel').forEach(x => x.classList.remove('sel')); b.classList.add('sel'); } goDay(b.dataset.dk); });
+  };
+  const goDay = k => {
+    const o = marks[k];
+    if (!o) { toast('這天沒有紀錄'); return; }
+    const L = view.querySelector('#alist');
+    const row = L && (o.trip ? L.querySelector(`.tl-row[data-tid="${o.trip}"]`) : o.daily ? L.querySelector(`.tl-row[data-dk="${k}"]:not(.tl-caprow)`) : L.querySelector(`.tl-caprow[data-dk="${k}"]`));
+    if (row) { revealFlash(row, row.querySelector('.ft-trip,.tl-daycard,.tl-capcard') || row); return; }
+    if (o.cap) location.hash = 'hive'; // 還沒到期的蜂巢沒有卡，去時光蜂巢看
+  };
+  const move = k => { let [y, m] = allYM; m += k; if (m < 0) { m = 11; y--; } if (m > 11) { m = 0; y++; } allYM = [y, m]; drawCal(); };
+  view.querySelectorAll('[data-mv]').forEach(b => b.onclick = () => move(+b.dataset.mv));
+  $('#caltoday').onclick = () => { const d = new Date(); allYM = [d.getFullYear(), d.getMonth()]; drawCal(); };
+  $('#calym').onclick = async () => { const keys = Object.keys(marks); const pick = await ymPicker(allYM, keys.map(k => +k.split('-')[0]), keys); if (pick) { allYM = pick; drawCal(); } };
+  let sx = null; const cb = view.querySelector('.calbox');
+  cb.addEventListener('touchstart', e => { sx = e.touches[0].clientX; }, { passive: true });
+  cb.addEventListener('touchend', e => { if (sx == null) return; const dx = e.changedTouches[0].clientX - sx; sx = null; if (Math.abs(dx) > 50) move(dx < 0 ? 1 : -1); });
+  drawCal();
+  // 搜尋：旅行名稱、地名、備註一次找全部（搜尋時月曆先收起，月份全部展開）
+  const doSearch = q => {
+    q = norm(q.trim());
+    view.querySelector('.calbox').hidden = !!q;
+    view.classList.toggle('mo-searching', !!q);
+    let any = false;
+    view.querySelectorAll('#alist .tl-sec').forEach(sec => {
+      let vis = 0;
+      sec.querySelectorAll('.tl-row').forEach(row => { const ok = !q || (row.dataset.q != null && row.dataset.q.includes(q)); row.hidden = !ok; if (ok) vis++; });
+      sec.hidden = !vis; if (vis) any = true;
+    });
+    $('#aqnone').hidden = !q || any;
+  };
+  $('#asrch').onclick = () => { const bar = $('#asb'); bar.hidden = !bar.hidden; if (!bar.hidden) $('#aq').focus(); else { $('#aq').value = ''; doSearch(''); } };
+  $('#aq').oninput = e => doSearch(e.target.value);
+  $('#aqx').onclick = () => { $('#aq').value = ''; doSearch(''); $('#asb').hidden = true; };
 }
 // ---------- 例行地點（v0.31.0） ----------
 // 每個月：例行打卡的次數，例如「健身 12 次・補習 8 次」
@@ -1105,6 +1178,7 @@ async function fillPostcard(el, tripId) {
 
 // ---------- 旅行包：月曆＋時間軸 ----------
 let calYM = null;            // 月曆正在看的 [年, 月(0-11)]
+let allYM = null;            // v0.46.0 「全部」月曆正在看的 [年, 月]
 const openNodes = new Set(); // 時間軸上拉開的旅行包
 const WKS = ['日', '一', '二', '三', '四', '五', '六'];
 const md = ts => { const d = new Date(ts); return `${d.getMonth() + 1}/${d.getDate()}`; };
@@ -1573,12 +1647,12 @@ function footStats(cs, kind, nTrips = 0) {
   const places = mergeDaily(cs, 100, true);
   // 公里：同一趟（日常是同一天）裡，依時間一站接一站的直線距離加起來
   const seg = {};
-  cs.filter(c => c.lat != null).forEach(c => { const k = kind === 'daily' ? dayKey(c.ts) : c.tripId; (seg[k] = seg[k] || []).push(c); });
+  cs.filter(c => c.lat != null).forEach(c => { const k = kind === 'daily' || (kind === 'foot' && isDailyC(c)) ? dayKey(c.ts) : c.tripId; (seg[k] = seg[k] || []).push(c); });
   let m = 0;
   Object.values(seg).forEach(L => { L.sort((a, b) => a.ts - b.ts); for (let i = 1; i < L.length; i++) m += distM(L[i - 1], L[i]); });
   const km = m / 1000, kmTxt = km < 10 ? km.toFixed(1) : Math.round(km).toLocaleString();
   const together = places.filter(p => isKid(p) && isAdult(p)).length;
-  const tiles = [...(kind === 'trips' ? [[nTrips, '趟旅程']] : []), [places.length, '個地方'], ['…', '個城市', 'id="stcity"'], [kmTxt, '公里<small class="fkm">直線距離</small>']];
+  const tiles = [...(kind === 'trips' || kind === 'foot' ? [[nTrips, '趟旅程']] : []), [places.length, '個地方'], ['…', '個城市', 'id="stcity"'], [kmTxt, '公里<small class="fkm">直線距離</small>']];
   const top = kind === 'daily' ? places.filter(p => p.lat != null).sort((a, b) => (b._n || 1) - (a._n || 1) || b.ts - a.ts).slice(0, 3) : [];
   return `<div class="stats fstats" style="grid-template-columns:repeat(${tiles.length},minmax(0,1fr))">${tiles.map(([n, l, a]) => `<div><b ${a || ''}>${n}</b>${l}</div>`).join('')}</div>
     ${together ? `<p class="ftog">${mkIcon({ adult: true, kid: true }, 30)}<span>孩子也一起去的地方 <b>${together}</b> 個</span></p>` : ''}
@@ -1643,20 +1717,50 @@ async function mapView(id) {
   // ---- 足跡總覽：真實地圖＋統計，不分天、不連線（每天怎麼走，到旅行包的那一天看） ----
   const md = ts => { const d = new Date(ts); return `${d.getMonth() + 1}/${d.getDate()}`; };
   const pick = c => { if (c._n > 1) visitsSheet(c); else location.hash = `c/${c.id}`; };
-  const page = async ({ back, backTxt, title, sub, cs, kind, nTrips, periods, opt }) => {
+  const page = async ({ back, backTxt, title, sub, cs, kind, nTrips, periods, opt, dayPick }) => {
+    // v0.46.0 只看這天：地圖下面一排有去的日子（最近 60 天），點了只顯示那天的打卡和路線
+    const byD = {}; if (dayPick) cs.forEach(c => { const k = dayKey(c.ts); (byD[k] = byD[k] || { k, ts: c.ts, n: 0 }).n++; });
+    const dayList = Object.values(byD).sort((a, b) => b.ts - a.ts).slice(0, 60);
     view.innerHTML = `<div class="foothead"><a class="btn sm" href="${back}" aria-label="回去">${icon('back')}${esc(backTxt)}</a><div><b>${esc(title)}</b><small>${sub}</small></div></div>
       ${demoBar()}
       <div id="mapbox"></div>
-      ${footStats(cs, kind, nTrips)}${keyNote}`;
+      ${dayList.length > 1 ? `<div class="dstrip"><p class="lbl">只看這天</p><div class="dchips"><button class="on" data-dd="">全部</button>${dayList.map(d => `<button data-dd="${d.k}">${md(d.ts)}<small>${d.n} 站</small></button>`).join('')}</div></div>` : ''}
+      <div id="fstw">${footStats(cs, kind, nTrips)}</div>${keyNote}`;
     bindDemoBar();
     view.querySelectorAll('[data-top]').forEach(b => b.onclick = () => pick(mergeDaily(cs, 100, true).filter(p => p.lat != null).sort((a, b) => (b._n || 1) - (a._n || 1) || b.ts - a.ts)[+b.dataset.top]));
     if ($('#ftopall')) $('#ftopall').onclick = () => rankSheet(cs, !!periods);
     const top = $('#mapbox').getBoundingClientRect().top + window.scrollY;
-    const below = kind === 'daily' ? 250 : 150;
-    curMap = await mountMap($('#mapbox'), cs, { style: mapStyle(), height: Math.max(280, Math.min(560, window.innerHeight - top - below)), day: null, noPills: true, wantMe: true, merge: true, group: true, ...opt });
+    const below = kind === 'daily' ? 250 : kind === 'foot' ? 230 : 150, mapH = Math.max(280, Math.min(560, window.innerHeight - top - below));
+    curMap = await mountMap($('#mapbox'), cs, { style: mapStyle(), height: mapH, day: null, noPills: true, wantMe: true, merge: true, group: true, ...opt });
     showMe();
     fillCities(cs);
+    view.querySelectorAll('[data-dd]').forEach(b => b.onclick = async () => {
+      const k = b.dataset.dd, sub2 = k ? cs.filter(c => dayKey(c.ts) === k) : cs;
+      view.querySelectorAll('[data-dd]').forEach(x => x.classList.toggle('on', x === b));
+      if (curMap) { curMap.destroy(); curMap = null; }
+      const fresh = document.createElement('div'); fresh.id = 'mapbox'; $('#mapbox').replaceWith(fresh);
+      curMap = await mountMap(fresh, sub2, k ? { style: mapStyle(), height: mapH, seed: 'day-' + k, day: null, noPills: true, wantMe: true, onPick: c => { location.hash = `c/${c.id}`; } } : { style: mapStyle(), height: mapH, day: null, noPills: true, wantMe: true, merge: true, group: true, ...opt });
+      if (k && sub2.length > 1) setTimeout(() => { try { curMap.connect(); } catch (e) {} }, 500);
+      showMe();
+      $('#fstw').innerHTML = footStats(sub2, kind, new Set(sub2.filter(c => !isDailyC(c)).map(c => c.tripId)).size);
+      fillCities(sub2);
+      const sm = view.querySelector('.foothead small'); if (sm) sm.textContent = k ? `${md(sub2[0].ts)} · ${sub2.length} 站` : sub;
+    });
   };
+  // ---- v0.46.0 全部足跡（旅行＋日常）：從「足跡 → 全部」右上角的地圖進來，下面可以「只看這天」 ----
+  if (id === 'all-foot') {
+    const ts0 = await store.listTrips();
+    let all = [];
+    for (const t of ts0) all = all.concat((await store.listCheckins(t.id)).filter(c => isAdult(c) && !(isDaily(t) && routineOf(c))));
+    all.sort((p, q) => p.ts - q.ts);
+    all = await addBees(all);
+    const trips = {}, tripPal = {};
+    ts0.forEach(t => { trips[t.id] = { name: t.name }; if (!isDaily(t)) tripPal[t.id] = palOfTrip(t); });
+    const y0 = all.length ? new Date(all[0].ts).getFullYear() : 0, y1 = all.length ? new Date(all[all.length - 1].ts).getFullYear() : 0;
+    await page({ back: '#all', backTxt: '足跡', title: '全部足跡', sub: all.length ? (y0 === y1 ? `${y0}` : `${y0} – ${y1}`) : '還沒有打卡', cs: all, kind: 'foot', nTrips: new Set(all.filter(c => !isDailyC(c)).map(c => c.tripId)).size, dayPick: true,
+      opt: { seed: 'all-foot', cluster: true, trips, tripPal, onTrip: tid => { location.hash = `map/${tid}`; }, onPick: c => { if (!isDailyC(c)) location.hash = `map/${c.tripId}`; else pick(c); } } });
+    return;
+  }
   if (id) {
     const t = await store.getTrip(id);
     if (!t) { location.hash = 'map'; return; }

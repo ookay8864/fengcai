@@ -1854,3 +1854,16 @@ span.calym{cursor:default}
 /* v0.45.0 成長曲線範圍切換 */
 .gr-rgw{display:flex;justify-content:flex-end;margin:0 0 4px}
 .gr-rg button{padding:3px 9px}
+
+/* v0.46.0 「全部」頁：旅行卡跟著明信片配色；總地圖「只看這天」 */
+.ft-trip{--tc:#B9B2A2;--tc2:#E8E2D3;border:2px solid var(--tc2)}
+.ft-cv{background:linear-gradient(135deg,var(--tc2),var(--tc))}
+.ft-tb{border-top:3px solid var(--tc)}
+.dstrip{margin:10px 0 2px}
+.dstrip .lbl{margin:0 0 4px}
+.dchips{display:flex;gap:6px;overflow-x:auto;padding:2px 2px 6px;-webkit-overflow-scrolling:touch;scrollbar-width:none}
+.dchips::-webkit-scrollbar{display:none}
+.dchips button{flex:none;border:1.5px solid var(--line,#eadfc8);background:#fff;border-radius:16px;padding:5px 11px;font:800 13px var(--font);color:var(--ink);text-align:center}
+.dchips button small{display:block;font:600 10px var(--font);color:var(--muted,#8a7a60);margin-top:1px}
+.dchips button.on{background:var(--honey,#F7B500);border-color:var(--honey,#F7B500);color:#fff}
+.dchips button.on small{color:#fff}
