@@ -11,7 +11,7 @@ import { makeVideo, estimate, canMakeVideo, selectVisuals, layoutItems, stopDura
 import { TRACKS, renderMusic } from './music.js';
 import { $, esc, toast, confirmDlg, inputDlg, fmtTime, fmtDate, dayKey, uid, icon } from './ui.js';
 import { loadBee, beeSVG } from './bee.js';
-import { makeGrowthVideo } from './growth.js?v=0.46.0'; // 加版本號：避免手機用到快取的舊版（只有這裡引用 growth.js）
+import { makeGrowthVideo } from './growth.js?v=0.46.1'; // 加版本號：避免手機用到快取的舊版（只有這裡引用 growth.js）
 import { ROUTINE_ICONS, rIcon, ROUTINE_KINDS, ROUTINE_R, getRoutines, addRoutine, updateRoutine, removeRoutine, matchRoutine, routineOf, nearRoutine } from './routines.js';
 import { themeOfKid, buddyList, buddySVG, buddyName, BUDDY_THEMES } from './buddies.js';
 import { kidHead, planMerge, applyMerge, findStrays, moveStrays, kidData, myStopsOn, copyToMine, addBees } from './kidsync.js';
@@ -571,7 +571,7 @@ async function allView() {
     <a class="ft-trip" style="${tcol(x.t)}" href="#trip/${x.t.id}"><div class="ft-cv">${x.cover ? `<img src="${ou(x.cover.thumb || x.cover.blob)}" alt=""${fpos(x.cover)}>` : ''}<span class="ft-tag">${x.t.kind === 'biz' ? '💼 出差' : '🧳 旅行'}</span><b>${esc(x.t.name)}${x.days > 1 ? ` ${x.days} 天` : ''}</b></div>
     <div class="ft-tb"><span>${md(x.from)}${x.days > 1 ? ` – ${md(x.to)}` : ''}・${x.cs.length} 站・${x.nph} 張照片</span><em>看這趟 ›</em></div></a></div>`;
   const hasBiz = tinfo.some(x => x.t.kind === 'biz');
-  view.innerHTML = `<div class="row between" style="margin-top:4px"><h1 class="h1" style="margin:0">我的足跡</h1><span class="topright"><a class="topsearch" href="#map/all-foot" aria-label="全部足跡地圖">${icon('map')}</a><button class="topsearch" id="asrch" aria-label="搜尋足跡">${icon('search')}</button></span></div>
+  view.innerHTML = `<div class="row between" style="margin-top:4px"><h1 class="h1" style="margin:0">我的足跡</h1><span class="topright"><a class="btn sm hivebtn" href="#hive" aria-label="時光蜂巢"><svg viewBox="0 0 24 24" class="ic" aria-hidden="true"><path d="M12 2.5l8 4.6v9.8l-8 4.6-8-4.6V7.1z" fill="var(--cap-wax)" stroke="var(--cap-rim)" stroke-width="1.6"/></svg>時光蜂巢</a><a class="topsearch" href="#map/all-foot" aria-label="全部足跡地圖">${icon('map')}</a><button class="topsearch" id="asrch" aria-label="搜尋足跡">${icon('search')}</button></span></div>
     <div class="srchbar" id="asb" hidden><span>${icon('search')}</span><input id="aq" type="search" placeholder="搜尋旅行名稱、地名或備註，例如：雲南、火鍋" autocomplete="off"><button class="linkbtn" id="aqx">取消</button></div>
     <p class="muted sm" id="aqnone" hidden>找不到符合的足跡</p>
     <section class="calbox">
@@ -1241,7 +1241,7 @@ async function trips() {
   const tripCount = entries.filter(e => e.kind === 'trip' && e.n.cs.length).length;
   view.innerHTML = `
     <div class="row between" style="margin-top:4px"><h1 class="h1" style="margin:0">我的旅行包</h1><span class="topright"><a class="btn sm hivebtn" href="#hive" aria-label="時光蜂巢"><svg viewBox="0 0 24 24" class="ic" aria-hidden="true"><path d="M12 2.5l8 4.6v9.8l-8 4.6-8-4.6V7.1z" fill="var(--cap-wax)" stroke="var(--cap-rim)" stroke-width="1.6"/></svg>時光蜂巢</a><a class="topsearch" href="#map/all-trip" aria-label="全部足跡地圖">${icon('map')}</a><button class="topsearch" id="tsrch" aria-label="搜尋旅行包">${icon('search')}</button></span></div>
-    <div class="row" style="margin:6px 0 0">${curTrip ? `<a class="tag on" href="#trip/${act}">旅行中</a>` : `<button class="btn main sm" id="new">${icon('plus')}開始旅行</button>`}</div>
+    ${curTrip ? `<div class="row" style="margin:6px 0 0"><a class="tag on" href="#trip/${act}">${curTrip.t.kind === 'biz' ? '出差中' : '旅行中'}</a></div>` : ''}
     <div class="srchbar" id="srchbar" hidden><span>${icon('search')}</span><input id="tq" type="search" placeholder="搜尋旅行名稱或地點，例如：雲南、廣州" autocomplete="off"><button class="linkbtn" id="tqx">取消</button></div>
     <p class="muted sm" id="tqnone" hidden>找不到符合的旅行包</p>
     <section class="calbox">
@@ -1251,7 +1251,7 @@ async function trips() {
       <div class="callegend c2"><span><i class="lg2"><i class="chl c0 s e"></i></i>旅行</span>${ts.some(t => t.kind === 'biz') ? '<span><i class="lg2"><i class="chl cb s e"></i></i>出差</span>' : ''}<span><i class="lg2"><i class="chx"></i></i>時光蜂巢</span><span><i class="lg2 ring"></i>今天</span><button class="linkbtn" id="caltoday">回到本月</button></div>
     </section>
     ${entries.length ? `<div class="mo-list">${months.map((mo, i) => { const nt = mo.items.filter(e => e.kind === 'trip').length, nc = mo.items.filter(e => e.kind === 'cap').length; return moSec('trips', mo, i === 0, [nt ? `${nt} 趟旅行` : '', nc ? `${nc} 格時光蜂巢` : ''].filter(Boolean).join('・'), mo.items.map(e => entryHTML(e, curTrip)).join('')); }).join('')}</div>`
-      : '<p class="empty">還沒有旅行包。在打卡頁把開關滑到「旅行」，或按「開始旅行」。日常的打卡在「日常」分頁。</p>'}`;
+      : '<p class="empty">還沒有旅行包。在打卡頁把開關滑到「旅行」就會開始一趟旅行。日常的打卡在「日常」分頁。</p>'}`;
 
   const drawCal = () => {
     const [y, m] = calYM, first = new Date(y, m, 1).getDay(), n = new Date(y, m + 1, 0).getDate(), today = dayKey(Date.now());
