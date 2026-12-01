@@ -1867,3 +1867,30 @@ span.calym{cursor:default}
 .dchips button small{display:block;font:600 10px var(--font);color:var(--muted,#8a7a60);margin-top:1px}
 .dchips button.on{background:var(--honey,#F7B500);border-color:var(--honey,#F7B500);color:#fff}
 .dchips button.on small{color:#fff}
+
+/* v0.47.0 位置分享與求助 */
+.safety-btn{width:40px;height:40px;flex:0 0 40px;border:1px solid #E8DFC9;border-radius:50%;display:grid;place-items:center;background:var(--card,#fff);color:var(--ink);box-shadow:0 1px 4px rgba(80,60,20,.1);padding:0;cursor:pointer;touch-action:none;-webkit-touch-callout:none;user-select:none;-webkit-user-select:none}
+.safety-btn .ic{width:21px;height:21px}
+.top .safety-btn{margin-left:auto}
+.top .topgear{margin-left:0}
+.ck-r .safety-btn{width:34px;height:34px;flex-basis:34px;margin-right:17px;box-shadow:none}
+.ck-r .safety-btn .ic{width:19px;height:19px}
+.safety-btn.safety-help{background:#C83C35;border-color:#C83C35;color:#fff;transform:scale(1.05)}
+.st-help-phone{display:flex;gap:8px;padding:10px 12px;border-top:1px solid #F0E6D0}
+.st-help-phone .inp{min-width:0;flex:1;margin:0}
+.safety-page{min-height:70vh}
+.help-page{max-width:500px;margin:12px auto 0}
+.help-head{display:flex;justify-content:center;align-items:center;gap:10px;margin:12px 0 22px}
+.help-bee{font-size:36px}
+.help-head h1{margin:0;color:#C83C35;font-size:23px}
+.help-head p{margin:0;color:var(--muted,#8A7A60);font-size:12px}
+.help-card{padding:24px 18px 20px;border:1px solid #F0C8C4;border-radius:24px;background:#FFF3F1;text-align:center}
+.help-mark{width:58px;height:58px;margin:0 auto 8px;border-radius:50%;display:grid;place-items:center;background:#C83C35;color:white}
+.help-card h2{margin:8px 0;color:#B8322E;font-size:25px}
+.help-card>p{margin:6px 0 14px;color:#6E504D}
+.help-silence{padding:11px 12px;border-radius:13px;background:#fff;color:#704d49;text-align:left;font-size:12px;line-height:1.55}
+.help-send{width:100%;margin-top:16px;background:#C83C35;border-color:#C83C35;color:#fff;min-height:50px}
+.help-no-phone{padding:10px;border-radius:12px;background:#fff;font-size:13px}
+.help-config{display:inline-block;margin-top:8px;color:#B8322E;font-weight:800}
+.help-back{display:inline-block;margin-top:18px;color:#806b59;text-decoration:none;font-weight:700}
+.help-private{margin:14px 5px;text-align:center;color:var(--muted,#8A7A60);font-size:12px}

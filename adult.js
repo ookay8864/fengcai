@@ -10,8 +10,9 @@ import { collect, renderPostcard, DEFAULT_PC, PALETTES, TEMPLATES, SIZES, MAX_PC
 import { makeVideo, estimate, canMakeVideo, selectVisuals, layoutItems, stopDuration, voiceLen, isLand, PER_STOP } from './video.js';
 import { TRACKS, renderMusic } from './music.js';
 import { $, esc, toast, confirmDlg, inputDlg, fmtTime, fmtDate, dayKey, uid, icon } from './ui.js';
+import { safetyIcon, helpStickerUrl, normalizeHelpPhone, helpPageHTML, installSafetyActions } from './safety.js?v=0.47.0';
 import { loadBee, beeSVG } from './bee.js';
-import { makeGrowthVideo } from './growth.js?v=0.46.1'; // 加版本號：避免手機用到快取的舊版（只有這裡引用 growth.js）
+import { makeGrowthVideo } from './growth.js?v=0.47.0'; // 加版本號：避免手機用到快取的舊版（只有這裡引用 growth.js）
 import { ROUTINE_ICONS, rIcon, ROUTINE_KINDS, ROUTINE_R, getRoutines, addRoutine, updateRoutine, removeRoutine, matchRoutine, routineOf, nearRoutine } from './routines.js';
 import { themeOfKid, buddyList, buddySVG, buddyName, BUDDY_THEMES } from './buddies.js';
 import { kidHead, planMerge, applyMerge, findStrays, moveStrays, kidData, myStopsOn, copyToMine, addBees } from './kidsync.js';
@@ -19,6 +20,7 @@ import { initCapsule, hiveView, createView, checkDue, capsuleDays, memHTML, fill
 
 const view = $('#view'), sheet = $('#sheet'), sb = $('#sheetbody');
 const MAX = CONFIG.maxVisualPerPlace, MAX_VIDEOS = 2;
+installSafetyActions();
 
 // ---------- 圖片網址管理（避免記憶體一直增加） ----------
 let urls = [];
@@ -28,10 +30,12 @@ const freeUrls = () => { urls.forEach(u => URL.revokeObjectURL(u)); urls = []; }
 // ---------- 路由 ----------
 let curMap = null, mapFrom = null;
 async function route(keepScroll = false) {
-  freeUrls(); view.classList.remove('pcpage', 'pc-editing');
+  freeUrls(); view.classList.remove('pcpage', 'pc-editing', 'safety-page');
   if (curMap) { curMap.destroy(); curMap = null; }
   const [r, id] = location.hash.slice(1).split('/');
   const dailyId = (id || '').startsWith('daily-');
+  $('#tabs').hidden = r === 'help';
+  view.classList.toggle('safety-page', r === 'help');
   const tab = r === 'daily' || r === 'rt' || (r === 'trip' && dailyId) ? 'daily' : r === 'trip' || r === 'c' || r === 'trips' || r === 'card' || r === 'video' || r === 'hive' || r === 'capsule' ? 'trips' : r === 'settings' ? 'settings' : r === 'kids' || r === 'grow' ? 'kids' : r === 'map' ? (mapFrom || 'trips') : 'home';
   const tabF = tab === 'daily' || tab === 'trips' || r === 'all' || r === 'foot' ? 'foot' : tab; // v0.35.0：旅行包＋日常合成「足跡」
   drawTabs(r === 'rt' && isPinned(id) ? 'rt:' + id : tabF);
@@ -47,6 +51,14 @@ async function route(keepScroll = false) {
     else if (r === 'trip') await trip(id);
     else if (r === 'c') await checkin(id);
     else if (r === 'settings') await settings();
+    else if (r === 'help') {
+      view.innerHTML = helpPageHTML();
+      view.querySelector('[data-help-back]').onclick = e => {
+        e.preventDefault();
+        history.replaceState(null, '', location.pathname + (params.has('demo') ? '?demo=1' : ''));
+        route();
+      };
+    }
     else if (r === 'rt') { if (isPinned(id)) await rtAlbum(id); else { dailyRt = id; location.replace('#daily'); return; } } // v0.37.0：例行在日常裡原地切換；v0.38.0：釘到底部的例行有自己的分頁
     else if (r === 'map') await mapView(id);
     else if (r === 'card') await cardView(id);
@@ -117,7 +129,7 @@ function cardHTML({ c, m }) {
     ${aud.length ? `<span class="aud">${icon('mic')}${aud.length}</span>` : ''}
   </a>`;
 }
-const topbar = (gear = true) => `<header class="top">${smallKids().length ? `<button class="ck-logo top-logo" data-cklogo aria-label="換${esc(smallKids()[0].name)}蓋章"><img src="./logo.svg" class="logo" alt=""><i style="background:${colorHex(smallKids()[0])}"></i></button>` : '<img src="./logo.svg" class="logo" alt="">'}<div><h1>蜂采</h1><p class="sub">飛到哪，甜到哪</p></div>${gear ? `<a class="topgear" href="#settings" aria-label="設定">${icon('gear')}</a>` : ''}</header>`;
+const topbar = (gear = true) => `<header class="top">${smallKids().length ? `<button class="ck-logo top-logo" data-cklogo aria-label="換${esc(smallKids()[0].name)}蓋章"><img src="./logo.svg" class="logo" alt=""><i style="background:${colorHex(smallKids()[0])}"></i></button>` : '<img src="./logo.svg" class="logo" alt="">'}<div><h1>蜂采</h1><p class="sub">飛到哪，甜到哪</p></div>${gear ? `${safetyIcon()}<a class="topgear" href="#settings" aria-label="設定">${icon('gear')}</a>` : ''}</header>`;
 
 // ---------- 孩子打卡：可以開或關（沒有孩子的人就看不到孩子相關的東西） ----------
 const kidOn = () => getSetting('kidMode') !== 'off';
@@ -428,7 +440,7 @@ function bindPlaceSearch(input, box, near, onChoose, onType) {
 const smallKids = () => (kidOn() ? getKids().filter(k => k.age !== 'big') : []);
 function ckTop(relo = false) {
   const sk = smallKids();
-  return `<div class="ck-top">${sk.length ? `<button class="ck-logo" data-cklogo aria-label="換${esc(sk[0].name)}蓋章"><img src="./logo.svg" alt=""><i style="background:${colorHex(sk[0])}"></i></button>` : '<span class="ck-sp"></span>'}<b>打卡</b><span class="ck-r">${relo ? `<button class="ck-relo" id="relo">${icon('pin')}重新定位</button>` : ''}<button class="ck-x" data-ckx aria-label="先不打卡">${icon('close')}</button></span></div>`;
+  return `<div class="ck-top">${sk.length ? `<button class="ck-logo" data-cklogo aria-label="換${esc(sk[0].name)}蓋章"><img src="./logo.svg" alt=""><i style="background:${colorHex(sk[0])}"></i></button>` : '<span class="ck-sp"></span>'}<b>打卡</b><span class="ck-r">${relo ? `<button class="ck-relo" id="relo">${icon('pin')}重新定位</button>` : ''}${safetyIcon()}<button class="ck-x" data-ckx aria-label="先不打卡">${icon('close')}</button></span></div>`;
 }
 function goSmallKid(btn) {
   const sk = smallKids(); if (!sk.length) return;
@@ -461,6 +473,8 @@ function pickPlace(pos, list) {
   const draw = () => {
     const man = typed.trim();
     const show = man && !(cur && cur.name === man) ? { name: man, type: null, mine: true } : cur;
+    const safety = sb.querySelector('[data-safety-action]');
+    if (safety) safety.dataset.safetyName = show?.name || '目前位置';
     $('#ckpl').innerHTML = show
       ? `<span class="ck-ic">${icOf(show)}</span><span class="ck-pt"><small>${show.mine ? '用你輸入的名稱' : show.rt ? `${rIcon(show.rt)} 例行：${esc(show.rt.name)}` : '你在這裡嗎？'}</small><b>${esc(show.name)}</b>${!show.mine && cur.dist ? `<em>${dist(cur.dist)}</em>` : ''}</span>`
       : `<span class="ck-ic">${icon('pin')}</span><span class="ck-pt"><small>附近找不到地點</small><b>請在下面搜尋地點名稱</b></span>`;
@@ -2998,6 +3012,7 @@ function tabSec() {
 async function settings() {
   const base = location.href.split('#')[0].split('?')[0].replace(/[^/]*$/, '');
   const adultUrl = `${base}index.html?tap=1`, kidUrl0 = `${base}kid.html?tap=1`;
+  const helpUrl = helpStickerUrl(base);
   let usage = '';
   try { const e = await navigator.storage?.estimate?.(); if (e) usage = `已用 ${Math.round(e.usage / 1048576)} MB`; } catch (e) {}
   let persisted = false;
@@ -3007,7 +3022,7 @@ async function settings() {
   const chev = '<span class="st-ch">›</span>';
   // v0.43.0 設定頁整理：一行一行的列表；兩個選項＝開關；網址一行＋複製；細節收進面板
   view.innerHTML = `<a class="back" href="#">${icon('back')}回到打卡</a><h1 class="h1 st-title">設定</h1>
-    <p class="st-h">孩子</p>
+    <p class="st-h">家人與吊飾</p>
     <div class="st-g">
       <label class="st-r"><span class="st-ic">🎫</span><span class="st-t">孩子打卡<small>孩子用吊飾蓋章、收集夥伴</small></span><input type="checkbox" class="st-sw" id="kidm" ${ck ? 'checked' : ''}></label>
       <label class="st-r"><span class="st-ic">🌱</span><span class="st-t">孩子成長<small>身高體重、成長相簿、每月提醒</small></span><input type="checkbox" class="st-sw" id="kgrow" ${growOn() ? 'checked' : ''}></label>
@@ -3020,6 +3035,13 @@ async function settings() {
       ${urlRow('<span class="st-ic">🐝</span>', '我', adultUrl)}
       ${ck ? (kids.length ? kids.map(k => urlRow(kAv(k), esc(k.name), kidUrl(base, k))).join('') : urlRow('<span class="st-ic">🍯</span>', '孩子', kidUrl0)) : ''}
     </div>
+    <p class="st-h">求助貼紙<span>感應後直接開求助畫面，不會新增打卡或足跡</span></p>
+    <div class="st-g">
+      <div class="st-r"><span class="st-ic">🆘</span><span class="st-t">求助聯絡人<small>電話只存在這支手機</small></span></div>
+      <div class="st-help-phone"><input id="helpPhone" class="inp" type="tel" inputmode="tel" autocomplete="tel" placeholder="手機號碼（可含國碼）" value="${esc(getSetting('helpPhone'))}"><button type="button" class="btn main sm" id="helpSave">儲存</button></div>
+      ${urlRow(`<span class="st-ic">${icon('pin')}</span>`, '求助貼紙', helpUrl)}
+    </div>
+    <p class="st-note">求助時會用真實定位產生簡訊草稿；蜂采不會自動傳送簡訊，也不會發出警報聲。大陸用高德地圖連結，台灣與海外用 Apple 地圖。</p>
     <p class="st-h">例行地點</p>
     <div class="st-g">
       ${getRoutines().map(r => `<button type="button" class="st-r" data-rted="${r.id}"><span class="st-ic">${rIcon(r)}</span><span class="st-t">${esc(r.name)}<small>${[esc(cleanName(r.place || '')), rBody(r) ? '記錄身體數據' : ''].filter(Boolean).join('・')}</small></span><span class="st-v">本月 <b data-rtn="${r.id}">…</b> 次</span>${chev}</button>`).join('')}
@@ -3053,6 +3075,14 @@ async function settings() {
     <p class="st-ver">蜂采 v${CONFIG.version}</p>`;
   // 孩子
   $('#kidm').onchange = e => { setSetting('kidMode', e.target.checked ? 'on' : 'off'); toast(e.target.checked ? '已開啟孩子打卡' : '已關閉孩子打卡，紀錄都還在'); rerender(); };
+  $('#helpSave').onclick = () => {
+    const phone = normalizeHelpPhone($('#helpPhone').value);
+    if (!phone) { toast('請輸入有效電話號碼（5–15 位數字，可加國碼）'); return; }
+    setSetting('helpPhone', phone);
+    if (getSetting('helpPhone') !== phone) { toast('無法儲存，請檢查這支手機的瀏覽器設定'); return; }
+    $('#helpPhone').value = phone;
+    toast('求助聯絡人已存在這支手機');
+  };
   $('#kgrow').onchange = e => { setSetting('kidGrow', e.target.checked ? 'on' : 'off'); toast(e.target.checked ? '已開啟孩子成長' : '已關閉孩子成長，紀錄都還在'); rerender(); };
   view.querySelectorAll('[data-kedit]').forEach(b => b.onclick = () => kidEditor(kidById(b.dataset.kedit)));
   view.querySelectorAll('[data-kown]').forEach(b => b.onchange = () => { const kk = kidById(b.dataset.kown); if (kk) { upsertKid({ ...kk, age: b.checked ? 'big' : 'small' }); toast(b.checked ? `${kk.name}用自己的手機打卡` : `${kk.name}和爸媽共用手機`); rerender(); } });
@@ -3141,6 +3171,7 @@ async function settings() {
   $('#wipe').onclick = async () => {
     if (!(await confirmDlg('確定要清除所有旅程、打卡、照片和聲音？建議先匯出備份。此動作無法復原。', '全部清除'))) return;
     await store.clearAll(); try { localStorage.removeItem('fc-active'); } catch (e) {}
+    setSetting('helpPhone', '');
     toast('已清除'); location.hash = '';
   };
 }
@@ -3178,10 +3209,15 @@ await loadBee();
 // 一打開蜂采就到打卡：碰吊飾（?tap=1）、從桌面圖示或書籤重新載入（網站更新後也是），
 // 都先回到「打卡」首頁再跳出打卡面板，不管上次停在哪一頁
 const qs = params.has('demo') ? '?demo=1' : '';
-if (location.hash && location.hash !== '#') history.replaceState(null, '', location.pathname + qs);
-else if (params.has('tap') || params.has('back')) history.replaceState(null, '', location.pathname + qs);
-// 從孩子頁按「大人頁面」回來（?back=1）：停在打卡首頁，不自動跳出打卡面板
-if (params.has('back')) route(); else route().then(() => startCheckin());
+if (params.has('help')) {
+  history.replaceState(null, '', location.pathname + '?help=1' + (params.has('demo') ? '&demo=1' : '') + '#help');
+  route();
+} else {
+  if (location.hash && location.hash !== '#') history.replaceState(null, '', location.pathname + qs);
+  else if (params.has('tap') || params.has('back')) history.replaceState(null, '', location.pathname + qs);
+  // 從孩子頁按「大人頁面」回來（?back=1）：停在打卡首頁，不自動跳出打卡面板
+  if (params.has('back')) route(); else route().then(() => startCheckin());
+}
 // 放在背景超過 3 分鐘再回來（例如太久沒打開、切到別的 App 再回來）：也回到打卡
 // 正在補照片、做明信片／短片、封時光蜂巢時不打斷
 let hiddenAt = null;
