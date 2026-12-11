@@ -17,6 +17,7 @@ import { ROUTINE_ICONS, rIcon, ROUTINE_KINDS, ROUTINE_R, getRoutines, addRoutine
 import { themeOfKid, buddyList, buddySVG, buddyName, BUDDY_THEMES } from './buddies.js';
 import { kidHead, planMerge, applyMerge, findStrays, moveStrays, kidData, myStopsOn, copyToMine, addBees } from './kidsync.js';
 import { initCapsule, hiveView, createView, checkDue, capsuleDays, memHTML, fillMemThumbs, viewCapsule, openedCapsules, anniversaryToday, dismissAnniversary, yearWord } from './capsule.js';
+import { mountShare, destroyShare } from './share.js?v=0.48.0'; // v0.48.0 發朋友圈
 
 const view = $('#view'), sheet = $('#sheet'), sb = $('#sheetbody');
 const MAX = CONFIG.maxVisualPerPlace, MAX_VIDEOS = 2;
@@ -30,7 +31,7 @@ const freeUrls = () => { urls.forEach(u => URL.revokeObjectURL(u)); urls = []; }
 // ---------- 路由 ----------
 let curMap = null, mapFrom = null;
 async function route(keepScroll = false) {
-  freeUrls(); view.classList.remove('pcpage', 'pc-editing', 'safety-page');
+  freeUrls(); destroyShare(); view.classList.remove('pcpage', 'pc-editing', 'safety-page');
   if (curMap) { curMap.destroy(); curMap = null; }
   const [r, id] = location.hash.slice(1).split('/');
   const dailyId = (id || '').startsWith('daily-');
@@ -38,7 +39,7 @@ async function route(keepScroll = false) {
   view.classList.toggle('safety-page', r === 'help');
   const tab = r === 'daily' || r === 'rt' || (r === 'trip' && dailyId) ? 'daily' : r === 'trip' || r === 'c' || r === 'trips' || r === 'card' || r === 'video' || r === 'hive' || r === 'capsule' ? 'trips' : r === 'settings' ? 'settings' : r === 'kids' || r === 'grow' ? 'kids' : r === 'map' ? (mapFrom || 'trips') : 'home';
   const tabF = tab === 'daily' || tab === 'trips' || r === 'all' || r === 'foot' ? 'foot' : tab; // v0.35.0：旅行包＋日常合成「足跡」
-  drawTabs(r === 'rt' && isPinned(id) ? 'rt:' + id : tabF);
+  drawTabs(r === 'share' ? 'share' : r === 'rt' && isPinned(id) ? 'rt:' + id : tabF);
   if (r !== 'map') mapFrom = tab === 'daily' ? 'daily' : tab === 'kids' ? 'kids' : 'trips';
   try {
     if (r === 'foot') { location.replace('#' + (getSetting('footSub') || 'all')); return; }
@@ -46,6 +47,7 @@ async function route(keepScroll = false) {
     else if (r === 'trips') { await trips(); footSeg('trips'); }
     else if (r === 'daily') { if (dailyRt && getRoutines().some(x => x.id === dailyRt) && !isPinned(dailyRt)) await rtAlbum(dailyRt, true); else { dailyRt = null; await dailyView(); } footSeg('daily'); }
     else if (r === 'kids') await kidsView();
+    else if (r === 'share') await shareView();
     else if (r === 'grow') await growAlbum(id, location.hash.split('/')[2]);
     else if (r === 'trip' && dailyId_(id)) { location.replace('#daily'); return; }
     else if (r === 'trip') await trip(id);
@@ -80,7 +82,7 @@ const rerender = () => route(true);
 // ---------- v0.38.0 底部分頁：打卡、足跡固定；另外最多 3 格（孩子、釘到底部的例行），照釘的先後排，設定裡可拖拉 ----------
 const TAB_MAX = 3;
 function rawTabs() { try { const t = JSON.parse(getSetting('tabs', '')); if (Array.isArray(t)) return t; } catch (e) {} return ['kids']; } // 沒設定過＝跟以前一樣（有孩子就有孩子分頁）
-function tabOK(x) { if (x === 'kids') return kidsTabOn(); return x.startsWith('rt:') && getRoutines().some(r => r.id === x.slice(3)); }
+function tabOK(x) { if (x === 'share') return true; if (x === 'kids') return kidsTabOn(); return x.startsWith('rt:') && getRoutines().some(r => r.id === x.slice(3)); }
 function getTabs() { return rawTabs().filter(tabOK).slice(0, TAB_MAX); }
 function setTabs(t) { setSetting('tabs', JSON.stringify(t)); }
 const isPinned = id => getTabs().includes('rt:' + id);
@@ -91,6 +93,7 @@ function pinRoutine(id) {
 }
 function unpinTab(key) { setTabs(rawTabs().filter(x => x !== key)); }
 function tabLabel(x) {
+  if (x === 'share') return { ic: `<svg class="ic" aria-hidden="true"><use href="./icons.svg#share"/></svg>`, name: '發朋友圈', href: '#share' };
   if (x === 'kids') return { ic: `<svg class="ic" aria-hidden="true"><use href="./icons.svg#sprout"/></svg>`, name: '孩子', href: '#kids' };
   const r = getRoutines().find(q => q.id === x.slice(3));
   return { ic: `<span class="tab-e">${rIcon(r)}</span>`, name: r.name, href: `#rt/${r.id}` };
@@ -2080,7 +2083,7 @@ async function cardView(id) {
     <div class="pcchips" id="pcchips" role="group" aria-label="調整"></div>
     <div id="pcpanel" class="pcpanel" hidden></div>
     <div class="pc-prev"><div class="pc-stage" id="pstage"><img id="pimg" alt="明信片預覽"><div class="pc-tiles" id="ptiles"></div></div><div class="pc-edit" id="pedit" hidden><button class="btn sm" id="relay">${icon('edit')}換一種排法</button><p class="muted sm">按住照片半秒再拖到別格，可以換位置；直接拖，可以調整照片露出的部分。</p></div><p id="pinfo" class="muted">產生中…</p></div>
-    <div class="pcmode-view"><div class="row"><button class="btn main" id="psave">${icon('check')}儲存到相簿／分享</button></div>
+    <div class="pcmode-view"><div class="row"><button class="btn main" id="psave">${icon('check')}儲存到相簿／分享</button><button class="btn" id="pshare">${icon('share')}發朋友圈</button></div>
     <p class="note sm">按下後在選單裡選「<b>儲存影像</b>」就會存進相簿；也可以長按上面的圖片，選「加入照片」。</p></div>`;
   const setMode = on => { editing = on; view.classList.toggle('pc-editing', on); view.classList.add('pcpage'); };
   setMode(editing);
@@ -2238,6 +2241,7 @@ async function cardView(id) {
     if (t.pc) setMode(false);
     clearTimeout(timer); gen();
   };
+  if ($('#pshare')) $('#pshare').onclick = () => openShareFor('t', id);
   $('#psave').onclick = async () => {
     if (!blob) return;
     const file = new File([blob], `fengcai-postcard-${new Date().toISOString().slice(0, 10)}.jpg`, { type: 'image/jpeg' });
@@ -2674,10 +2678,11 @@ async function trip(id) {
     <div class="mapbar"><button class="btn sm" id="conn">${icon('flower')}連起來</button><a class="btn sm" href="#map/${id}">${icon('map')}在地圖上看</a></div>
     ${mapLegend()}
     ${days.map((d, i) => { const th = (t.dayThemes || {})[d.k] ? getTheme(t.dayThemes[d.k]) : null; return `<h2 class="h2 day">${isDaily(t) ? '' : `<span class="dn">第 ${i + 1} 天</span>`}${fmtDate(d.ts)}<button class="tchip" data-day="${d.k}" aria-label="更改這天的花園主題">${th ? `${themeIcon(th, 22)}${esc(th.name)}` : '選花園主題'}</button></h2><div class="cards">${d.items.map(cardHTML).join('')}</div>`; }).join('') || '<p class="empty" style="margin-top:14px">這趟旅程還沒有打卡。</p>'}
-    <div class="row"><a class="btn main" href="#video/${id}">${icon('play')}一鍵生成短片</a><a class="btn" href="#card/${id}">${icon('flower')}做足跡明信片</a></div>
+    <div class="row"><a class="btn main" href="#video/${id}">${icon('play')}一鍵生成短片</a><a class="btn" href="#card/${id}">${icon('flower')}做足跡明信片</a>${meta.length ? `<button class="btn" id="tshare">${icon('share')}發朋友圈</button>` : ''}</div>
     <div class="row">${isDaily(t) ? (days.length ? `<button class="btn" id="mv">${icon('trip')}把幾天搬進旅行包</button>` : '') : getMode() === 'trip' && getActiveId() === id ? '<span class="tag on" style="align-self:center">旅行中</span>' : `<button class="btn" id="act">${icon('trip')}繼續這趟旅行</button>`}<button class="btn danger" id="del">${icon('trash')}刪除這個旅行包</button></div>
     ${!isDaily(t) && meta.length ? `<p class="muted sm" style="margin-top:14px">打錯到這個旅行包了嗎？</p><button class="btn sm" id="alldaily">${icon('flower')}這趟其實是日常，全部移到日常</button>` : ''}`;
   fillPostcard($('#trippc'), id);
+  if ($('#tshare')) $('#tshare').onclick = () => openShareFor('t', id); // 放在最前面，地圖載入失敗也不影響
   if ($('#alldaily')) $('#alldaily').onclick = async () => {
     if (!(await confirmDlg(`把「${t.name}」的 ${meta.length} 站全部移到日常？照片、聲音會一起移過去，這個旅行包會消失。`, '全部移到日常', '取消'))) return;
     for (const x of meta) await moveToDaily(x.c);
@@ -2802,6 +2807,7 @@ async function checkin(id) {
       ${vis.length < MAX ? `<label class="tile add">${icon('plus')}<span>加照片<br>或影片</span><input type="file" accept="image/*,video/*" multiple id="f"></label>` : ''}
     </div>
     <p class="muted sm">點右上角星星設為「精選」，之後生成短片會優先使用。</p>
+    ${vis.some(x => x.kind === 'photo') ? `<div class="row"><button class="btn sm" id="cshare">${icon('share')}用這些照片發朋友圈</button></div>` : ''}
     ${bodyOn ? `<h2 class="h2">身體數據 <small>都可以不填</small></h2><div class="bd-box"><div class="bd-three">${BODY.map(([k, n, u]) => `<label class="bd-f"><span>${n}</span><span class="gr-in"><input class="inp" data-bd="${k}" type="number" inputmode="decimal" step="0.1" placeholder="—" value="${c[k] || ''}"><span>${u}</span></span></label>`).join('')}</div><p class="bd-bmi" id="bdbmi"></p></div>` : ''}
     ${kidHTML}
     <h2 class="h2">聲音</h2>
@@ -2818,6 +2824,7 @@ async function checkin(id) {
     if (!myRt) return;
     c.rt = 'none'; await store.saveCheckin(c); toast(inDaily ? '這次改回日常' : '這次不算例行'); rerender();
   });
+  if ($('#cshare')) $('#cshare').onclick = () => openShareFor('c', id);
   if ($('#conf')) $('#conf').onclick = async () => { c.confirmed = true; await store.saveCheckin(c); toast('已確認'); rerender(); };
   if ($('#f')) $('#f').onchange = async e => { await addFiles(id, e.target.files); rerender(); };
   if ($('#rec')) $('#rec').onclick = () => recordSheet(id);
@@ -2978,7 +2985,7 @@ function kidEditor(k) {
 function tabSec() {
   const box = $('#tabsec'); if (!box) return;
   const t = getTabs(), full = t.length >= TAB_MAX;
-  const cand = [...(kidsTabOn() ? ['kids'] : []), ...getRoutines().map(r => 'rt:' + r.id)].filter(x => !t.includes(x));
+  const cand = [...(kidsTabOn() ? ['kids'] : []), 'share', ...getRoutines().map(r => 'rt:' + r.id)].filter(x => !t.includes(x));
   const row = (x, i) => { const L = tabLabel(x); return `<div class="tb-row" data-tk="${esc(x)}"><span class="tb-n">${i + 3}</span><span class="tb-ic">${L.ic}</span><b>${esc(L.name)}</b><button type="button" class="tb-x" data-tbx="${esc(x)}" aria-label="從底部拿掉">✕</button><span class="tb-h" aria-label="按住拖拉換順序">⋮⋮</span></div>`; };
   box.innerHTML = `<p class="st-h">底部分頁<span>打卡、足跡固定，另外最多 ${TAB_MAX} 個・按住 ⋮⋮ 拖拉</span></p>
     <div class="st-g tb-list">
@@ -3008,6 +3015,27 @@ function tabSec() {
     };
     document.addEventListener('pointermove', move); document.addEventListener('pointerup', up); document.addEventListener('pointercancel', up);
   }));
+}
+// ---------- v0.48.0 發朋友圈（share.js）：底部分頁、旅行頁、打卡內頁、明信片頁用同一個畫面 ----------
+async function shareView() {
+  view.innerHTML = `<h1 class="h1" style="margin-top:4px">發朋友圈</h1><div id="shr"></div>`;
+  mountShare($('#shr'), {});
+}
+async function openShareFor(kind, id) {
+  const raw = ms => ms.filter(m => m.kind === 'photo' && m.by !== 'kid'); // 孩子的照片不放進來
+  const toPh = ms => ms.sort((p, q) => (q.star ? 1 : 0) - (p.star ? 1 : 0) || p.ts - q.ts).slice(0, 30).map(m => ({ id: m.id, blob: m.blob, thumb: m.thumb }));
+  let photos = [], place = '', ts = Date.now();
+  if (kind === 'c') {
+    const c = await store.getCheckin(id); if (!c) return;
+    photos = toPh(raw(await store.listMedia(id))); place = c.placeName || ''; ts = c.ts;
+  } else {
+    const t = await store.getTrip(id); if (!t) return;
+    const cs = await store.listCheckins(id), all = [];
+    for (const c of cs) all.push(...raw(await store.listMedia(c.id)));
+    photos = toPh(all); place = isDaily(t) ? '' : (t.name || ''); ts = cs.length ? cs[0].ts : Date.now();
+  }
+  openSheet(`<h2 class="h2" style="margin-top:0">發朋友圈</h2><div id="shr"></div>`);
+  mountShare($('#shr'), { photos, place, ts });
 }
 async function settings() {
   const base = location.href.split('#')[0].split('?')[0].replace(/[^/]*$/, '');
