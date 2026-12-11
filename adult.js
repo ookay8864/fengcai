@@ -17,7 +17,7 @@ import { ROUTINE_ICONS, rIcon, ROUTINE_KINDS, ROUTINE_R, getRoutines, addRoutine
 import { themeOfKid, buddyList, buddySVG, buddyName, BUDDY_THEMES } from './buddies.js';
 import { kidHead, planMerge, applyMerge, findStrays, moveStrays, kidData, myStopsOn, copyToMine, addBees } from './kidsync.js';
 import { initCapsule, hiveView, createView, checkDue, capsuleDays, memHTML, fillMemThumbs, viewCapsule, openedCapsules, anniversaryToday, dismissAnniversary, yearWord } from './capsule.js';
-import { mountShare, destroyShare } from './share.js?v=0.48.0'; // v0.48.0 發朋友圈
+import { mountShare, destroyShare } from './share.js?v=0.49.0'; // v0.48.0 發朋友圈
 
 const view = $('#view'), sheet = $('#sheet'), sb = $('#sheetbody');
 const MAX = CONFIG.maxVisualPerPlace, MAX_VIDEOS = 2;
@@ -2807,7 +2807,7 @@ async function checkin(id) {
       ${vis.length < MAX ? `<label class="tile add">${icon('plus')}<span>加照片<br>或影片</span><input type="file" accept="image/*,video/*" multiple id="f"></label>` : ''}
     </div>
     <p class="muted sm">點右上角星星設為「精選」，之後生成短片會優先使用。</p>
-    ${vis.some(x => x.kind === 'photo') ? `<div class="row"><button class="btn sm" id="cshare">${icon('share')}用這些照片發朋友圈</button></div>` : ''}
+    ${vis.some(x => x.kind === 'photo') || (!inDaily && c.tripId) ? `<div class="row">${!inDaily && c.tripId ? `<a class="btn sm" href="#video/${c.tripId}">${icon('play')}做這趟的短片</a>` : ''}${vis.some(x => x.kind === 'photo') ? `<button class="btn sm" id="cshare">${icon('share')}用這些照片發朋友圈</button>` : ''}</div>` : ''}
     ${bodyOn ? `<h2 class="h2">身體數據 <small>都可以不填</small></h2><div class="bd-box"><div class="bd-three">${BODY.map(([k, n, u]) => `<label class="bd-f"><span>${n}</span><span class="gr-in"><input class="inp" data-bd="${k}" type="number" inputmode="decimal" step="0.1" placeholder="—" value="${c[k] || ''}"><span>${u}</span></span></label>`).join('')}</div><p class="bd-bmi" id="bdbmi"></p></div>` : ''}
     ${kidHTML}
     <h2 class="h2">聲音</h2>

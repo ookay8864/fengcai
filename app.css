@@ -1933,3 +1933,13 @@ span.calym{cursor:default}
 .shr-ones{display:flex;flex-wrap:wrap;gap:6px;justify-content:center}
 .shr-ones button{min-width:38px;height:38px;border-radius:19px;border:1px solid var(--line);background:var(--card);color:var(--ink);font-weight:800;cursor:pointer}
 .shr-ones button.done{background:var(--honey-soft);border-color:var(--honey);color:var(--honey-deep)}
+
+/* ---------- v0.49.0 發朋友圈：上一句、換版型、長按排序、卡通風格 ---------- */
+.shr-sub{justify-content:space-between;align-items:center}
+.shr-link:disabled{opacity:.35;cursor:default}
+.shr-photos{-webkit-touch-callout:none;-webkit-user-select:none;user-select:none}
+.shr-th.lift{z-index:5;box-shadow:0 8px 18px rgba(60,30,0,.3);pointer-events:none;transition:none}
+.shr-th.tgt{border-color:var(--honey-deep);outline:2px solid var(--honey)}
+.shr-seg.one button{color:var(--ink);font-weight:800;padding:10px 4px}
+.shr-pv canvas.tap{cursor:pointer}
+.shr-note[hidden]{display:none}
