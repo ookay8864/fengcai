@@ -1943,3 +1943,28 @@ span.calym{cursor:default}
 .shr-seg.one button{color:var(--ink);font-weight:800;padding:10px 4px}
 .shr-pv canvas.tap{cursor:pointer}
 .shr-note[hidden]{display:none}
+
+/* ---------- v0.50.0 背景與質感（skin.js）：只有在設定選了背景或調透明度才會生效 ---------- */
+html.skin-a{--card:rgba(255,255,255,var(--glass-a,1));--shadow:0 6px 24px rgba(20,20,50,.12)}
+html.skin-a .calbox,html.skin-a .tl-daycard,html.skin-a .card,html.skin-a .st-g,html.skin-a .ft-seg{-webkit-backdrop-filter:blur(22px) saturate(1.4);backdrop-filter:blur(22px) saturate(1.4)}
+html.skin-a .sheet-card,html.skin-a .sheet-card .st-g,html.skin-a .viewer{--card:#fff;-webkit-backdrop-filter:none;backdrop-filter:none}
+html.skin-bg{background:#F2F0EA;--line:rgba(255,255,255,.8)}
+html.skin-bg body{background:transparent}
+#bgl{position:fixed;inset:0;z-index:-1;background-size:cover;background-position:center;background-repeat:no-repeat;pointer-events:none}
+#bgl::after{content:"";position:absolute;inset:0;background:rgba(255,255,255,var(--veil,0))}
+html.skin-bg .inp{border-color:rgba(120,100,70,.25);background:rgba(255,255,255,.85)}
+html.skin-bg .tl-date{background:none;box-shadow:none}
+html.skin-bg .tl-date b,html.skin-bg .tl-date span,html.skin-bg .h1,html.skin-bg .mo-h,html.skin-bg .st-h,html.skin-bg .st-note,html.skin-bg .back{text-shadow:0 1px 8px rgba(255,255,255,.75)}
+html.skin-bg .tabs{left:14px;right:14px;bottom:calc(env(safe-area-inset-bottom) + 10px);border-radius:26px;border:1px solid rgba(255,255,255,.85);background:rgba(255,255,255,calc(var(--glass-a,.5) * .92));-webkit-backdrop-filter:blur(22px) saturate(1.4);backdrop-filter:blur(22px) saturate(1.4);box-shadow:0 8px 28px rgba(30,30,60,.14);padding:6px 8px}
+html.skin-bg .tabs a.on{background:var(--honey-soft);color:var(--ink)}
+.sk-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;padding:14px 12px 8px}
+.sk-it{display:flex;flex-direction:column;align-items:center;gap:5px;background:none;border:0;padding:0;font:inherit;font-size:12px;color:var(--ink);cursor:pointer}
+.sk-p{display:grid;place-items:center;width:100%;aspect-ratio:3/5;border-radius:12px;border:2px solid transparent;background-size:cover;background-position:center;box-shadow:0 0 0 1px rgba(80,60,20,.14);font-style:normal;font-size:22px;color:var(--ink-soft)}
+.sk-mine{background:#F5F1E8}
+.sk-it.on .sk-p{border-color:var(--honey);box-shadow:0 0 0 2px var(--honey)}
+.sk-it.on span{font-weight:800}
+.sk-sl{cursor:default}
+.sk-sl input{flex:0 0 46%;accent-color:var(--honey)}
+.sk-acts{flex-wrap:wrap;gap:8px}
+html.skin-bg .calbox,html.skin-bg .tl-daycard{--ink-soft:#4A5160}
+html.skin-bg .calbox .cal-d,html.skin-bg .calbox .cd{opacity:1}

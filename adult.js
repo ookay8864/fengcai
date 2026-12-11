@@ -18,6 +18,8 @@ import { themeOfKid, buddyList, buddySVG, buddyName, BUDDY_THEMES } from './budd
 import { kidHead, planMerge, applyMerge, findStrays, moveStrays, kidData, myStopsOn, copyToMine, addBees } from './kidsync.js';
 import { initCapsule, hiveView, createView, checkDue, capsuleDays, memHTML, fillMemThumbs, viewCapsule, openedCapsules, anniversaryToday, dismissAnniversary, yearWord } from './capsule.js';
 import { mountShare, destroyShare } from './share.js?v=0.49.0'; // v0.48.0 發朋友圈
+import { applySkin, mountSkinSettings } from './skin.js?v=0.50.0'; // v0.50.0 背景與質感
+applySkin();
 
 const view = $('#view'), sheet = $('#sheet'), sb = $('#sheetbody');
 const MAX = CONFIG.maxVisualPerPlace, MAX_VIDEOS = 2;
@@ -3077,6 +3079,7 @@ async function settings() {
       <button type="button" class="st-r st-add" id="rtadd"><span class="st-ic">＋</span><span class="st-t">新增例行地點<small>健身房、補習班這類常去的地方</small></span></button>
     </div>
     <section id="tabsec"></section>
+    <section id="skinsec"></section>
     <p class="st-h">地圖</p>
     <div class="st-g">
       <button type="button" class="st-r" id="amaprow"><span class="st-ic">🗺</span><span class="st-t">高德地圖<small>大陸的真實地圖和附近地點</small></span><span class="st-v ${getSetting('amapKey') ? 'ok' : ''}">${getSetting('amapKey') ? '已設定 ✓' : '未設定'}</span>${chev}</button>
@@ -3141,6 +3144,7 @@ async function settings() {
     };
   });
   tabSec();
+  mountSkinSettings($('#skinsec'));
   // 地圖
   view.querySelectorAll('[data-style]').forEach(b => b.onclick = () => { setSetting('mapStyle', b.dataset.style); view.querySelectorAll('[data-style]').forEach(x => x.classList.toggle('on', x === b)); toast(`地圖樣式：${b.textContent}`); });
   $('#amaprow').onclick = () => {
