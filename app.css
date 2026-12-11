@@ -1968,3 +1968,17 @@ html.skin-bg .tabs a.on{background:var(--honey-soft);color:var(--ink)}
 .sk-acts{flex-wrap:wrap;gap:8px}
 html.skin-bg .calbox,html.skin-bg .tl-daycard{--ink-soft:#4A5160}
 html.skin-bg .calbox .cal-d,html.skin-bg .calbox .cd{opacity:1}
+
+/* ---------- v0.50.1 發朋友圈手勢、底部分頁、時間軸線 ---------- */
+.shr-pv canvas.tap{touch-action:none;cursor:grab;-webkit-touch-callout:none;-webkit-user-select:none;user-select:none}
+html.skin-bg .tabs{bottom:calc(env(safe-area-inset-bottom) * .35 + 4px)}
+/* 選了背景後日期框拿掉：改成每一列自己畫線，從日期數字和週幾「下面」才開始往下走，數字後面不再有線 */
+html.skin-bg .tl-rows::before{display:none}
+html.skin-bg .tl-row::before{content:"";position:absolute;left:21px;top:52px;bottom:-10px;width:2px;border-radius:2px;background:var(--honey-soft)}
+html.skin-bg .tl-row:last-child::before{bottom:0}
+/* 手機上看起來頁面忽寬忽窄（日常／旅行／全部月曆大小不一）：把可能撐寬的內容都關在版面內 */
+html:has(body.adult){overflow-x:hidden;max-width:100%}
+.calbox{width:100%;box-sizing:border-box}
+.tl-row>*{min-width:0;max-width:100%}
+.dcard,.dc-phw,.tl-daycard,.tnode{min-width:0;max-width:100%}
+.dc-ph.strip{max-width:100%;width:100%;contain:paint}

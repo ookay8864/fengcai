@@ -1,4 +1,4 @@
-// 蜂采 發朋友圈（share.js，v0.49.0）
+// 蜂采 發朋友圈（share.js，v0.50.0）
 // 選照片 → 選文案類型 → 選配圖樣式（分鏡拼貼／明信片／卡通可愛／九宮格切圖）→ 複製文案並存圖。
 // 圖都在手機上用 canvas 畫，照片不會上傳；文案是內建的句子庫，不連網。
 // 這個檔案獨立：打卡、地圖、孩子頁都不用它。入口在 adult.js（底部分頁、打卡內頁、旅行頁、明信片頁）。
@@ -8,8 +8,8 @@ const W = 1080, H = 1440;
 const STYLES = [['collage', '分鏡拼貼'], ['postcard', '明信片'], ['cartoon', '卡通可愛'], ['grid', '九宮格']];
 const TYPES = [['daily', '日常'], ['poem', '詩句'], ['family', '親子'], ['funny', '俏皮']];
 const MAXSEL = 9;
-const TOONS = [['comic', '漫畫描邊'], ['pixel', '像素方塊'], ['dots', '網點'], ['crayon', '蠟筆水彩']];
-const USED = { collage: 6, postcard: 4, cartoon: 1, grid: 1 };
+const TOONS = [['comic', '漫畫描邊'], ['pixel', '像素方塊'], ['poster', '海報色塊'], ['crayon', '蠟筆水彩']];
+const USED = { collage: 6, postcard: 4, cartoon: 4, grid: 1 };
 const FONT = '"PingFang TC","PingFang SC","Noto Sans CJK TC","Microsoft JhengHei",sans-serif';
 const SERIF = '"Songti TC","Songti SC","Noto Serif CJK TC",serif';
 
@@ -50,10 +50,18 @@ function rr(ctx, x, y, w, h, r) {
   r = Math.min(r, w / 2, h / 2);
   ctx.beginPath(); ctx.moveTo(x + r, y); ctx.arcTo(x + w, y, x + w, y + h, r); ctx.arcTo(x + w, y + h, x, y + h, r); ctx.arcTo(x, y + h, x, y, r); ctx.arcTo(x, y, x + w, y, r); ctx.closePath();
 }
-function cover(ctx, src, x, y, w, h, r = 0) {
-  const s = Math.max(w / src.width, h / src.height), cw = w / s, ch = h / s;
+// f = { fx, fy, zm }：fx/fy 是 0~1（0.5 置中），zm 是放大倍數（1＝剛好填滿）
+function cover(ctx, src, x, y, w, h, r = 0, f = null) {
+  const zm = f && f.zm > 1 ? f.zm : 1, fx = f ? f.fx : .5, fy = f ? f.fy : .5;
+  const s = Math.max(w / src.width, h / src.height) * zm, cw = w / s, ch = h / s;
   ctx.save(); if (r) { rr(ctx, x, y, w, h, r); ctx.clip(); }
-  ctx.drawImage(src, (src.width - cw) / 2, (src.height - ch) / 2, cw, ch, x, y, w, h); ctx.restore();
+  ctx.drawImage(src, (src.width - cw) * fx, (src.height - ch) * fy, cw, ch, x, y, w, h); ctx.restore();
+}
+// 文字太長就先縮小字，縮到底還是放不下才加「…」
+function fitFont(x, t, maxW, size, min, weight, family) {
+  let sz = size; x.font = `${weight} ${sz}px ${family}`;
+  while (sz > min && x.measureText(t).width > maxW) { sz -= 2; x.font = `${weight} ${sz}px ${family}`; }
+  return fitText(x, t, maxW);
 }
 function fitText(ctx, t, maxW) {
   if (ctx.measureText(t).width <= maxW) return t;
@@ -178,9 +186,10 @@ function layoutFor(key, n) {
       R.shapes.push({
         bb: [cx - w / 2, cy - h / 2, w, h],
         path: c => { c.save(); tf(c); rr(c, -w / 2, -h / 2, w, h, 6); c.restore(); },
-        draw: (c, img) => {
+        ib: [0, 0, w - 2 * w * .06, h - w * .06 * 2 - h * .13],
+        draw: (c, img, f) => {
           c.save(); tf(c); c.shadowColor = 'rgba(60,30,0,.28)'; c.shadowBlur = 26; c.shadowOffsetY = 8; c.fillStyle = '#fff'; rr(c, -w / 2, -h / 2, w, h, 6); c.fill();
-          c.shadowColor = 'transparent'; const pd = w * .06; cover(c, img, -w / 2 + pd, -h / 2 + pd, w - 2 * pd, h - pd * 2 - h * .13, 2); c.restore();
+          c.shadowColor = 'transparent'; const pd = w * .06; cover(c, img, -w / 2 + pd, -h / 2 + pd, w - 2 * pd, h - pd * 2 - h * .13, 2, f); c.restore();
         }
       });
     });
@@ -192,22 +201,22 @@ function layoutFor(key, n) {
   }
   return R;
 }
-function drawShape(x, s, img) {
-  if (s.draw) { s.draw(x, img); return; }
-  x.save(); s.path(x); x.clip(); cover(x, img, ...s.bb); x.restore();
+function drawShape(x, s, img, f) {
+  if (s.draw) { s.draw(x, img, f); return; }
+  x.save(); s.path(x); x.clip(); cover(x, img, ...s.bb, 0, f); x.restore();
   if (s.gap) { x.save(); s.path(x); x.lineWidth = GAP; x.lineJoin = 'round'; x.strokeStyle = BG; x.stroke(); x.restore(); }
 }
-function renderCollage(S, imgs) {
+function renderCollage(S, imgs, fs) {
   const c = newCanvas(W, H), x = c.getContext('2d');
   x.fillStyle = BG; x.fillRect(0, 0, W, H);
   const n = Math.min(imgs.length, 6), key = layOK(S.layout, n) ? S.layout : 'grid', L = layoutFor(key, n);
   if (L.deco) L.deco(x);
-  L.shapes.forEach((s, i) => drawShape(x, s, imgs[i]));
+  L.shapes.forEach((s, i) => drawShape(x, s, imgs[i], fs && fs[i]));
   S.shapes = L.shapes;
   x.fillStyle = '#F7B500'; rr(x, 48, 1306, 110, 8, 4); x.fill();
   x.textBaseline = 'alphabetic';
-  if (S.place) {
-    x.fillStyle = '#2B1B0A'; x.font = `700 54px ${FONT}`; x.textAlign = 'left'; x.fillText(fitText(x, S.place, 640), 48, 1388);
+  if (S.cap) {
+    x.fillStyle = '#2B1B0A'; x.textAlign = 'left'; x.fillText(fitFont(x, S.cap, 660, 54, 34, 700, FONT), 48, 1388);
     x.fillStyle = '#8A7A60'; x.font = `500 32px ${FONT}`; x.textAlign = 'right'; x.fillText(dateStr(S.ts), W - 48, 1388);
   } else {
     x.fillStyle = '#8A7A60'; x.font = `500 36px ${FONT}`; x.textAlign = 'center'; x.fillText(dateStr(S.ts), W / 2, 1388);
@@ -216,7 +225,7 @@ function renderCollage(S, imgs) {
 }
 
 // ---------- 配圖：明信片 ----------
-function renderPostcard(S, imgs) {
+function renderPostcard(S, imgs, fs) {
   const c = newCanvas(W, H), x = c.getContext('2d');
   x.fillStyle = '#F8EFD8'; x.fillRect(0, 0, W, H);
   x.strokeStyle = '#E2CF9E'; x.lineWidth = 4; x.setLineDash([14, 10]); rr(x, 36, 36, W - 72, H - 72, 24); x.stroke(); x.setLineDash([]);
@@ -225,7 +234,9 @@ function renderPostcard(S, imgs) {
   x.fillStyle = 'rgba(80,50,10,.10)'; x.fillRect(fx + 10, fy + 12, fw, fh);
   x.fillStyle = '#fff'; x.fillRect(fx, fy, fw, fh);
   const PC = { 1: [[0, 0, 1, 1]], 2: [[0, 0, .5, 1], [.5, 0, .5, 1]], 3: [[0, 0, .56, 1], [.56, 0, .44, .5], [.56, .5, .44, .5]], 4: [[0, 0, .5, .5], [.5, 0, .5, .5], [0, .5, .5, .5], [.5, .5, .5, .5]] };
-  insetCells(PC[Math.min(imgs.length, 4)], fx + 24, fy + 24, fw - 48, fh - 48, 14).forEach((b, i) => cover(x, imgs[i], ...b));
+  const pcb = insetCells(PC[Math.min(imgs.length, 4)], fx + 24, fy + 24, fw - 48, fh - 48, 14);
+  pcb.forEach((b, i) => cover(x, imgs[i], ...b, 0, fs && fs[i]));
+  S.shapes = pcb.map(b => rectShape(...b, 0));
   // 郵票
   const sx = 836, sy = 62, sw = 150, sh = 180;
   x.fillStyle = '#fff'; x.fillRect(sx, sy, sw, sh);
@@ -240,7 +251,7 @@ function renderPostcard(S, imgs) {
   pm.font = `500 22px ${FONT}`; pm.fillText(String(d.getFullYear()), 760, 204);
   for (let i = 0; i < 3; i++) { pm.beginPath(); pm.moveTo(560, 130 + i * 28); pm.lineTo(660, 130 + i * 28); pm.stroke(); }
   // 地點、日期、信紙線
-  x.textAlign = 'left'; x.fillStyle = '#2B1B0A'; x.font = `700 64px ${SERIF}`; x.fillText(fitText(x, S.place || '今天的好時光', 460), 90, 1100);
+  x.textAlign = 'left'; x.fillStyle = '#2B1B0A'; x.fillText(fitFont(x, S.cap || '今天的好時光', 470, 64, 38, 700, SERIF), 90, 1100);
   x.fillStyle = '#8A7A60'; x.font = `500 32px ${FONT}`; x.fillText(dateStr(S.ts), 90, 1160);
   x.strokeStyle = '#DCCB9C'; x.lineWidth = 3;
   for (let i = 0; i < 3; i++) { x.beginPath(); x.moveTo(600, 1090 + i * 54); x.lineTo(990, 1090 + i * 54); x.stroke(); }
@@ -268,64 +279,69 @@ function poster(cv, L, sat, add = 0) {
   for (let i = 0; i < p.length; i += 4) { const c = toCol(p, i, L, sat, add); p[i] = c[0]; p[i + 1] = c[1]; p[i + 2] = c[2]; }
   x.putImageData(im, 0, 0);
 }
-function toonize(src, w, h, mode) {
-  const base = newCanvas(w, h); cover(base.getContext('2d'), src, 0, 0, w, h);
-  if (mode === 'pixel') {
-    const bs = 18, sw = Math.round(w / bs), sh = Math.round(h / bs), s = shrink(base, sw, sh); poster(s, 7, 1.25, 6);
+function sharpen(cv, amt) { // 反銳化：原圖加上（原圖－模糊圖）× 力道，讓輪廓更清楚
+  const w = cv.width, h = cv.height, bl = smooth(cv, w, h, 3), a = cv.getContext('2d'), ia = a.getImageData(0, 0, w, h), d = ia.data, b = bl.getContext('2d').getImageData(0, 0, w, h).data;
+  for (let i = 0; i < d.length; i += 4) for (let k = 0; k < 3; k++) d[i + k] = clamp(d[i + k] + (d[i + k] - b[i + k]) * amt, 0, 255);
+  a.putImageData(ia, 0, 0); return cv;
+}
+function toonize(src, w, h, mode, f) {
+  const base = newCanvas(w, h); cover(base.getContext('2d'), src, 0, 0, w, h, 0, f);
+  if (mode === 'pixel') { // 小方塊：保留臉和輪廓，顏色略減，格線只淡淡一層
+    const bs = Math.max(5, Math.round(Math.min(w, h) / 64)), sw = Math.max(8, Math.round(w / bs)), sh = Math.max(8, Math.round(h / bs));
+    sharpen(base, 1.2); const s = shrink(base, sw, sh); poster(s, 9, 1.55, 0);
     const o = newCanvas(w, h), ox = o.getContext('2d'); ox.imageSmoothingEnabled = false; ox.drawImage(s, 0, 0, w, h);
-    ox.strokeStyle = 'rgba(255,255,255,.14)'; ox.lineWidth = 2;
-    for (let i = 1; i < sw; i++) { ox.beginPath(); ox.moveTo(i * w / sw, 0); ox.lineTo(i * w / sw, h); ox.stroke(); }
-    for (let j = 1; j < sh; j++) { ox.beginPath(); ox.moveTo(0, j * h / sh); ox.lineTo(w, j * h / sh); ox.stroke(); }
+    if (false) { ox.strokeStyle = 'rgba(255,255,255,.07)'; ox.lineWidth = 1;
+      for (let i = 1; i < sw; i++) { ox.beginPath(); ox.moveTo(i * w / sw, 0); ox.lineTo(i * w / sw, h); ox.stroke(); }
+      for (let j = 1; j < sh; j++) { ox.beginPath(); ox.moveTo(0, j * h / sh); ox.lineTo(w, j * h / sh); ox.stroke(); } }
     return o;
   }
-  if (mode === 'dots') {
-    const cell = 13, sw = Math.ceil(w / cell), sh = Math.ceil(h / cell), s = shrink(base, sw, sh), p = s.getContext('2d').getImageData(0, 0, sw, sh).data;
-    const o = newCanvas(w, h), ox = o.getContext('2d'); ox.fillStyle = '#FFF8E6'; ox.fillRect(0, 0, w, h);
-    for (let j = 0; j < sh; j++) for (let i = 0; i < sw; i++) {
-      const k = (j * sw + i) * 4, l = .299 * p[k] + .587 * p[k + 1] + .114 * p[k + 2], c = [0, 1, 2].map(q => Math.round(clamp(l + (p[k + q] - l) * 1.35, 0, 255)));
-      ox.fillStyle = `rgb(${c[0]},${c[1]},${c[2]})`; ox.beginPath(); ox.arc((i + .5) * cell, (j + .5) * cell, Math.min(cell * .62, cell * .5 * (.35 + .8 * (1 - l / 255))), 0, 7); ox.fill();
-    }
-    return o;
+  if (mode === 'poster') { // 海報色塊：顏色簡化成大色塊，沒有輪廓線，像剪紙海報
+    sharpen(base, 0.6); const a = smooth(base, w, h, 3); poster(a, 5, 1.5, 8);
+    const b = smooth(a, w, h, 2); poster(b, 5, 1.1, 0); return b;
   }
   if (mode === 'crayon') {
-    const sm = smooth(base, w, h, 2); poster(sm, 9, 1.2, 10);
+    const sm = smooth(base, w, h, 1.4); poster(sm, 10, 1.2, 10);
     const x = sm.getContext('2d'), im = x.getImageData(0, 0, w, h), p = im.data;
-    for (let i = 0; i < p.length; i += 4) { const n = (Math.random() - .5) * 24; p[i] = clamp(p[i] + n, 0, 255); p[i + 1] = clamp(p[i + 1] + n, 0, 255); p[i + 2] = clamp(p[i + 2] + n, 0, 255); }
-    x.putImageData(im, 0, 0); x.fillStyle = 'rgba(255,240,210,.12)'; x.fillRect(0, 0, w, h);
-    x.lineCap = 'round'; for (let i = 0; i < 260; i++) { x.strokeStyle = i % 2 ? 'rgba(255,255,255,.10)' : 'rgba(120,80,30,.07)'; x.lineWidth = 2 + Math.random() * 3; const a = Math.random() * w, b = Math.random() * h; x.beginPath(); x.moveTo(a, b); x.lineTo(a + 18 + Math.random() * 30, b - 8 - Math.random() * 14); x.stroke(); }
+    for (let i = 0; i < p.length; i += 4) { const n = (Math.random() - .5) * 16; p[i] = clamp(p[i] + n, 0, 255); p[i + 1] = clamp(p[i + 1] + n, 0, 255); p[i + 2] = clamp(p[i + 2] + n, 0, 255); }
+    x.putImageData(im, 0, 0); x.fillStyle = 'rgba(255,240,210,.10)'; x.fillRect(0, 0, w, h);
+    const k = Math.max(w, h) / 860;
+    x.lineCap = 'round'; for (let i = 0; i < 200; i++) { x.strokeStyle = i % 2 ? 'rgba(255,255,255,.08)' : 'rgba(120,80,30,.06)'; x.lineWidth = (2 + Math.random() * 3) * k; const a = Math.random() * w, b = Math.random() * h; x.beginPath(); x.moveTo(a, b); x.lineTo(a + (18 + Math.random() * 30) * k, b - (8 + Math.random() * 14) * k); x.stroke(); }
     return sm;
   }
-  // comic：抹平細節 → 色塊 → 加黑色輪廓
-  const sm = smooth(base, w, h, 2.5), x = sm.getContext('2d'), im = x.getImageData(0, 0, w, h), p = im.data, lum = new Float32Array(w * h);
-  for (let i = 0; i < lum.length; i++) lum[i] = .299 * p[i * 4] + .587 * p[i * 4 + 1] + .114 * p[i * 4 + 2];
+  // comic：顏色抹成色塊，再用比較細、比較清楚的黑線描邊
+  sharpen(base, 0.5);
+  const sm = smooth(base, w, h, 1.5), eg = smooth(base, w, h, 2.2), x = sm.getContext('2d'), im = x.getImageData(0, 0, w, h), p = im.data, ep = eg.getContext('2d').getImageData(0, 0, w, h).data, lum = new Float32Array(w * h);
+  for (let i = 0; i < lum.length; i++) lum[i] = .299 * ep[i * 4] + .587 * ep[i * 4 + 1] + .114 * ep[i * 4 + 2];
   const out = x.createImageData(w, h), o = out.data;
   for (let y = 0; y < h; y++) for (let xx = 0; xx < w; xx++) {
-    const i = y * w + xx, c = toCol(p, i * 4, 6, 1.35, 6);
+    const i = y * w + xx, c = toCol(p, i * 4, 7, 1.35, 6);
     if (xx > 0 && y > 0 && xx < w - 1 && y < h - 1) {
       const gx = -lum[i - w - 1] - 2 * lum[i - 1] - lum[i + w - 1] + lum[i - w + 1] + 2 * lum[i + 1] + lum[i + w + 1];
       const gy = -lum[i - w - 1] - 2 * lum[i - w] - lum[i - w + 1] + lum[i + w - 1] + 2 * lum[i + w] + lum[i + w + 1], m = Math.hypot(gx, gy);
-      if (m > 95) { const a = clamp((m - 95) / 110, 0, 1) * .92; c[0] = c[0] * (1 - a) + 43 * a; c[1] = c[1] * (1 - a) + 27 * a; c[2] = c[2] * (1 - a) + 10 * a; }
+      if (m > 55) { const a = clamp((m - 55) / 60, 0, 1) * .95; c[0] = c[0] * (1 - a) + 43 * a; c[1] = c[1] * (1 - a) + 27 * a; c[2] = c[2] * (1 - a) + 10 * a; }
     }
     o[i * 4] = c[0]; o[i * 4 + 1] = c[1]; o[i * 4 + 2] = c[2]; o[i * 4 + 3] = 255;
   }
   x.putImageData(out, 0, 0); return sm;
 }
-function renderCartoon(S, imgs) {
-  const c = newCanvas(W, H), x = c.getContext('2d'), pal = PALS[hash(S.place || dateStr(S.ts)) % PALS.length];
+function renderCartoon(S, imgs, fs) {
+  const c = newCanvas(W, H), x = c.getContext('2d'), pal = PALS[hash(S.cap || dateStr(S.ts)) % PALS.length];
   x.fillStyle = pal[0]; x.fillRect(0, 0, W, H);
   x.fillStyle = 'rgba(255,255,255,.55)'; for (let yy = 40; yy < H; yy += 90) for (let xx = (yy / 90) % 2 ? 40 : 85; xx < W; xx += 90) { x.beginPath(); x.arc(xx, yy, 10, 0, 7); x.fill(); }
   const fx = 110, fy = 175, fw = 860, fh = 900;
-  x.save(); x.translate(W / 2, fy + fh / 2); x.rotate(-0.03); x.translate(-W / 2, -(fy + fh / 2));
   x.fillStyle = 'rgba(60,30,0,.12)'; rr(x, fx + 8, fy + 14, fw, fh, 70); x.fill();
   x.fillStyle = '#fff'; rr(x, fx, fy, fw, fh, 70); x.fill();
-  const ph = toonize(imgs[0], fw - 56, fh - 56, S.toon);
-  x.save(); rr(x, fx + 28, fy + 28, fw - 56, fh - 56, 48); x.clip(); x.drawImage(ph, fx + 28, fy + 28); x.restore();
-  x.restore();
+  const n = Math.min(imgs.length, 4), cells = insetCells(GRID[n], fx + 28, fy + 28, fw - 56, fh - 56, 16), rad = n === 1 ? 48 : 34;
+  S.shapes = cells.map(b => rectShape(...b, rad));
+  cells.forEach((b, i) => {
+    const ph = toonize(imgs[i], Math.round(b[2]), Math.round(b[3]), S.toon, fs && fs[i]);
+    x.save(); rr(x, b[0], b[1], b[2], b[3], rad); x.clip(); x.drawImage(ph, b[0], b[1]); x.restore();
+  });
   flower(x, 150, 160, 74, pal[1], '#FFF6D6'); star(x, 950, 150, 56, '#FFC400'); heart(x, 985, 1085, 50, pal[1]); sparkle(x, 130, 1085, 50, '#fff');
   flower(x, 935, 1015, 38, '#FFC400', '#fff'); sparkle(x, 880, 110, 24, '#fff'); star(x, 195, 1010, 30, '#fff');
   x.fillStyle = '#fff'; rr(x, 130, 1160, 820, 170, 70); x.fill(); x.strokeStyle = pal[1]; x.lineWidth = 8; rr(x, 130, 1160, 820, 170, 70); x.stroke();
-  x.textAlign = 'center'; x.textBaseline = 'alphabetic'; x.fillStyle = '#2B1B0A'; x.font = `800 66px ${FONT}`;
-  x.fillText(fitText(x, S.place || '今天的好心情', 720), W / 2, 1262);
+  x.textAlign = 'center'; x.textBaseline = 'alphabetic'; x.fillStyle = '#2B1B0A';
+  x.fillText(fitFont(x, S.cap || '今天的好心情', 720, 66, 38, 800, FONT), W / 2, 1262);
   x.fillStyle = '#8A7A60'; x.font = `600 32px ${FONT}`; x.fillText(dateStr(S.ts), W / 2, 1396);
   return c;
 }
@@ -359,18 +375,18 @@ export function destroyShare() { if (cur) { cur.destroy(); cur = null; } }
 // ctx：{ photos:[{id, blob, thumb?}], place, ts, pre }。沒給 photos＝只能從相簿選（底部分頁用）。
 export function mountShare(root, ctx = {}) {
   destroyShare();
-  const S = { items: [], type: 'daily', style: 'collage', cut: 9, fit: 'fill', zoom: 1, cx: .5, cy: .5, place: ctx.place || '', ts: ctx.ts || Date.now(), blobs: [], ready: false, gimg: null, q: {}, showOnes: false, done: new Set(), layout: 'grid', toon: 'comic', pick: null, hist: [], hp: -1, lastC: null, shapes: null, noClick: false };
+  const S = { items: [], type: 'daily', style: 'collage', cut: 9, fit: 'fill', zoom: 1, cx: .5, cy: .5, place: ctx.place || '', cap: ctx.place || '', ts: ctx.ts || Date.now(), blobs: [], ready: false, gimg: null, q: {}, showOnes: false, done: new Set(), layout: 'grid', toon: 'comic', pick: null, hist: [], hp: -1, lastC: null, shapes: null, noClick: false, imgs: null, ov: null };
   let tok = 0, tmr = null, dead = false;
   const urls = [];
   const mkUrl = b => { const u = URL.createObjectURL(b); urls.push(u); return u; };
 
-  (ctx.photos || []).forEach(p => S.items.push({ id: p.id || uid(), blob: p.blob, url: mkUrl(p.thumb || p.blob), sel: 0, cache: {} }));
+  (ctx.photos || []).forEach(p => S.items.push({ id: p.id || uid(), blob: p.blob, url: mkUrl(p.thumb || p.blob), sel: 0, cache: {}, fx: p.focus ? p.focus.x : .5, fy: p.focus ? p.focus.y : .5, zm: 1 }));
   S.items.slice(0, ctx.pre == null ? 4 : ctx.pre).forEach((it, i) => { it.sel = i + 1; });
 
   root.innerHTML = `<div class="shr">
     <div class="shr-photos" id="shrph"></div>
     <p class="shr-hint" id="shrhint"></p>
-    <input class="inp shr-pl" id="shrpl" placeholder="地點（選填，會印在圖上）" maxlength="30" autocomplete="off">
+    <input class="inp shr-pl" id="shrpl" placeholder="想寫在圖上的字（選填）：地點、心情、一句話都可以" maxlength="40" autocomplete="off">
     <p class="shr-lab">配圖樣式</p>
     <div class="shr-seg" id="shrst" role="group" aria-label="配圖樣式"></div>
     <div class="shr-opts" id="shropt"></div>
@@ -386,7 +402,7 @@ export function mountShare(root, ctx = {}) {
   </div>`;
   const $q = s => root.querySelector(s);
   const tx = $q('#shrtx'), pl = $q('#shrpl'), pv = $q('#shrpv');
-  pl.value = S.place;
+  pl.value = S.cap;
 
   const usedCount = () => USED[S.style] || 1;
   const selItems = () => S.items.filter(i => i.sel).sort((a, b) => a.sel - b.sel);
@@ -394,10 +410,10 @@ export function mountShare(root, ctx = {}) {
 
   // ----- 文案 -----
   function nextLine() {
-    const key = S.type + (S.place ? 'p' : 'n');
-    if (!S.q[key]) S.q[key] = { a: shuffle(LINES[S.type].filter(l => S.place || !l.includes('{p}'))), i: 0 };
+    const pn = ctx.place || '', key = S.type + (pn ? 'p' : 'n');
+    if (!S.q[key]) S.q[key] = { a: shuffle(LINES[S.type].filter(l => pn || !l.includes('{p}'))), i: 0 };
     const o = S.q[key], l = o.a[o.i++ % o.a.length];
-    return l.replace(/\{p\}/g, S.place);
+    return l.replace(/\{p\}/g, pn);
   }
   function newLine() { const l = nextLine(); S.hist.push(l); if (S.hist.length > 40) S.hist.shift(); S.hp = S.hist.length - 1; return l; }
   function stepLine(d) {
@@ -418,10 +434,11 @@ export function mountShare(root, ctx = {}) {
     if (!n) t = '先選照片，也可以只複製文案';
     else if (S.style === 'collage') t = n > 6 ? `分鏡最多用 6 張，已選 ${n} 張` : n > 1 ? `已選 ${n} 張；長按縮圖可以拖動排順序` : '可以再多選幾張，最多 6 張';
     else if (S.style === 'postcard') t = n > 4 ? `明信片最多放 4 張，已選 ${n} 張` : n > 1 ? `放 ${n} 張；長按縮圖可以拖動排順序` : '可以再多選幾張，最多 4 張';
+    else if (S.style === 'cartoon') t = n > 4 ? `卡通可愛最多放 4 張，已選 ${n} 張` : n > 1 ? `放 ${n} 張；長按縮圖可以拖動排順序` : '可以再多選幾張，最多 4 張';
     else t = n > 1 ? '點其他縮圖，就換成那一張' : '這個樣式只用 1 張，點縮圖可以換一張';
     if (S.style === 'grid' && S.gimg && tileSize(S, S.gimg) < 700) t = '照片解析度偏低，切出來會偏糊；從相簿選原圖最清楚';
     $q('#shrhint').textContent = t;
-    const pn = $q('#shrpvn'), tip = S.style === 'collage' && Math.min(n, 6) > 1 ? '點一格，再點另一格，可以互換位置' : '';
+    const pn = $q('#shrpvn'), tip = S.style !== 'grid' && n >= 1 ? (n > 1 ? '在照片上拖動調位置、兩指縮放；長按後拖到另一格可以換位置' : '在照片上拖動調位置、兩指縮放') : '';
     pn.textContent = tip; pn.hidden = !tip;
   }
   function drawStyles() {
@@ -453,16 +470,15 @@ export function mountShare(root, ctx = {}) {
 
   // ----- 預覽 -----
   function showEmpty() { pv.innerHTML = `<p class="shr-empty">選好照片後，這裡會出現預覽</p>`; }
+  const multi = () => S.style === 'collage' || S.style === 'postcard' || S.style === 'cartoon';
   function paint(c) {
     S.lastC = c;
     let cv = pv.querySelector('canvas');
     if (!cv) { pv.innerHTML = '<canvas></canvas>'; cv = pv.querySelector('canvas'); bindDrag(cv); }
     cv.width = c.width; cv.height = c.height; const g = cv.getContext('2d'); g.drawImage(c, 0, 0);
-    if (S.style === 'collage' && S.pick != null && S.shapes && S.shapes[S.pick]) {
-      g.save(); S.shapes[S.pick].path(g); g.lineWidth = 16; g.strokeStyle = '#F7B500'; g.stroke(); g.lineWidth = 6; g.strokeStyle = '#fff'; g.stroke(); g.restore();
-    }
+    if (S.ov && multi()) S.ov(g);
     cv.classList.toggle('drag', S.style === 'grid' && S.fit === 'fill');
-    cv.classList.toggle('tap', S.style === 'collage');
+    cv.classList.toggle('tap', multi());
     return cv;
   }
   function gridPreview() {
@@ -480,32 +496,97 @@ export function mountShare(root, ctx = {}) {
     }
     paint(c);
   }
-  function bindDrag(cv) {
-    let st = null;
-    cv.addEventListener('click', e => {
-      if (S.style !== 'collage' || !S.shapes) return;
-      const r = cv.getBoundingClientRect(), px = (e.clientX - r.left) / r.width * cv.width, py = (e.clientY - r.top) / r.height * cv.height, sc = document.createElement('canvas').getContext('2d');
-      let hit = -1; for (let i = S.shapes.length - 1; i >= 0; i--) { S.shapes[i].path(sc); if (sc.isPointInPath(px, py)) { hit = i; break; } }
-      if (hit < 0) return;
-      const used = usedItems();
-      if (S.pick == null) S.pick = hit;
-      else if (S.pick === hit) S.pick = null;
-      else { const a = used[S.pick], b = used[hit]; if (a && b) { const t = a.sel; a.sel = b.sel; b.sel = t; } S.pick = null; drawPhotos(); schedule(); }
-      if (S.lastC) paint(S.lastC);
+  // 預覽上的手勢（分鏡／明信片／卡通）：直接拖＝調照片位置；兩指＝縮放；長按浮起再拖到別格＝換位置
+  const rendF = () => (S.style === 'collage' ? renderCollage : S.style === 'postcard' ? renderPostcard : renderCartoon);
+  const fsOf = used => used.map(it => ({ fx: it.fx, fy: it.fy, zm: it.zm }));
+  let liveBusy = false, livePend = false;
+  function live() {
+    if (liveBusy) { livePend = true; return; }
+    liveBusy = true;
+    requestAnimationFrame(() => {
+      try { const used = usedItems(); if (S.imgs && S.imgs.length === Math.min(used.length, usedCount())) paint(rendF()(S, S.imgs, fsOf(used))); }
+      catch (e) { console.error(e); }
+      liveBusy = false; if (livePend) { livePend = false; live(); }
     });
+  }
+  function cellAt(cv, e) {
+    if (!S.shapes) return -1;
+    const r = cv.getBoundingClientRect(), px = (e.clientX - r.left) / r.width * cv.width, py = (e.clientY - r.top) / r.height * cv.height, sc = document.createElement('canvas').getContext('2d');
+    for (let i = S.shapes.length - 1; i >= 0; i--) { S.shapes[i].path(sc); if (sc.isPointInPath(px, py)) return i; }
+    return -1;
+  }
+  function bindDrag(cv) {
+    let st = null; const ptr = new Map(), G = { cur: null };
+    cv.addEventListener('contextmenu', e => e.preventDefault());
+    const endG = () => { if (G.cur) { clearTimeout(G.cur.t); } G.cur = null; S.ov = null; ptr.clear(); };
+    const lift = (g, e) => {
+      const imgs = S.imgs, sh = S.shapes;
+      S.ov = c => {
+        const src = sh[g.i]; if (!src) return;
+        c.save(); src.path(c); c.lineWidth = 10; c.setLineDash([26, 16]); c.strokeStyle = '#fff'; c.stroke(); c.restore();
+        if (g.over != null && g.over !== g.i && sh[g.over]) { c.save(); sh[g.over].path(c); c.lineWidth = 18; c.strokeStyle = '#F7B500'; c.stroke(); c.restore(); }
+        if (g.px != null && imgs[g.i]) { const d = 260; c.save(); c.shadowColor = 'rgba(0,0,0,.35)'; c.shadowBlur = 30; c.shadowOffsetY = 12; c.globalAlpha = .93; c.fillStyle = '#fff'; rr(c, g.px - d / 2 - 8, g.py - d / 2 - 8, d + 16, d + 16, 26); c.fill(); c.shadowColor = 'transparent'; cover(c, imgs[g.i], g.px - d / 2, g.py - d / 2, d, d, 20); c.restore(); }
+      };
+    };
     cv.addEventListener('pointerdown', e => {
+      if (multi()) {
+        e.preventDefault(); ptr.set(e.pointerId, { x: e.clientX, y: e.clientY }); try { cv.setPointerCapture(e.pointerId); } catch (_) { /* 沒關係 */ }
+        const used = usedItems();
+        if (ptr.size === 1) {
+          const i = cellAt(cv, e); if (i < 0 || !used[i]) return;
+          const g = { i, mode: 'wait', x0: e.clientX, y0: e.clientY, fx0: used[i].fx, fy0: used[i].fy, zm0: used[i].zm, over: null, px: null, py: null };
+          g.t = setTimeout(() => { if (G.cur === g && g.mode === 'wait') { g.mode = 'lift'; navigator.vibrate?.(12); lift(g, e); if (S.lastC) paint(S.lastC); } }, 380);
+          G.cur = g;
+        } else if (ptr.size === 2 && G.cur) {
+          const g = G.cur; clearTimeout(g.t); const [a, b] = [...ptr.values()]; g.mode = 'pinch'; g.d0 = Math.hypot(a.x - b.x, a.y - b.y) || 1; g.zm0 = used[g.i].zm; S.ov = null;
+        }
+        return;
+      }
       if (S.style !== 'grid' || S.fit !== 'fill' || !S.gimg) return;
-      st = { x: e.clientX, y: e.clientY, cx: S.cx, cy: S.cy }; cv.setPointerCapture?.(e.pointerId); e.preventDefault();
+      st = { x: e.clientX, y: e.clientY, cx: S.cx, cy: S.cy }; try { cv.setPointerCapture(e.pointerId); } catch (_) { /* 沒關係 */ } e.preventDefault();
     });
     cv.addEventListener('pointermove', e => {
+      if (multi()) {
+        const g = G.cur; if (!g || !ptr.has(e.pointerId)) return; ptr.set(e.pointerId, { x: e.clientX, y: e.clientY });
+        const used = usedItems(), it = used[g.i], k = cv.width / (cv.clientWidth || 1);
+        if (g.mode === 'wait') { if (Math.hypot(e.clientX - g.x0, e.clientY - g.y0) > 8) { clearTimeout(g.t); g.mode = 'pan'; } else return; }
+        e.preventDefault();
+        if (g.mode === 'pan') {
+          const sh = S.shapes[g.i], im = S.imgs && S.imgs[g.i]; if (!sh || !im) return;
+          const bx = (sh.ib || sh.bb)[2], by = (sh.ib || sh.bb)[3], sc = Math.max(bx / im.width, by / im.height) * it.zm, cw = bx / sc, ch = by / sc;
+          if (im.width - cw > 0.5) it.fx = clamp(g.fx0 - (e.clientX - g.x0) * k / sc / (im.width - cw), 0, 1);
+          if (im.height - ch > 0.5) it.fy = clamp(g.fy0 - (e.clientY - g.y0) * k / sc / (im.height - ch), 0, 1);
+          S.ready = false; live();
+        } else if (g.mode === 'pinch' && ptr.size >= 2) {
+          const [a, b] = [...ptr.values()]; it.zm = clamp(g.zm0 * (Math.hypot(a.x - b.x, a.y - b.y) / g.d0), 1, 4); S.ready = false; live();
+        } else if (g.mode === 'lift') {
+          const r = cv.getBoundingClientRect(); g.px = (e.clientX - r.left) / r.width * cv.width; g.py = (e.clientY - r.top) / r.height * cv.height; g.over = cellAt(cv, e);
+          if (S.lastC) paint(S.lastC);
+        }
+        return;
+      }
       if (!st || !S.gimg) return;
       const g = gridCrop(S, S.gimg.width, S.gimg.height), k = cv.clientWidth || 1;
       S.cx = clamp(st.cx - (e.clientX - st.x) / k * g.sw / S.gimg.width, 0, 1);
       S.cy = clamp(st.cy - (e.clientY - st.y) / k * g.sw / S.gimg.height, 0, 1);
       gridPreview();
     });
-    const end = () => { if (st) { st = null; schedule(240); } };
-    cv.addEventListener('pointerup', end); cv.addEventListener('pointercancel', end);
+    const up = e => {
+      if (multi()) {
+        const g = G.cur; ptr.delete(e.pointerId); if (!g) return;
+        if (g.mode === 'pinch' && ptr.size >= 1) return; // 還有一根手指在，等放開
+        clearTimeout(g.t);
+        if (g.mode === 'lift' && e.type === 'pointerup') {
+          const o = cellAt(cv, e), used = usedItems();
+          if (o >= 0 && o !== g.i && used[o] && used[g.i]) { const t = used[o].sel; used[o].sel = used[g.i].sel; used[g.i].sel = t; drawPhotos(); }
+        }
+        G.cur = null; S.ov = null; ptr.clear();
+        if (S.lastC) paint(S.lastC);
+        schedule(60); return;
+      }
+      if (st) { st = null; schedule(240); }
+    };
+    cv.addEventListener('pointerup', up); cv.addEventListener('pointercancel', up);
   }
 
   // ----- 做圖 -----
@@ -528,7 +609,8 @@ export function mountShare(root, ctx = {}) {
         }
       } else {
         const imgs = await Promise.all(used.map(it => getImg(it, S.style === 'collage' ? 1600 : 1400))); if (my !== tok) return;
-        const c = (S.style === 'collage' ? renderCollage : S.style === 'postcard' ? renderPostcard : renderCartoon)(S, imgs);
+        S.imgs = imgs;
+        const c = rendF()(S, imgs, fsOf(used));
         paint(c); blobs = [await toBlob(c)];
       }
       if (my !== tok) return;
@@ -595,12 +677,12 @@ export function mountShare(root, ctx = {}) {
     const files = [...inp.files]; inp.value = ''; let skipped = 0;
     for (const f of files) {
       if (selItems().length >= MAXSEL) { skipped++; continue; }
-      S.items.push({ id: uid(), blob: f, url: mkUrl(f), sel: selItems().length + 1, cache: {} });
+      S.items.push({ id: uid(), blob: f, url: mkUrl(f), sel: selItems().length + 1, cache: {}, fx: .5, fy: .5, zm: 1 });
     }
     if (skipped) toast(`最多選 ${MAXSEL} 張，有 ${skipped} 張沒加入`);
     S.cx = .5; S.cy = .5; S.zoom = 1; drawPhotos(); drawHint(); drawOpts(); drawGo(); schedule();
   });
-  pl.addEventListener('input', () => { S.place = pl.value.trim(); schedule(260); });
+  pl.addEventListener('input', () => { S.cap = pl.value.trim(); schedule(260); });
 
   tx.value = newLine(); refreshAll(); showEmpty(); schedule(10);
 
