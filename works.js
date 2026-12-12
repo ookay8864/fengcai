@@ -1,0 +1,25 @@
+// 蜂采 作品集（works.js，v0.52.0）
+// 發朋友圈做好的圖，連同照片和設定一起存在這支手機的瀏覽器裡（IndexedDB：fc-works）。
+// 只存在這台裝置，不上雲端，也不在備份檔裡；清掉瀏覽器網站資料就會消失。
+const idb = () => new Promise((res, rej) => {
+  const r = indexedDB.open('fc-works', 1);
+  r.onupgradeneeded = () => { r.result.createObjectStore('w', { keyPath: 'id' }); };
+  r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error);
+});
+async function run(mode, fn) {
+  const db = await idb();
+  return new Promise((res, rej) => {
+    const t = db.transaction('w', mode); let out;
+    try { out = fn(t.objectStore('w')); } catch (e) { db.close(); rej(e); return; }
+    t.oncomplete = () => { db.close(); res(out && out.result); };
+    t.onerror = t.onabort = () => { db.close(); rej(t.error || new Error('作品集讀寫失敗')); };
+  });
+}
+export const workPut = w => run('readwrite', s => s.put(w));
+export const workGet = id => run('readonly', s => s.get(id));
+export const workDel = id => run('readwrite', s => s.delete(id));
+// 列表只留輕量資料（縮圖、日期、款式），不把照片帶進記憶體
+export async function workList() {
+  const all = (await run('readonly', s => s.getAll())) || [];
+  return all.map(w => ({ id: w.id, created: w.created, style: w.style, cap: w.cap, thumb: w.thumb, n: (w.files || []).length }));
+}
