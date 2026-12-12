@@ -1,4 +1,4 @@
-// 蜂采 發朋友圈（share.js，v0.50.0）
+// 蜂采 發朋友圈（share.js，v0.51.0）
 // 選照片 → 選文案類型 → 選配圖樣式（分鏡拼貼／明信片／卡通可愛／九宮格切圖）→ 複製文案並存圖。
 // 圖都在手機上用 canvas 畫，照片不會上傳；文案是內建的句子庫，不連網。
 // 這個檔案獨立：打卡、地圖、孩子頁都不用它。入口在 adult.js（底部分頁、打卡內頁、旅行頁、明信片頁）。
@@ -8,7 +8,9 @@ const W = 1080, H = 1440;
 const STYLES = [['collage', '分鏡拼貼'], ['postcard', '明信片'], ['cartoon', '卡通可愛'], ['grid', '九宮格']];
 const TYPES = [['daily', '日常'], ['poem', '詩句'], ['family', '親子'], ['funny', '俏皮']];
 const MAXSEL = 9;
-const TOONS = [['comic', '漫畫描邊'], ['pixel', '像素方塊'], ['poster', '海報色塊'], ['crayon', '蠟筆水彩']];
+const TOONS = [['comic', '漫畫描邊'], ['pixel', '像素方塊'], ['crayon', '蠟筆水彩'], ['sketch', '鉛筆素描'], ['film', '復古膠片']];
+const PCS = [['classic', '經典郵戳'], ['journal', '手帳貼紙'], ['mag', '雜誌留白'], ['gold', '暗夜金線'], ['glass', '透明玻璃']];
+const CBG = [['pink', '粉紅圓點'], ['cloud', '天空雲朵'], ['grass', '草地'], ['geo', '幾何色塊'], ['stick', '火柴人'], ['night', '星河夜空']];
 const USED = { collage: 6, postcard: 4, cartoon: 4, grid: 1 };
 const FONT = '"PingFang TC","PingFang SC","Noto Sans CJK TC","Microsoft JhengHei",sans-serif';
 const SERIF = '"Songti TC","Songti SC","Noto Serif CJK TC",serif';
@@ -217,50 +219,14 @@ function renderCollage(S, imgs, fs) {
   x.textBaseline = 'alphabetic';
   if (S.cap) {
     x.fillStyle = '#2B1B0A'; x.textAlign = 'left'; x.fillText(fitFont(x, S.cap, 660, 54, 34, 700, FONT), 48, 1388);
-    x.fillStyle = '#8A7A60'; x.font = `500 32px ${FONT}`; x.textAlign = 'right'; x.fillText(dateStr(S.ts), W - 48, 1388);
-  } else {
-    x.fillStyle = '#8A7A60'; x.font = `500 36px ${FONT}`; x.textAlign = 'center'; x.fillText(dateStr(S.ts), W / 2, 1388);
+    if (ds(S)) { x.fillStyle = '#8A7A60'; x.font = `500 32px ${FONT}`; x.textAlign = 'right'; x.fillText(ds(S), W - 48, 1388); }
+  } else if (ds(S)) {
+    x.fillStyle = '#8A7A60'; x.font = `500 36px ${FONT}`; x.textAlign = 'center'; x.fillText(ds(S), W / 2, 1388);
   }
   return c;
 }
 
-// ---------- 配圖：明信片 ----------
-function renderPostcard(S, imgs, fs) {
-  const c = newCanvas(W, H), x = c.getContext('2d');
-  x.fillStyle = '#F8EFD8'; x.fillRect(0, 0, W, H);
-  x.strokeStyle = '#E2CF9E'; x.lineWidth = 4; x.setLineDash([14, 10]); rr(x, 36, 36, W - 72, H - 72, 24); x.stroke(); x.setLineDash([]);
-  x.textBaseline = 'alphabetic'; x.textAlign = 'left'; x.fillStyle = '#B8995A'; x.font = `600 30px ${FONT}`; x.fillText('P O S T C A R D', 90, 130);
-  const fx = 90, fy = 290, fw = 900, fh = 700;
-  x.fillStyle = 'rgba(80,50,10,.10)'; x.fillRect(fx + 10, fy + 12, fw, fh);
-  x.fillStyle = '#fff'; x.fillRect(fx, fy, fw, fh);
-  const PC = { 1: [[0, 0, 1, 1]], 2: [[0, 0, .5, 1], [.5, 0, .5, 1]], 3: [[0, 0, .56, 1], [.56, 0, .44, .5], [.56, .5, .44, .5]], 4: [[0, 0, .5, .5], [.5, 0, .5, .5], [0, .5, .5, .5], [.5, .5, .5, .5]] };
-  const pcb = insetCells(PC[Math.min(imgs.length, 4)], fx + 24, fy + 24, fw - 48, fh - 48, 14);
-  pcb.forEach((b, i) => cover(x, imgs[i], ...b, 0, fs && fs[i]));
-  S.shapes = pcb.map(b => rectShape(...b, 0));
-  // 郵票
-  const sx = 836, sy = 62, sw = 150, sh = 180;
-  x.fillStyle = '#fff'; x.fillRect(sx, sy, sw, sh);
-  x.strokeStyle = '#D8C79A'; x.lineWidth = 3; x.setLineDash([6, 6]); x.strokeRect(sx + 4, sy + 4, sw - 8, sh - 8); x.setLineDash([]);
-  x.fillStyle = '#FFE9A8'; x.fillRect(sx + 16, sy + 16, sw - 32, sh - 32);
-  flower(x, sx + sw / 2, sy + sh / 2 - 6, 40, '#F7B500', '#fff');
-  // 郵戳
-  const pm = x; pm.strokeStyle = 'rgba(120,80,30,.55)'; pm.lineWidth = 4;
-  pm.beginPath(); pm.arc(760, 170, 82, 0, 7); pm.stroke(); pm.beginPath(); pm.arc(760, 170, 68, 0, 7); pm.stroke();
-  const d = new Date(S.ts);
-  pm.fillStyle = 'rgba(120,80,30,.65)'; pm.textAlign = 'center'; pm.font = `700 40px ${FONT}`; pm.fillText(`${d.getMonth() + 1}/${d.getDate()}`, 760, 172);
-  pm.font = `500 22px ${FONT}`; pm.fillText(String(d.getFullYear()), 760, 204);
-  for (let i = 0; i < 3; i++) { pm.beginPath(); pm.moveTo(560, 130 + i * 28); pm.lineTo(660, 130 + i * 28); pm.stroke(); }
-  // 地點、日期、信紙線
-  x.textAlign = 'left'; x.fillStyle = '#2B1B0A'; x.fillText(fitFont(x, S.cap || '今天的好時光', 470, 64, 38, 700, SERIF), 90, 1100);
-  x.fillStyle = '#8A7A60'; x.font = `500 32px ${FONT}`; x.fillText(dateStr(S.ts), 90, 1160);
-  x.strokeStyle = '#DCCB9C'; x.lineWidth = 3;
-  for (let i = 0; i < 3; i++) { x.beginPath(); x.moveTo(600, 1090 + i * 54); x.lineTo(990, 1090 + i * 54); x.stroke(); }
-  x.fillStyle = '#B8995A'; x.font = `500 26px ${FONT}`; x.fillText('蜂采 · 飛到哪，甜到哪', 90, 1330);
-  return c;
-}
-
 // ---------- 配圖：卡通可愛（邊框＋貼紙＋柔和的色塊感；沒有用 AI，照片不離開手機） ----------
-const PALS = [['#FFE3EC', '#FF8FB1'], ['#E2F3FF', '#6DB7F2'], ['#E7F7DC', '#8BCB5A'], ['#FFF1CC', '#F7B500']];
 function smooth(src, w, h, f) { // 先縮小再放大，等於把細節抹平
   const s = newCanvas(Math.max(8, w / f), Math.max(8, h / f)), sx = s.getContext('2d'); sx.imageSmoothingQuality = 'high'; sx.drawImage(src, 0, 0, s.width, s.height);
   const o = newCanvas(w, h), ox = o.getContext('2d'); ox.imageSmoothingEnabled = true; ox.imageSmoothingQuality = 'high'; ox.drawImage(s, 0, 0, w, h); return o;
@@ -295,9 +261,23 @@ function toonize(src, w, h, mode, f) {
       for (let j = 1; j < sh; j++) { ox.beginPath(); ox.moveTo(0, j * h / sh); ox.lineTo(w, j * h / sh); ox.stroke(); } }
     return o;
   }
-  if (mode === 'poster') { // 海報色塊：顏色簡化成大色塊，沒有輪廓線，像剪紙海報
-    sharpen(base, 0.6); const a = smooth(base, w, h, 3); poster(a, 5, 1.5, 8);
-    const b = smooth(a, w, h, 2); poster(b, 5, 1.1, 0); return b;
+  if (mode === 'sketch') { // 鉛筆素描：灰階→反相→模糊→顏色減淡，再淡淡蓋回原色
+    const o = base.getContext('2d'), A = o.getImageData(0, 0, w, h), O = new Uint8ClampedArray(A.data), n = w * h, inv = newCanvas(w, h), ix = inv.getContext('2d'), I = ix.createImageData(w, h);
+    for (let i = 0; i < n; i++) { const g = .3 * O[i * 4] + .59 * O[i * 4 + 1] + .11 * O[i * 4 + 2]; A.data[i * 4] = A.data[i * 4 + 1] = A.data[i * 4 + 2] = g; I.data[i * 4] = I.data[i * 4 + 1] = I.data[i * 4 + 2] = 255 - g; I.data[i * 4 + 3] = 255; A.data[i * 4 + 3] = 255; }
+    ix.putImageData(I, 0, 0); const bl = smooth(inv, w, h, Math.max(3, Math.round(Math.min(w, h) / 200))).getContext('2d').getImageData(0, 0, w, h).data;
+    for (let i = 0; i < n; i++) { const g = A.data[i * 4]; let l = Math.min(255, g * 255 / Math.max(1, 255 - bl[i * 4])); l = Math.pow(l / 255, 1.8); const lu = .3 * O[i * 4] + .59 * O[i * 4 + 1] + .11 * O[i * 4 + 2]; for (let k = 0; k < 3; k++) A.data[i * 4 + k] = Math.min(255, l * Math.min(255, (lu * .35 + O[i * 4 + k] * .65) * 1.05 + 22)); }
+    o.putImageData(A, 0, 0); o.fillStyle = 'rgba(255,250,235,.12)'; o.fillRect(0, 0, w, h); return base;
+  }
+  if (mode === 'film') { // 復古膠片：暖色、褪色黑、顆粒、暗角、一點漏光，畫面保持清楚
+    const o = base.getContext('2d'), I = o.getImageData(0, 0, w, h), d = I.data; let sd = 3; const rnd = () => (sd = (sd * 9301 + 49297) % 233280) / 233280;
+    for (let i = 0; i < d.length; i += 4) {
+      let r = d[i] * 1.06 + 10, g = d[i + 1] + 6, b = d[i + 2] * .86 + 12; r = (r - 128) * .92 + 136; g = (g - 128) * .92 + 134; b = (b - 128) * .92 + 128;
+      const nz = (rnd() - .5) * 26; d[i] = clamp(r + nz, 0, 255); d[i + 1] = clamp(g + nz, 0, 255); d[i + 2] = clamp(b + nz, 0, 255);
+    }
+    o.putImageData(I, 0, 0);
+    let v = o.createRadialGradient(w / 2, h / 2, Math.min(w, h) * .3, w / 2, h / 2, Math.max(w, h) * .72); v.addColorStop(0, 'rgba(0,0,0,0)'); v.addColorStop(1, 'rgba(40,20,0,.45)'); o.fillStyle = v; o.fillRect(0, 0, w, h);
+    o.save(); o.globalCompositeOperation = 'screen'; const l = o.createLinearGradient(0, 0, w * .5, 0); l.addColorStop(0, 'rgba(255,120,40,.5)'); l.addColorStop(1, 'rgba(255,120,40,0)'); o.fillStyle = l; o.fillRect(0, 0, w, h); o.restore();
+    return base;
   }
   if (mode === 'crayon') {
     const sm = smooth(base, w, h, 1.4); poster(sm, 10, 1.2, 10);
@@ -324,25 +304,238 @@ function toonize(src, w, h, mode, f) {
   }
   x.putImageData(out, 0, 0); return sm;
 }
+// ---------- v0.51.0：設計感明信片、卡通背景、日期 ----------
+const K = 4; // 設計稿是 270×360，放大 4 倍就是 1080×1440
+const ds = S => (S.dateOn === false ? '' : dateStr(S.ts));
+function spaced(x, t, px, py, gap) { // 逐字加字距（不用 ctx.letterSpacing，舊 iPhone 也能用）
+  const ch = [...t], ws = ch.map(c => x.measureText(c).width), tot = ws.reduce((a, b) => a + b, 0) + gap * Math.max(0, ch.length - 1), al = x.textAlign;
+  let cx = al === 'center' ? px - tot / 2 : al === 'right' ? px - tot : px; x.textAlign = 'left';
+  ch.forEach((c, i) => { x.fillText(c, cx, py); cx += ws[i] + gap; }); x.textAlign = al; return tot;
+}
+function fitSpaced(x, t, maxW, size, min, weight, family, gap) {
+  const w = () => [...t].reduce((a, c) => a + x.measureText(c).width, 0) + gap * Math.max(0, [...t].length - 1);
+  let sz = size; x.font = `${weight} ${sz}px ${family}`;
+  while (sz > min && w() > maxW) { sz--; x.font = `${weight} ${sz}px ${family}`; }
+  let s = t; while ([...s].length > 1 && (() => { const r = [...s].reduce((a, c) => a + x.measureText(c).width, 0) + gap * ([...s].length - 1); return r > maxW; })()) s = [...s].slice(0, -1).join('');
+  return s === t ? t : s + '…';
+}
+function washBg(img, sat) { // 很糊的色彩底：先縮成小圖、調鮮豔、再放大（不用 ctx.filter）
+  const t0 = newCanvas(432, 576); cover(t0.getContext('2d'), img, 0, 0, 432, 576, 0, { fx: .5, fy: .4, zm: 1 });
+  const s = shrink(t0, 54, 72), sx = s.getContext('2d');
+  const id = sx.getImageData(0, 0, 54, 72), d = id.data;
+  for (let i = 0; i < d.length; i += 4) { const l = .3 * d[i] + .59 * d[i + 1] + .11 * d[i + 2]; for (let k = 0; k < 3; k++) d[i + k] = clamp(l + (d[i + k] - l) * sat, 0, 255); }
+  sx.putImageData(id, 0, 0);
+  // 自己做雙線性放大到 270×360（有些瀏覽器放大小圖會出現階梯），最後再整張拉到 1080×1440
+  const sd = sx.getImageData(0, 0, 54, 72).data, m = newCanvas(270, 360), mx = m.getContext('2d'), mi = mx.createImageData(270, 360), md = mi.data;
+  for (let y = 0; y < 360; y++) {
+    const fy = clamp((y + .5) / 5 - .5, 0, 71), y0 = Math.floor(fy), y1 = Math.min(71, y0 + 1), ty = fy - y0;
+    for (let xx = 0; xx < 270; xx++) {
+      const fx = clamp((xx + .5) / 5 - .5, 0, 53), x0 = Math.floor(fx), x1 = Math.min(53, x0 + 1), tx = fx - x0, o = (y * 270 + xx) * 4;
+      for (let k = 0; k < 3; k++) md[o + k] = (sd[(y0 * 54 + x0) * 4 + k] * (1 - tx) + sd[(y0 * 54 + x1) * 4 + k] * tx) * (1 - ty) + (sd[(y1 * 54 + x0) * 4 + k] * (1 - tx) + sd[(y1 * 54 + x1) * 4 + k] * tx) * ty;
+      md[o + 3] = 255;
+    }
+  }
+  mx.putImageData(mi, 0, 0);
+  const o = newCanvas(W, H), ox = o.getContext('2d'); ox.imageSmoothingEnabled = true; ox.imageSmoothingQuality = 'high'; ox.drawImage(m, 0, 0, W, H); return o;
+}
+// 毛玻璃：把「已經模糊的底」裁進圓角框，再蓋半透明白和亮邊（座標用設計稿單位，呼叫前要先 scale(K,K)）
+function glassBox(x, bgc, a, b, w, h, r, alpha, lw, tint = '255,255,255') {
+  x.save(); rr(x, a, b, w, h, r); x.clip(); x.drawImage(bgc, 0, 0, 270, 360); x.fillStyle = `rgba(${tint},${alpha})`; x.fillRect(a, b, w, h); x.restore();
+  x.save(); rr(x, a + .5, b + .5, w - 1, h - 1, r); x.lineWidth = lw || 1.2; x.strokeStyle = 'rgba(255,255,255,.75)'; x.stroke(); x.restore();
+}
+function grain(x, a, seed) { let s = seed || 11; const rnd = () => (s = (s * 9301 + 49297) % 233280) / 233280; for (let k = 0; k < 2600; k++) { x.fillStyle = `rgba(255,255,255,${rnd() * a})`; x.fillRect(rnd() * 270, rnd() * 360, 1, 1); } }
+const seg2 = (x, a, b, c, d) => { x.beginPath(); x.moveTo(a, b); x.lineTo(c, d); x.stroke(); };
+
+// ----- 明信片：5 種款式 -----
+function pcClassic(S, imgs, fs) {
+  const c = newCanvas(W, H), x = c.getContext('2d');
+  x.fillStyle = '#F8EFD8'; x.fillRect(0, 0, W, H);
+  x.strokeStyle = '#E2CF9E'; x.lineWidth = 4; x.setLineDash([14, 10]); rr(x, 36, 36, W - 72, H - 72, 24); x.stroke(); x.setLineDash([]);
+  x.textBaseline = 'alphabetic'; x.textAlign = 'left'; x.fillStyle = '#B8995A'; x.font = `600 30px ${FONT}`; x.fillText('P O S T C A R D', 90, 130);
+  const fx = 90, fy = 290, fw = 900, fh = 700;
+  x.fillStyle = 'rgba(80,50,10,.10)'; x.fillRect(fx + 10, fy + 12, fw, fh);
+  x.fillStyle = '#fff'; x.fillRect(fx, fy, fw, fh);
+  const PC = { 1: [[0, 0, 1, 1]], 2: [[0, 0, .5, 1], [.5, 0, .5, 1]], 3: [[0, 0, .56, 1], [.56, 0, .44, .5], [.56, .5, .44, .5]], 4: [[0, 0, .5, .5], [.5, 0, .5, .5], [0, .5, .5, .5], [.5, .5, .5, .5]] };
+  const pcb = insetCells(PC[Math.min(imgs.length, 4)], fx + 24, fy + 24, fw - 48, fh - 48, 14);
+  pcb.forEach((b, i) => cover(x, imgs[i], ...b, 0, fs && fs[i]));
+  S.shapes = pcb.map(b => rectShape(...b, 0));
+  const sx = 836, sy = 62, sw = 150, sh = 180;
+  x.fillStyle = '#fff'; x.fillRect(sx, sy, sw, sh);
+  x.strokeStyle = '#D8C79A'; x.lineWidth = 3; x.setLineDash([6, 6]); x.strokeRect(sx + 4, sy + 4, sw - 8, sh - 8); x.setLineDash([]);
+  x.fillStyle = '#FFE9A8'; x.fillRect(sx + 16, sy + 16, sw - 32, sh - 32);
+  flower(x, sx + sw / 2, sy + sh / 2 - 6, 40, '#F7B500', '#fff');
+  const pm = x; pm.strokeStyle = 'rgba(120,80,30,.55)'; pm.lineWidth = 4;
+  pm.beginPath(); pm.arc(760, 170, 82, 0, 7); pm.stroke(); pm.beginPath(); pm.arc(760, 170, 68, 0, 7); pm.stroke();
+  const d = new Date(S.ts), dt = ds(S);
+  if (dt) { pm.fillStyle = 'rgba(120,80,30,.65)'; pm.textAlign = 'center'; pm.font = `700 40px ${FONT}`; pm.fillText(`${d.getMonth() + 1}/${d.getDate()}`, 760, 172); pm.font = `500 22px ${FONT}`; pm.fillText(String(d.getFullYear()), 760, 204); }
+  else flower(pm, 760, 170, 30, 'rgba(120,80,30,.45)', 'rgba(255,255,255,.8)');
+  for (let i = 0; i < 3; i++) { pm.beginPath(); pm.moveTo(560, 130 + i * 28); pm.lineTo(660, 130 + i * 28); pm.stroke(); }
+  x.textAlign = 'left'; x.fillStyle = '#2B1B0A'; x.fillText(fitFont(x, S.cap || '今天的好時光', 470, 64, 38, 700, SERIF), 90, 1100);
+  if (dt) { x.fillStyle = '#8A7A60'; x.font = `500 32px ${FONT}`; x.fillText(dt, 90, 1160); }
+  x.strokeStyle = '#DCCB9C'; x.lineWidth = 3;
+  for (let i = 0; i < 3; i++) { x.beginPath(); x.moveTo(600, 1090 + i * 54); x.lineTo(990, 1090 + i * 54); x.stroke(); }
+  x.fillStyle = '#B8995A'; x.font = `500 26px ${FONT}`; x.fillText('蜂采 · 飛到哪，甜到哪', 90, 1330);
+  return c;
+}
+function pcJournal(S, imgs, fs) { // 手帳貼紙：牛皮紙、紙膠帶、拍立得
+  const c = newCanvas(W, H), x = c.getContext('2d'), n = Math.min(imgs.length, 4), L = layoutFor('polaroid', n);
+  x.fillStyle = '#E9D8B6'; x.fillRect(0, 0, W, H); x.fillStyle = 'rgba(120,90,40,.18)';
+  for (let i = 48; i < W; i += 64) for (let j = 48; j < H; j += 64) x.fillRect(i, j, 6, 6);
+  L.shapes.forEach((s, i) => drawShape(x, s, imgs[i], fs && fs[i]));
+  S.shapes = L.shapes;
+  const TC = ['#F4A6B8', '#8FCFC0', '#F7D36B', '#B9A6E8'];
+  L.shapes.forEach((s, i) => { const [bx, by, bw] = s.bb; x.save(); x.translate(bx + bw / 2, by + 6); x.rotate(i % 2 ? .25 : -.3); x.globalAlpha = .82; x.fillStyle = TC[i % 4]; x.fillRect(-96, -30, 192, 60); x.restore(); });
+  const dt = ds(S); x.textBaseline = 'alphabetic'; x.textAlign = 'left';
+  star(x, 990, 1350, 34, '#E0577A'); heart(x, 920, 1390, 20, '#4FA58F');
+  x.fillStyle = '#4A3420'; x.fillText(fitFont(x, S.cap || '今天的好時光', 800, 64, 38, 800, FONT), 60, 1372);
+  if (dt) { x.fillStyle = '#7A6648'; x.font = `500 32px ${FONT}`; x.fillText(dt, 60, 1418); }
+  return c;
+}
+const MAG = { 1: [[0, 0, 1, 1]], 2: [[0, 0, 1, .62], [0, .62, 1, .38]], 3: [[0, 0, 1, .62], [0, .62, .5, .38], [.5, .62, .5, .38]], 4: [[0, 0, 1, .55], [0, .55, 1 / 3, .45], [1 / 3, .55, 1 / 3, .45], [2 / 3, .55, 1 / 3, .45]] };
+function pcMag(S, imgs, fs) { // 雜誌留白
+  const c = newCanvas(W, H), x = c.getContext('2d'), n = Math.min(imgs.length, 4); x.scale(K, K);
+  x.fillStyle = '#F4F1EA'; x.fillRect(0, 0, 270, 360); x.textBaseline = 'alphabetic';
+  x.fillStyle = '#1d1d1d'; x.font = `700 8px ${FONT}`; x.textAlign = 'left'; spaced(x, 'TRAVEL NOTES', 22, 26, 2);
+  const dt = ds(S); if (dt) { x.textAlign = 'right'; spaced(x, dt, 248, 26, 1); x.textAlign = 'left'; }
+  x.fillRect(22, 34, 226, .8);
+  const cells = insetCells(MAG[n], 22, 46, 226, 240, 3);
+  cells.forEach((b, i) => cover(x, imgs[i], ...b, 0, fs && fs[i]));
+  S.shapes = cells.map(b => rectShape(...b.map(v => v * K), 0));
+  x.fillStyle = '#1d1d1d'; x.fillText(fitFont(x, S.cap || '今天的好時光', 200, 25, 15, 700, SERIF), 22, 324);
+  x.fillStyle = '#8a8478'; x.font = `9px ${FONT}`; spaced(x, 'FENGCAI · 蜂采', 22, 343, 1.5);
+  x.fillStyle = '#C8A24A'; x.fillRect(218, 318, 30, 2);
+  return c;
+}
+function pcGold(S, imgs, fs) { // 暗夜金線（黑金）
+  const c = newCanvas(W, H), x = c.getContext('2d'), n = Math.min(imgs.length, 4); x.scale(K, K); x.textBaseline = 'alphabetic';
+  const gold = (a, b, c2, d) => { const g = x.createLinearGradient(a, b, c2, d); g.addColorStop(0, '#8E6B2E'); g.addColorStop(.35, '#F1DDA2'); g.addColorStop(.6, '#B8914A'); g.addColorStop(1, '#F1DDA2'); return g; };
+  let g = x.createLinearGradient(0, 0, 0, 360); g.addColorStop(0, '#0D0D10'); g.addColorStop(1, '#1B1A1F'); x.fillStyle = g; x.fillRect(0, 0, 270, 360);
+  g = x.createRadialGradient(135, 90, 10, 135, 90, 200); g.addColorStop(0, 'rgba(214,178,98,.22)'); g.addColorStop(1, 'rgba(0,0,0,0)'); x.fillStyle = g; x.fillRect(0, 0, 270, 360);
+  grain(x, .08);
+  x.strokeStyle = gold(0, 0, 270, 360); x.lineWidth = .9; x.strokeRect(12, 12, 246, 336); x.lineWidth = 2;
+  [[12, 12, 1, 1], [258, 12, -1, 1], [12, 348, 1, -1], [258, 348, -1, -1]].forEach(([a, b, dx, dy]) => { x.beginPath(); x.moveTo(a, b + dy * 14); x.lineTo(a, b); x.lineTo(a + dx * 14, b); x.stroke(); });
+  x.fillStyle = gold(0, 0, 270, 0); x.textAlign = 'center'; x.font = `700 7px ${FONT}`; spaced(x, 'TRAVEL JOURNAL', 135, 34, 3);
+  const cells = insetCells(GRID[n], 30, 46, 210, 198, 3);
+  cells.forEach((b, i) => cover(x, imgs[i], ...b, 0, fs && fs[i]));
+  S.shapes = cells.map(b => rectShape(...b.map(v => v * K), 0));
+  x.strokeStyle = 'rgba(232,205,140,.55)'; x.lineWidth = .8; x.strokeRect(29.5, 45.5, 211, 199);
+  x.fillStyle = '#F6EBD0'; x.textAlign = 'center'; const t = fitSpaced(x, S.cap || '今天的好時光', 200, 22, 13, 700, SERIF, 4); spaced(x, t, 135, 288, 4);
+  const dt = ds(S); x.strokeStyle = 'rgba(232,205,140,.6)'; x.lineWidth = .8;
+  if (dt) { seg2(x, 38, 308, 101, 308); seg2(x, 169, 308, 232, 308); x.fillStyle = gold(0, 0, 270, 0); x.font = `9px ${FONT}`; spaced(x, dt, 135, 311, 2); }
+  else seg2(x, 120, 308, 150, 308);
+  x.font = `7px ${FONT}`; x.fillStyle = 'rgba(232,205,140,.6)'; spaced(x, '蜂采 · FENGCAI', 135, 336, 1.5);
+  return c;
+}
+function pcGlass(S, imgs, fs) { // 透明玻璃（雙層）
+  const c = newCanvas(W, H), x = c.getContext('2d'), n = Math.min(imgs.length, 4), bgc = washBg(imgs[0], 1.5);
+  x.drawImage(bgc, 0, 0); x.fillStyle = 'rgba(30,20,60,.2)'; x.fillRect(0, 0, W, H);
+  x.scale(K, K); x.textBaseline = 'alphabetic';
+  x.save(); x.translate(135 + 14, 180 - 30); x.rotate(.07); x.translate(-135, -180); rr(x, 40, 50, 200, 230, 24); x.fillStyle = 'rgba(255,255,255,.16)'; x.fill(); x.lineWidth = 1; x.strokeStyle = 'rgba(255,255,255,.6)'; x.stroke(); x.restore();
+  glassBox(x, bgc, 24, 40, 208, 224, 24, .3, 1.4);
+  const cells = insetCells(GRID[n], 36, 52, 184, 150, 5);
+  cells.forEach((b, i) => { x.save(); rr(x, ...b, 12); x.clip(); cover(x, imgs[i], ...b, 0, fs && fs[i]); x.restore(); });
+  S.shapes = cells.map(b => rectShape(...b.map(v => v * K), 12 * K));
+  x.save(); x.shadowColor = 'rgba(0,0,0,.28)'; x.shadowBlur = 4; x.fillStyle = '#fff'; x.textAlign = 'left';
+  x.font = `300 20px ${FONT}`; spaced(x, fitSpaced(x, S.cap || '今天的好時光', 184, 20, 12, 300, FONT, 4), 38, 236, 4);
+  const dt = ds(S); if (dt) { x.font = `9px ${FONT}`; x.fillStyle = 'rgba(255,255,255,.9)'; spaced(x, dt, 38, 254, 2); }
+  x.restore();
+  glassBox(x, bgc, 24, 284, 222, 48, 24, .24, 1.2);
+  x.save(); x.shadowColor = 'rgba(0,0,0,.25)'; x.shadowBlur = 3; x.fillStyle = '#fff'; x.font = `9px ${FONT}`; x.textAlign = 'left'; spaced(x, '蜂采 · FENGCAI', 42, 312, 2); if (dt) { x.textAlign = 'right'; spaced(x, dt, 230, 312, 2); } x.restore();
+  return c;
+}
+function renderPostcard(S, imgs, fs) { return ({ classic: pcClassic, journal: pcJournal, mag: pcMag, gold: pcGold, glass: pcGlass }[S.pcs] || pcClassic)(S, imgs, fs); }
+
+// ----- 火柴人 -----
+function stick(x, cx, cy, s, p, col) {
+  x.save(); x.strokeStyle = col; x.fillStyle = col; x.lineWidth = Math.max(2.2, s * .085); x.lineCap = 'round'; x.lineJoin = 'round';
+  const hr = s * .17, ny = cy + hr, hx = cx + (p.lean || 0) * s, hy = ny + s * .5;
+  x.beginPath(); x.arc(cx, cy, hr, 0, 7); x.stroke(); seg2(x, cx, ny, hx, hy);
+  const chain = (ox, oy, a) => { let px = ox, py = oy; a.forEach(([ang, len]) => { const r = ang * Math.PI / 180, ex = px + Math.sin(r) * len * s, ey = py + Math.cos(r) * len * s; seg2(x, px, py, ex, ey); px = ex; py = ey; }); return [px, py]; };
+  const sx = cx + (hx - cx) * .18, sy = ny + (hy - ny) * .18;
+  chain(sx, sy, p.la); const ra = chain(sx, sy, p.ra); chain(hx, hy, p.ll); chain(hx, hy, p.rl);
+  if (p.smile) { x.lineWidth = Math.max(1.4, s * .05); x.beginPath(); x.arc(cx, cy + hr * .1, hr * .5, .25, Math.PI - .25); x.stroke(); }
+  if (p.flag) { x.lineWidth = Math.max(1.6, s * .06); seg2(x, ra[0], ra[1], ra[0], ra[1] - s * .55); x.fillStyle = p.flag; x.beginPath(); x.moveTo(ra[0], ra[1] - s * .55); x.lineTo(ra[0] + s * .32, ra[1] - s * .45); x.lineTo(ra[0], ra[1] - s * .35); x.fill(); }
+  if (p.scarf) { x.strokeStyle = p.scarf; x.lineWidth = Math.max(2.6, s * .12); seg2(x, cx - s * .1, ny + 1, cx + s * .1, ny + 1); seg2(x, cx + s * .1, ny + 1, cx + s * .2, ny + s * .1); }
+  x.restore();
+}
+const POSE = {
+  run: { la: [[-60, .2], [-120, .2]], ra: [[55, .2], [20, .2]], ll: [[-30, .25], [10, .25]], rl: [[40, .25], [75, .25]], lean: .12, smile: 1 },
+  jump: { la: [[-115, .2], [-160, .2]], ra: [[115, .2], [160, .2]], ll: [[-25, .25], [-5, .25]], rl: [[25, .25], [5, .25]], smile: 1 },
+  flag: { la: [[-60, .2], [-30, .2]], ra: [[115, .2], [165, .2]], ll: [[-8, .25], [-8, .25]], rl: [[8, .25], [8, .25]], smile: 1 },
+  wave: { la: [[-45, .2], [-15, .2]], ra: [[105, .2], [150, .2]], ll: [[-8, .25], [-8, .25]], rl: [[8, .25], [8, .25]], smile: 1 },
+  holdL: { la: [[-35, .2], [-15, .2]], ra: [[82, .2], [86, .2]], ll: [[-8, .25], [-8, .25]], rl: [[8, .25], [8, .25]], smile: 1 },
+  holdR: { la: [[-82, .2], [-86, .2]], ra: [[35, .2], [15, .2]], ll: [[-8, .25], [-8, .25]], rl: [[8, .25], [8, .25]], smile: 1 }
+};
+
+// ----- 卡通可愛：6 種背景 -----
+function cartoonBg(key) {
+  const c = newCanvas(W, H), x = c.getContext('2d'), o = { c, glass: false, ink: ['#2B1B0A', '#8A7A60'], line: '#F26B9A', deco: () => { } };
+  x.scale(K, K); let g;
+  if (key === 'cloud') {
+    g = x.createLinearGradient(0, 0, 0, 360); g.addColorStop(0, '#8FCBFF'); g.addColorStop(1, '#E4F4FF'); x.fillStyle = g; x.fillRect(0, 0, 270, 360);
+    x.fillStyle = 'rgba(255,255,255,.92)'; [[40, 20, 22], [70, 26, 28], [100, 20, 20], [200, 345, 22], [230, 351, 26], [256, 343, 18], [30, 340, 18], [52, 345, 22]].forEach(v => { x.beginPath(); x.arc(v[0], v[1], v[2], 0, 7); x.fill(); });
+    o.line = '#4DA3E8'; o.deco = d => { d.save(); d.scale(K, K); star(d, 244, 24, 13, '#FFC400'); heart(d, 24, 300, 10, '#FF8FB0'); sparkle(d, 40, 70, 6, '#fff'); d.restore(); };
+  } else if (key === 'grass') {
+    g = x.createLinearGradient(0, 0, 0, 360); g.addColorStop(0, '#E6F6C8'); g.addColorStop(.55, '#BFE79A'); g.addColorStop(1, '#7FC66B'); x.fillStyle = g; x.fillRect(0, 0, 270, 360);
+    x.fillStyle = '#A5DB84'; x.beginPath(); x.moveTo(0, 290); x.quadraticCurveTo(70, 250, 150, 290); x.quadraticCurveTo(220, 320, 270, 275); x.lineTo(270, 360); x.lineTo(0, 360); x.fill();
+    x.fillStyle = '#6DBB5E'; x.beginPath(); x.moveTo(0, 320); x.quadraticCurveTo(90, 285, 170, 320); x.quadraticCurveTo(230, 340, 270, 310); x.lineTo(270, 360); x.lineTo(0, 360); x.fill();
+    o.line = '#4CAF50';
+    o.deco = d => { d.save(); d.scale(K, K); d.lineCap = 'round';
+      const bl = (a, b, h, l, col) => { d.strokeStyle = col; d.lineWidth = 3; d.beginPath(); d.moveTo(a, b); d.quadraticCurveTo(a + l * .4, b - h * .6, a + l, b - h); d.stroke(); };
+      [[8, 62, 30, -8], [14, 62, 42, 2], [20, 62, 30, 14], [28, 62, 24, 22], [4, 62, 22, -14]].forEach((v, i) => bl(v[0], v[1], v[2], v[3], i % 2 ? '#4CAF50' : '#6DC25C'));
+      flower(d, 36, 26, 7, '#fff', '#FFC83D'); flower(d, 17, 14, 5, '#FFB3C7', '#FFE27A');
+      [[24, 358, 30, 12], [90, 358, 24, -8], [160, 358, 32, 10], [230, 358, 26, -10], [252, 358, 22, 6]].forEach(v => { bl(v[0], v[1], v[2], v[3], '#3E9E48'); bl(v[0] + 8, v[1], v[2] - 8, -v[3], '#4CAF50'); });
+      flower(d, 206, 344, 6, '#fff', '#FFC83D'); flower(d, 60, 346, 5, '#FFB3C7', '#FFE27A');
+      d.fillStyle = '#E53935'; d.beginPath(); d.arc(240, 34, 9, Math.PI, 0); d.fill(); d.fillStyle = '#222'; d.fillRect(231, 34, 18, 2); d.beginPath(); d.arc(240, 36, 6, 0, Math.PI); d.fill(); d.restore(); };
+  } else if (key === 'geo') {
+    x.fillStyle = '#FFF3DC'; x.fillRect(0, 0, 270, 360); x.fillStyle = '#FFB3A7'; x.beginPath(); x.arc(30, 40, 46, 0, 7); x.fill();
+    x.fillStyle = '#8FD3C4'; x.beginPath(); x.moveTo(270, 0); x.lineTo(270, 110); x.lineTo(160, 0); x.fill(); x.fillStyle = '#FFD966'; x.fillRect(190, 284, 80, 76);
+    x.fillStyle = '#9DB8FF'; x.beginPath(); x.moveTo(0, 360); x.lineTo(70, 280); x.lineTo(140, 360); x.fill();
+    x.strokeStyle = '#2B1B0A'; x.lineWidth = 2.5; x.beginPath(); for (let i = 0; i < 5; i++) { x.moveTo(110 + i * 12, 10); x.lineTo(118 + i * 12, 22); x.lineTo(126 + i * 12, 10); } x.stroke();
+    o.line = '#2B1B0A'; o.deco = d => { d.save(); d.scale(K, K); d.fillStyle = '#2B1B0A'; [[200, 346], [214, 350], [228, 346]].forEach(v => { d.beginPath(); d.arc(v[0], v[1], 3, 0, 7); d.fill(); }); d.restore(); };
+  } else if (key === 'night') {
+    g = x.createLinearGradient(0, 0, 270, 360); g.addColorStop(0, '#0A0B25'); g.addColorStop(.5, '#241B5C'); g.addColorStop(1, '#4A2A6E'); x.fillStyle = g; x.fillRect(0, 0, 270, 360);
+    x.save(); x.translate(135, 180); x.rotate(-.6); x.scale(1, .22); g = x.createRadialGradient(0, 0, 0, 0, 0, 260); g.addColorStop(0, 'rgba(200,180,255,.6)'); g.addColorStop(1, 'rgba(200,180,255,0)'); x.fillStyle = g; x.beginPath(); x.arc(0, 0, 260, 0, 7); x.fill(); x.restore();
+    let sd = 9; const rnd = () => (sd = (sd * 9301 + 49297) % 233280) / 233280; for (let k = 0; k < 260; k++) { x.fillStyle = `rgba(255,255,255,${.3 + rnd() * .7})`; x.beginPath(); x.arc(rnd() * 270, rnd() * 360, rnd() * 1.1 + .25, 0, 7); x.fill(); }
+    x.strokeStyle = 'rgba(255,255,255,.3)'; x.lineWidth = 3; x.lineCap = 'round'; seg2(x, 30, 24, 78, 38); x.strokeStyle = 'rgba(255,255,255,.9)'; x.lineWidth = 1.4; seg2(x, 36, 26, 78, 38);
+    x.save(); x.translate(230, 26); x.rotate(-.35); x.fillStyle = '#F1D9A0'; x.beginPath(); x.arc(0, 0, 9, 0, 7); x.fill(); x.strokeStyle = 'rgba(232,205,140,.85)'; x.lineWidth = 1.2; x.beginPath(); x.ellipse(0, 0, 17, 4.5, 0, 0, 7); x.stroke(); x.restore();
+    o.glass = true; o.ink = ['#fff', 'rgba(255,255,255,.85)']; o.line = '#fff';
+    o.deco = d => { d.save(); d.scale(K, K); sparkle(d, 26, 340, 5, '#fff'); sparkle(d, 244, 342, 4, '#E8D29A'); d.restore(); };
+  } else if (key === 'stick') {
+    x.fillStyle = '#FFFDF2'; x.fillRect(0, 0, 270, 360); x.strokeStyle = 'rgba(120,170,230,.35)'; x.lineWidth = 1; for (let i = 0; i < 270; i += 18) seg2(x, i, 0, i, 360); for (let j = 0; j < 360; j += 18) seg2(x, 0, j, 270, j);
+    x.strokeStyle = 'rgba(235,90,90,.55)'; seg2(x, 16, 0, 16, 360);
+    o.line = '#222'; o.deco = d => { d.save(); d.scale(K, K); const ink = '#222';
+      stick(d, 60, 15, 27, POSE.run, ink); stick(d, 210, 15, 27, POSE.jump, ink);
+      d.fillStyle = '#FFC400'; d.beginPath(); d.arc(135, 22, 8, 0, 7); d.fill(); d.strokeStyle = '#FFC400'; d.lineWidth = 2; for (let i = 0; i < 8; i++) { const a = i * Math.PI / 4; seg2(d, 135 + Math.cos(a) * 12, 22 + Math.sin(a) * 12, 135 + Math.cos(a) * 17, 22 + Math.sin(a) * 17); }
+      stick(d, 40, 341, 16, { ...POSE.flag, flag: '#E8505B' }, ink); stick(d, 96, 341, 16, { ...POSE.wave, scarf: '#E8505B' }, ink);
+      stick(d, 176, 341, 16, POSE.holdL, ink); stick(d, 176 + 12.8, 341, 16, POSE.holdR, ink); heart(d, 182, 336, 3.5, '#E8505B'); stick(d, 244, 341, 16, POSE.jump, ink);
+      d.restore(); };
+  } else { // pink
+    x.setTransform(1, 0, 0, 1, 0, 0); x.fillStyle = '#FFD6E4'; x.fillRect(0, 0, W, H);
+    x.fillStyle = 'rgba(255,255,255,.6)'; for (let yy = 40; yy < H; yy += 90) for (let xx = (yy / 90) % 2 ? 40 : 85; xx < W; xx += 90) { x.beginPath(); x.arc(xx, yy, 10, 0, 7); x.fill(); }
+    o.deco = d => { flower(d, 150, 160, 74, '#FF8FB1', '#FFF6D6'); star(d, 950, 150, 56, '#FFC400'); heart(d, 985, 1085, 50, '#FF8FB1'); sparkle(d, 130, 1085, 50, '#fff'); flower(d, 935, 1015, 38, '#FFC400', '#fff'); sparkle(d, 880, 110, 24, '#fff'); star(d, 195, 1010, 30, '#fff'); };
+  }
+  return o;
+}
 function renderCartoon(S, imgs, fs) {
-  const c = newCanvas(W, H), x = c.getContext('2d'), pal = PALS[hash(S.cap || dateStr(S.ts)) % PALS.length];
-  x.fillStyle = pal[0]; x.fillRect(0, 0, W, H);
-  x.fillStyle = 'rgba(255,255,255,.55)'; for (let yy = 40; yy < H; yy += 90) for (let xx = (yy / 90) % 2 ? 40 : 85; xx < W; xx += 90) { x.beginPath(); x.arc(xx, yy, 10, 0, 7); x.fill(); }
-  const fx = 110, fy = 175, fw = 860, fh = 900;
-  x.fillStyle = 'rgba(60,30,0,.12)'; rr(x, fx + 8, fy + 14, fw, fh, 70); x.fill();
-  x.fillStyle = '#fff'; rr(x, fx, fy, fw, fh, 70); x.fill();
+  const c = newCanvas(W, H), x = c.getContext('2d'), B = cartoonBg(S.cbg), dt = ds(S);
+  x.drawImage(B.c, 0, 0);
+  const fx = 110, fy = 175, fw = 860, fh = 900, px = 130, py = 1160, pw = 820, ph = 170;
+  const bgb = B.glass ? smooth(B.c, W, H, 14) : null;
+  if (B.glass) { x.save(); x.scale(K, K); glassBox(x, bgb, fx / K, fy / K, fw / K, fh / K, 70 / K, .14, 1.2); x.restore(); }
+  else { x.fillStyle = 'rgba(60,30,0,.12)'; rr(x, fx + 8, fy + 14, fw, fh, 70); x.fill(); x.fillStyle = '#fff'; rr(x, fx, fy, fw, fh, 70); x.fill(); }
   const n = Math.min(imgs.length, 4), cells = insetCells(GRID[n], fx + 28, fy + 28, fw - 56, fh - 56, 16), rad = n === 1 ? 48 : 34;
   S.shapes = cells.map(b => rectShape(...b, rad));
   cells.forEach((b, i) => {
-    const ph = toonize(imgs[i], Math.round(b[2]), Math.round(b[3]), S.toon, fs && fs[i]);
-    x.save(); rr(x, b[0], b[1], b[2], b[3], rad); x.clip(); x.drawImage(ph, b[0], b[1]); x.restore();
+    const ph2 = toonize(imgs[i], Math.round(b[2]), Math.round(b[3]), S.toon, fs && fs[i]);
+    x.save(); rr(x, b[0], b[1], b[2], b[3], rad); x.clip(); x.drawImage(ph2, b[0], b[1]); x.restore();
   });
-  flower(x, 150, 160, 74, pal[1], '#FFF6D6'); star(x, 950, 150, 56, '#FFC400'); heart(x, 985, 1085, 50, pal[1]); sparkle(x, 130, 1085, 50, '#fff');
-  flower(x, 935, 1015, 38, '#FFC400', '#fff'); sparkle(x, 880, 110, 24, '#fff'); star(x, 195, 1010, 30, '#fff');
-  x.fillStyle = '#fff'; rr(x, 130, 1160, 820, 170, 70); x.fill(); x.strokeStyle = pal[1]; x.lineWidth = 8; rr(x, 130, 1160, 820, 170, 70); x.stroke();
-  x.textAlign = 'center'; x.textBaseline = 'alphabetic'; x.fillStyle = '#2B1B0A';
-  x.fillText(fitFont(x, S.cap || '今天的好心情', 720, 66, 38, 800, FONT), W / 2, 1262);
-  x.fillStyle = '#8A7A60'; x.font = `600 32px ${FONT}`; x.fillText(dateStr(S.ts), W / 2, 1396);
+  B.deco(x);
+  if (B.glass) { x.save(); x.scale(K, K); glassBox(x, bgb, px / K, py / K, pw / K, ph / K, 70 / K, .18, 1.2); x.restore(); }
+  else { x.fillStyle = '#fff'; rr(x, px, py, pw, ph, 70); x.fill(); x.strokeStyle = B.line; x.lineWidth = 8; rr(x, px, py, pw, ph, 70); x.stroke(); }
+  x.textAlign = 'center'; x.textBaseline = 'alphabetic'; x.fillStyle = B.ink[0];
+  x.fillText(fitFont(x, S.cap || '今天的好心情', 720, 66, 38, 800, FONT), W / 2, dt ? 1244 : 1262);
+  if (dt) { x.fillStyle = B.ink[1]; x.font = `600 32px ${FONT}`; x.fillText(dt, W / 2, 1304); }
   return c;
 }
 
@@ -375,7 +568,7 @@ export function destroyShare() { if (cur) { cur.destroy(); cur = null; } }
 // ctx：{ photos:[{id, blob, thumb?}], place, ts, pre }。沒給 photos＝只能從相簿選（底部分頁用）。
 export function mountShare(root, ctx = {}) {
   destroyShare();
-  const S = { items: [], type: 'daily', style: 'collage', cut: 9, fit: 'fill', zoom: 1, cx: .5, cy: .5, place: ctx.place || '', cap: ctx.place || '', ts: ctx.ts || Date.now(), blobs: [], ready: false, gimg: null, q: {}, showOnes: false, done: new Set(), layout: 'grid', toon: 'comic', pick: null, hist: [], hp: -1, lastC: null, shapes: null, noClick: false, imgs: null, ov: null };
+  const S = { items: [], type: 'daily', style: 'collage', cut: 9, fit: 'fill', zoom: 1, cx: .5, cy: .5, place: ctx.place || '', cap: ctx.place || '', ts: ctx.ts || Date.now(), blobs: [], ready: false, gimg: null, q: {}, showOnes: false, done: new Set(), layout: 'grid', toon: 'comic', pcs: 'classic', cbg: 'pink', dateOn: true, pick: null, hist: [], hp: -1, lastC: null, shapes: null, noClick: false, imgs: null, ov: null };
   let tok = 0, tmr = null, dead = false;
   const urls = [];
   const mkUrl = b => { const u = URL.createObjectURL(b); urls.push(u); return u; };
@@ -387,6 +580,7 @@ export function mountShare(root, ctx = {}) {
     <div class="shr-photos" id="shrph"></div>
     <p class="shr-hint" id="shrhint"></p>
     <input class="inp shr-pl" id="shrpl" placeholder="想寫在圖上的字（選填）：地點、心情、一句話都可以" maxlength="40" autocomplete="off">
+    <div class="shr-date"><span>日期</span><label class="shr-chip" id="shrdl"><b id="shrdt"></b> ▾<input type="date" id="shrdi" aria-label="選日期"></label><button type="button" class="shr-chip" id="shrdoff"></button></div>
     <p class="shr-lab">配圖樣式</p>
     <div class="shr-seg" id="shrst" role="group" aria-label="配圖樣式"></div>
     <div class="shr-opts" id="shropt"></div>
@@ -403,6 +597,11 @@ export function mountShare(root, ctx = {}) {
   const $q = s => root.querySelector(s);
   const tx = $q('#shrtx'), pl = $q('#shrpl'), pv = $q('#shrpv');
   pl.value = S.cap;
+  const pad2 = n => String(n).padStart(2, '0'), isoD = ts => { const d = new Date(ts); return `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())}`; };
+  const drawDate = () => { $q('#shrdt').textContent = dateStr(S.ts); $q('#shrdi').value = isoD(S.ts); $q('#shrdl').classList.toggle('dim', S.dateOn === false); const b = $q('#shrdoff'); b.textContent = S.dateOn === false ? '顯示日期' : '不顯示日期'; b.classList.toggle('on', S.dateOn === false); };
+  $q('#shrdi').addEventListener('change', e => { const v = e.target.value; if (!v) return; const t = new Date(v + 'T12:00:00').getTime(); if (Number.isFinite(t)) { S.ts = t; S.dateOn = true; drawDate(); schedule(60); } });
+  $q('#shrdoff').addEventListener('click', () => { S.dateOn = S.dateOn === false; drawDate(); schedule(60); });
+  drawDate();
 
   const usedCount = () => USED[S.style] || 1;
   const selItems = () => S.items.filter(i => i.sel).sort((a, b) => a.sel - b.sel);
@@ -446,12 +645,13 @@ export function mountShare(root, ctx = {}) {
   }
   function drawOpts() {
     const box = $q('#shropt');
-    const seg = (k, arr) => `<div class="shr-seg" role="group">${arr.map(([v, n]) => `<button type="button" class="${String(S[k]) === String(v) ? 'on' : ''}" data-op="${k}:${v}">${n}</button>`).join('')}</div>`;
+    const seg = (k, arr, cls = '') => `<div class="shr-seg ${cls}" role="group">${arr.map(([v, n]) => `<button type="button" class="${String(S[k]) === String(v) ? 'on' : ''}" data-op="${k}:${v}">${n}</button>`).join('')}</div>`;
     if (S.style === 'collage') {
       const n = Math.min(selItems().length, 6) || 1, key = layOK(S.layout, n) ? S.layout : 'grid';
       box.innerHTML = `<div class="shr-seg one"><button type="button" data-lay="1">換版型　目前：${LAYS.find(l => l[0] === key)[1]} ›</button></div>`; return;
     }
-    if (S.style === 'cartoon') { box.innerHTML = seg('toon', TOONS); return; }
+    if (S.style === 'cartoon') { box.innerHTML = `<p class="shr-lab2">照片風格</p>` + seg('toon', TOONS, 'g3') + `<p class="shr-lab2">背景</p>` + seg('cbg', CBG, 'g3'); return; }
+    if (S.style === 'postcard') { box.innerHTML = `<p class="shr-lab2">明信片款式</p>` + seg('pcs', PCS, 'g3'); return; }
     if (S.style !== 'grid') { box.innerHTML = ''; return; }
     box.innerHTML = seg('cut', [[4, '切 4 張'], [6, '切 6 張'], [9, '切 9 張']]) + seg('fit', [['fill', '填滿'], ['whole', '留白保留整張']])
       + (S.fit === 'fill' ? `<label class="shr-zoom">縮放<input type="range" id="shrzm" min="100" max="300" step="5" value="${Math.round(S.zoom * 100)}" aria-label="縮放"></label><p class="shr-note">在照片上拖動，可以調整要切哪一塊</p>` : '');
