@@ -23,3 +23,6 @@ export async function workList() {
   const all = (await run('readonly', s => s.getAll())) || [];
   return all.map(w => ({ id: w.id, created: w.created, style: w.style, cap: w.cap, thumb: w.thumb, n: (w.files || []).length }));
 }
+// 備份用：整筆讀出（含照片）
+export async function workAllRaw() { return (await run('readonly', s => s.getAll())) || []; }
+export async function workCountSince(ts) { return (await workAllRaw()).filter(w => (w.saved || w.created || 0) > ts).length; }

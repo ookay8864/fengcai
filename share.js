@@ -1,9 +1,9 @@
-// 蜂采 發朋友圈（share.js，v0.54.0）
+// 蜂采 發朋友圈（share.js，v0.55.0）
 // 選照片 → 選文案類型 → 選配圖樣式（分鏡拼貼／明信片／卡通可愛／九宮格切圖）→ 複製文案並存圖。
 // 圖都在手機上用 canvas 畫，照片不會上傳；文案是內建的句子庫，不連網。
 // 這個檔案獨立：打卡、地圖、孩子頁都不用它。入口在 adult.js（底部分頁、打卡內頁、旅行頁、明信片頁）。
 import { esc, toast, uid } from './ui.js';
-import { workPut, workGet, workDel, workList } from './works.js?v=0.54.0';
+import { workPut, workGet, workDel, workList } from './works.js?v=0.55.0';
 
 const W = 1080, H = 1440;
 const STYLES = [['collage', '分鏡拼貼'], ['postcard', '明信片'], ['cartoon', '卡通可愛'], ['grid', '九宮格'], ['shape', '造型卡']];
@@ -1097,7 +1097,7 @@ export function mountShare(root, ctx = {}) {
     else toast('這個瀏覽器不能直接存圖，請長按預覽圖儲存');
   }
 
-  // ----- 作品集（v0.54.0） -----
+  // ----- 作品集（v0.55.0） -----
   const WKF = [['all', '全部'], ['collage', '拼貼'], ['postcard', '明信片'], ['cartoon', '卡通'], ['grid', '九宮格'], ['shape', '造型卡']];
   const WKN = { collage: '分鏡拼貼', postcard: '明信片', cartoon: '卡通可愛', grid: '九宮格', shape: '造型卡' };
   const WD = '日一二三四五六';

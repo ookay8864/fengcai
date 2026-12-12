@@ -17,7 +17,7 @@ import { ROUTINE_ICONS, rIcon, ROUTINE_KINDS, ROUTINE_R, getRoutines, addRoutine
 import { themeOfKid, buddyList, buddySVG, buddyName, BUDDY_THEMES } from './buddies.js';
 import { kidHead, planMerge, applyMerge, findStrays, moveStrays, kidData, myStopsOn, copyToMine, addBees } from './kidsync.js';
 import { initCapsule, hiveView, createView, checkDue, capsuleDays, memHTML, fillMemThumbs, viewCapsule, openedCapsules, anniversaryToday, dismissAnniversary, yearWord } from './capsule.js';
-import { mountShare, destroyShare } from './share.js?v=0.54.0'; // v0.48.0 發朋友圈
+import { mountShare, destroyShare } from './share.js?v=0.55.0'; // v0.48.0 發朋友圈
 import { applySkin, mountSkinSettings } from './skin.js?v=0.50.0'; // v0.50.0 背景與質感
 applySkin();
 
@@ -3093,7 +3093,8 @@ async function settings() {
       ${ck ? `<label class="st-r"><span class="st-ic">🍯</span><span class="st-t">加入孩子的打卡<small>孩子傳來的檔案，只會加進來，不會覆蓋</small></span>${chev}<input type="file" id="kimp" hidden></label>` : ''}
       <button type="button" class="st-r" id="privrow"><span class="st-ic">🔒</span><span class="st-t">隱私與安全</span>${chev}</button>
     </div>
-    <p class="st-note">備份時選「儲存到檔案」，放在 iCloud 雲碟的「蜂采備份」資料夾。${persisted ? '這支手機已設定不自動清除蜂采的資料。' : ''}</p>
+    <p class="st-note">備份時選「儲存到檔案」，放在 iCloud 雲碟的「蜂采備份」資料夾。發朋友圈的作品集也會一起備份。${persisted ? '這支手機已設定不自動清除蜂采的資料。' : ''}</p>
+    ${isStandalone() ? '' : '<p class="st-note">小提醒：直接用 Safari 開網頁的話，很久沒打開時瀏覽器可能清掉蜂采的資料。建議點 Safari 下方的分享鍵，選「加入主畫面」，以後從主畫面的圖示打開，會安全很多。</p>'}
     <p class="st-h">進階</p>
     <div class="st-g">
       <label class="st-r"><span class="st-ic">🧪</span><span class="st-t">模擬模式<small>不用出門，用雲南的示範地點試玩打卡</small></span><input type="checkbox" class="st-sw" id="demo"></label>
@@ -3167,7 +3168,7 @@ async function settings() {
   const drawBk = async () => {
     const b = await store.backupStatus(), el = $('#bkinfo'); if (!el) return;
     const n = (b.n.photo || 0) + (b.n.video || 0) + (b.n.audio || 0);
-    el.textContent = b.last ? `上次 ${fmtDate(b.last).replace(/ 週.$/, '')}・${n || b.checkins ? `之後新增 ${[n && `${n} 個照片影片聲音`, b.checkins && `${b.checkins} 次打卡`].filter(Boolean).join('、')}` : '已經是最新的'}` : '還沒有備份過，建議先做一次完整備份';
+    el.textContent = b.last ? `上次 ${fmtDate(b.last).replace(/ 週.$/, '')}・${n || b.checkins || b.works ? `之後新增 ${[n && `${n} 個照片影片聲音`, b.checkins && `${b.checkins} 次打卡`, b.works && `${b.works} 件作品集`].filter(Boolean).join('、')}` : '已經是最新的'}` : '還沒有備份過，建議先做一次完整備份';
   };
   drawBk();
   $('#expnew').onclick = async () => { if (await doBackup('new')) drawBk(); };
@@ -3180,14 +3181,14 @@ async function settings() {
     for (const f of fs) { try { if (await kidHead(f)) kidFs.push(f); } catch (err) {} }
     if (kidFs.length) { toast('這是孩子的檔案，改用「加入孩子的打卡」，不會覆蓋你的資料'); fs = fs.filter(f => !kidFs.includes(f)); await receiveKid(kidFs[0]); }
     if (!fs.length) return;
-    let t = 0, c = 0, m = 0, bad = 0, badItems = 0, why = '';
+    let t = 0, c = 0, m = 0, wk = 0, bad = 0, badItems = 0, why = '';
     for (const [i, f] of fs.entries()) {
       toast(`還原中 ${i + 1}/${fs.length}…（照片影片多的話要等一下）`);
-      try { const r = await store.importAll(f); t = Math.max(t, r.trips); c = Math.max(c, r.checkins); m += r.media; badItems += r.bad || 0; why = why || r.err || ''; }
+      try { const r = await store.importAll(f); t = Math.max(t, r.trips); c = Math.max(c, r.checkins); m += r.media; wk += r.works || 0; badItems += r.bad || 0; why = why || r.err || ''; }
       catch (err) { bad++; why = why || err.message; }
     }
-    if (bad || badItems) await confirmDlg(`還原好了 ${t} 個旅程、${c} 次打卡、${m} 個照片影片聲音。${bad ? `有 ${bad} 個檔案整個讀不進來。` : ''}${badItems ? `有 ${badItems} 個照片影片聲音沒存進去。` : ''}${why ? `（原因：${why}）` : ''}`, '知道了', '');
-    else toast(`已還原 ${t} 個旅程、${c} 次打卡、${m} 個照片影片聲音`);
+    if (bad || badItems) await confirmDlg(`還原好了 ${t} 個旅程、${c} 次打卡、${m} 個照片影片聲音${wk ? `、${wk} 件作品集` : ''}。${bad ? `有 ${bad} 個檔案整個讀不進來。` : ''}${badItems ? `有 ${badItems} 個照片影片聲音沒存進去。` : ''}${why ? `（原因：${why}）` : ''}`, '知道了', '');
+    else toast(`已還原 ${t} 個旅程、${c} 次打卡、${m} 個照片影片聲音${wk ? `、${wk} 件作品集` : ''}`);
     drawBk();
   };
   $('#privrow').onclick = () => openSheet(`<h2 class="h2" style="margin-top:0">🔒 隱私與安全</h2><ul class="st-ul">
@@ -3249,6 +3250,18 @@ if (params.has('help')) {
   else if (params.has('tap') || params.has('back')) history.replaceState(null, '', location.pathname + qs);
   // 從孩子頁按「大人頁面」回來（?back=1）：停在打卡首頁，不自動跳出打卡面板
   if (params.has('back')) route(); else route().then(() => startCheckin());
+  setTimeout(backupNudge, 4000);
+}
+// 備份提醒：有沒備份的新東西，而且超過 30 天沒備份（或從來沒備份過），一個星期最多提醒一次
+const isStandalone = () => { try { return !!(window.navigator.standalone || matchMedia('(display-mode: standalone)').matches); } catch (e) { return false; } };
+async function backupNudge() {
+  try {
+    const last = +(localStorage.getItem('fc-bk-nudge') || 0); if (Date.now() - last < 7 * 864e5) return;
+    const st = await store.backupStatus(); if (!st.any) return;
+    const days = st.last ? Math.floor((Date.now() - st.last) / 864e5) : null; if (days !== null && days < 30) return;
+    localStorage.setItem('fc-bk-nudge', String(Date.now()));
+    snack(days === null ? '還沒備份過，建議先做一次完整備份' : `已經 ${days} 天沒備份了`, '現在備份', () => doBackup(days === null ? 'all' : 'new'), 12000);
+  } catch (e) { /* 提醒失敗就算了 */ }
 }
 // 放在背景超過 3 分鐘再回來（例如太久沒打開、切到別的 App 再回來）：也回到打卡
 // 正在補照片、做明信片／短片、封時光蜂巢時不打斷

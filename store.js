@@ -7,6 +7,7 @@
 import { CONFIG } from './config.js';
 import { uid } from './ui.js';
 import { distM } from './geo.js';
+import { workAllRaw, workGet, workPut, workCountSince } from './works.js?v=0.55.0';
 
 const DB_NAME = 'fengcai-v1';
 let dbp = null;
@@ -121,7 +122,15 @@ export const LocalStore = {
     }
     const capsules = [];
     for (const c of await all('capsules')) capsules.push({ ...c, media: (c.media || []).map(({ blob, thumb, ...meta }) => ({ ...meta, _b: addBlob(blob), _t: addBlob(thumb) })) });
-    const head = { app: 'fengcai', v: 4, part, at: Date.now(), trips: (await all('trips')).map(({ pcCache, ...t }) => t), checkins: await all('checkins'), media, capsules, settings: exportSettings() };
+    const lastBk = +(localStorage.getItem('fc-bk-last') || 0), works = [];
+    try { // 作品集（發朋友圈做好的圖）：完整備份全放；只備份新增的就放上次備份之後存的
+      for (const w of await workAllRaw()) {
+        if (part === 'new' && (w.saved || w.created || 0) <= lastBk) continue;
+        const { items, files, thumb, ...meta } = w;
+        works.push({ ...meta, items: (items || []).map(({ blob, ...r }) => ({ ...r, _b: addBlob(blob) })), files: (files || []).map(b => ({ _b: addBlob(b) })), _th: addBlob(thumb) });
+      }
+    } catch (e) { /* 作品集讀不出來就略過，不影響其他備份 */ }
+    const head = { app: 'fengcai', v: 4, part, at: Date.now(), works, trips: (await all('trips')).map(({ pcCache, ...t }) => t), checkins: await all('checkins'), media, capsules, settings: exportSettings() };
     const hb = new TextEncoder().encode(JSON.stringify(head));
     return { blob: new Blob([`FCBAK1 ${hb.length}\n`, hb, ...parts], { type: 'application/octet-stream' }), ids };
   },
@@ -156,9 +165,17 @@ export const LocalStore = {
         await put('capsules', { ...c, media });
       } catch (e) { bad++; firstErr = firstErr || e.message; }
     }
+    let wOk = 0;
+    for (const w of data.works || []) {
+      try {
+        const { _th, items, files, ...meta } = w, old = await workGet(w.id);
+        if (old && (old.saved || 0) >= (w.saved || 0)) continue; // 這支手機上的比較新，就不覆蓋
+        await workPut({ ...meta, items: await Promise.all((items || []).map(async ({ _b, ...r }) => ({ ...r, blob: await take(_b) }))), files: await Promise.all((files || []).map(f => take(f._b))), thumb: await take(_th) }); wOk++;
+      } catch (e) { bad++; firstErr = firstErr || e.message; }
+    }
     // 還原進來的東西都算已經備份過
     markBacked(okIds, false, data.at);
-    return { trips: (data.trips || []).length, checkins: (data.checkins || []).length, media: okIds.length, bad, err: firstErr };
+    return { works: wOk, trips: (data.trips || []).length, checkins: (data.checkins || []).length, media: okIds.length, bad, err: firstErr };
   },
   // 上次備份之後新增了多少
   async backupStatus() {
@@ -166,7 +183,8 @@ export const LocalStore = {
     const n = { photo: 0, video: 0, audio: 0 };
     for (const m of await all('media')) if (!done.has(m.id)) n[m.kind] = (n[m.kind] || 0) + 1;
     const cs = (await all('checkins')).filter(c => (c.ts || 0) > last).length;
-    return { last, full: +(localStorage.getItem('fc-bk-full') || 0), n, checkins: cs, any: n.photo + n.video + n.audio + cs > 0 };
+    let ws = 0; try { ws = await workCountSince(last); } catch (e) { /* 沒關係 */ }
+    return { last, full: +(localStorage.getItem('fc-bk-full') || 0), n, checkins: cs, works: ws, any: n.photo + n.video + n.audio + cs + ws > 0 };
   },
   async markBackup(ids, full) { markBacked(full ? (await all('media')).map(m => m.id) : ids, full, Date.now()); },
   async clearAll() { for (const n of ['media', 'checkins', 'trips', 'capsules']) await P((await os(n, 'readwrite')).clear()); }
