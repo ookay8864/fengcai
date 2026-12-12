@@ -1,9 +1,9 @@
-// 蜂采 發朋友圈（share.js，v0.55.0）
+// 蜂采 發朋友圈（share.js，v0.56.0）
 // 選照片 → 選文案類型 → 選配圖樣式（分鏡拼貼／明信片／卡通可愛／九宮格切圖）→ 複製文案並存圖。
 // 圖都在手機上用 canvas 畫，照片不會上傳；文案是內建的句子庫，不連網。
 // 這個檔案獨立：打卡、地圖、孩子頁都不用它。入口在 adult.js（底部分頁、打卡內頁、旅行頁、明信片頁）。
 import { esc, toast, uid } from './ui.js';
-import { workPut, workGet, workDel, workList } from './works.js?v=0.55.0';
+import { workPut, workGet, workDel, workList } from './works.js?v=0.56.0';
 
 const W = 1080, H = 1440;
 const STYLES = [['collage', '分鏡拼貼'], ['postcard', '明信片'], ['cartoon', '卡通可愛'], ['grid', '九宮格'], ['shape', '造型卡']];
@@ -772,6 +772,8 @@ export function mountShare(root, ctx = {}) {
   seedItems();
 
   root.innerHTML = `<div class="shr">
+    <div class="shr-rec"><button type="button" class="btn main sm" id="shrrecgo">✨ 幫我排一個</button><button type="button" class="shr-chip" id="shrfavadd">♡ 收藏這個樣式</button></div>
+    <div class="shr-favs" id="shrfavs" hidden></div>
     <div class="shr-bar"><button type="button" class="shr-link" id="shrbk" hidden>‹ 返回作品集</button><button type="button" class="shr-chip" id="shrnew" hidden>＋新作品</button><button type="button" class="shr-chip" id="shrwk">作品集<b id="shrwkn"></b></button></div>
     <div class="shr-photos" id="shrph"></div>
     <p class="shr-hint" id="shrhint"></p>
@@ -847,6 +849,41 @@ export function mountShare(root, ctx = {}) {
     const pn = $q('#shrpvn'), tip = S.style === 'shape' && S.shp === 'cut' ? '手指放在字上：拖動＝移動字，兩指縮放／扭轉＝改大小和角度；放在其他地方拖動＝調照片位置' : S.style !== 'grid' && n >= 1 ? (n > 1 ? '在照片上拖動調位置、兩指縮放；長按後拖到另一格可以換位置' : '在照片上拖動調位置、兩指縮放') : '';
     pn.textContent = tip; pn.hidden = !tip;
   }
+  // ----- 推薦與我的最愛（v0.56.0） -----
+  const RECS = n => {
+    const P = (style, o = {}) => ({ style, ...o });
+    if (n <= 1) return [P('postcard', { pcs: 'gold' }), P('shape', { shp: 'arch' }), P('postcard', { pcs: 'hand' }), P('shape', { shp: 'cloud' }), P('cartoon', { cbg: 'stick' }), P('shape', { shp: 'long' }), P('postcard', { pcs: 'glass' }), P('shape', { shp: 'cut' })];
+    if (n === 2) return [P('postcard', { pcs: 'dual' }), P('shape', { shp: 'win', wo: 'v' }), P('collage'), P('shape', { shp: 'win', wo: 'h' }), P('postcard', { pcs: 'journal' })];
+    if (n === 3) return [P('collage'), P('cartoon', { cbg: 'cloud' }), P('postcard', { pcs: 'journal' }), P('shape', { shp: 'cut' }), P('postcard', { pcs: 'mag' })];
+    if (n === 4) return [P('shape', { shp: 'win' }), P('collage'), P('cartoon', { cbg: 'grass' }), P('postcard', { pcs: 'classic' }), P('postcard', { pcs: 'mag' })];
+    return [P('collage')];
+  };
+  const nameOf = p => [(STYLES.find(a => a[0] === p.style) || [, ''])[1], p.style === 'postcard' ? (PCS.find(a => a[0] === p.pcs) || [, ''])[1] : p.style === 'shape' ? (SHP.find(a => a[0] === p.shp) || [, ''])[1] : p.style === 'cartoon' ? (CBG.find(a => a[0] === p.cbg) || [, ''])[1] : '', p.fx && p.fx !== 'none' ? (FX.find(a => a[0] === p.fx) || [, ''])[1] : ''].filter(Boolean).join('・');
+  const applyPreset = p => {
+    const old = S.style; Object.assign(S, p); S.pick = null;
+    if (p.fx != null) S.fxUser = true;
+    else if (!S.fxUser) { if (S.style === 'cartoon' && S.fx === 'none') S.fx = 'comic'; else if (old === 'cartoon' && S.style !== 'cartoon' && S.fx === 'comic') S.fx = 'none'; }
+    refreshAll(); schedule();
+  };
+  let recI = -1, recN = 0;
+  function recNext() {
+    const n = Math.max(1, Math.min(selItems().length, 9)), list = RECS(n);
+    if (recN !== n || recI < 0) { recN = n; recI = 0; } else recI = (recI + 1) % list.length;
+    applyPreset(list[recI]); $q('#shrrecgo').textContent = `✨ 換一個（${recI + 1}/${list.length}）`; toast(`${n} 張照片：${nameOf({ ...list[recI], pcs: list[recI].pcs || S.pcs, shp: list[recI].shp || S.shp, cbg: list[recI].cbg || S.cbg })}`);
+  }
+  const FAVK = 'fc-shrfav';
+  const favGet = () => { try { const a = JSON.parse(localStorage.getItem(FAVK) || '[]'); return Array.isArray(a) ? a : []; } catch (e) { return []; } };
+  const favSet = a => { try { localStorage.setItem(FAVK, JSON.stringify(a)); } catch (e) { /* 沒關係 */ } };
+  function drawFavs() {
+    const a = favGet(), box = $q('#shrfavs'); box.hidden = !a.length;
+    box.innerHTML = a.map(f => `<span class="shr-fav"><button type="button" data-fav="${esc(f.id)}">${esc(f.label)}</button><button type="button" class="x" data-favx="${esc(f.id)}" aria-label="刪除 ${esc(f.label)}">×</button></span>`).join('');
+  }
+  function favAdd() {
+    const p = { style: S.style, pcs: S.pcs, cbg: S.cbg, shp: S.shp, wo: S.wo, layout: S.layout, fx: S.fx, white: S.white }, label = nameOf(p), a = favGet();
+    if (a.some(f => f.label === label && f.fx === p.fx && f.white === p.white && f.wo === p.wo)) { toast('這個樣式已經收藏了'); return; }
+    if (a.length >= 8) { toast('最多收藏 8 個，請先刪掉一個'); return; }
+    a.push({ id: uid(), label, ...p }); favSet(a); drawFavs(); toast(`已收藏：${label}`);
+  }
   function drawFx() { $q('#shrfx').innerHTML = FX.map(([k, n]) => `<button type="button" class="${S.fx === k ? 'on' : ''}" data-fx="${k}">${n}</button>`).join(''); }
   function drawStyles() {
     $q('#shrst').innerHTML = STYLES.map(([k, n]) => `<button type="button" class="${S.style === k ? 'on' : ''}" data-st="${k}">${n}</button>`).join('');
@@ -895,7 +932,7 @@ export function mountShare(root, ctx = {}) {
       one.innerHTML = `<div class="shr-sub"><button type="button" class="shr-link" id="shrlnk">順序亂了？一張一張存</button></div>` + (S.showOnes ? `<p class="shr-note">依序點，從 ${S.cut} 存到 1，每次選「儲存影像」</p><div class="shr-ones">${Array.from({ length: S.cut }, (_, i) => S.cut - i).map(n => `<button type="button" class="${S.done.has(n) ? 'done' : ''}" data-one="${n}">${n}</button>`).join('')}</div>` : '');
     } else one.innerHTML = '';
   }
-  const refreshAll = () => { drawFx(); drawChips(); drawPhotos(); drawHint(); drawStyles(); drawOpts(); drawGo(); drawLineNav(); };
+  const refreshAll = () => { drawFavs(); drawFx(); drawChips(); drawPhotos(); drawHint(); drawStyles(); drawOpts(); drawGo(); drawLineNav(); };
 
   // ----- 預覽 -----
   function showEmpty() { pv.innerHTML = `<p class="shr-empty">選好照片後，這裡會出現預覽</p>`; }
@@ -1097,7 +1134,7 @@ export function mountShare(root, ctx = {}) {
     else toast('這個瀏覽器不能直接存圖，請長按預覽圖儲存');
   }
 
-  // ----- 作品集（v0.55.0） -----
+  // ----- 作品集（v0.56.0） -----
   const WKF = [['all', '全部'], ['collage', '拼貼'], ['postcard', '明信片'], ['cartoon', '卡通'], ['grid', '九宮格'], ['shape', '造型卡']];
   const WKN = { collage: '分鏡拼貼', postcard: '明信片', cartoon: '卡通可愛', grid: '九宮格', shape: '造型卡' };
   const WD = '日一二三四五六';
@@ -1205,6 +1242,12 @@ export function mountShare(root, ctx = {}) {
       S.layout = keys[(cur + 1) % keys.length]; S.pick = null; drawOpts(); schedule(); return;
     }
     const st = t.closest('[data-st]');
+    if (t.closest('#shrrecgo')) { recNext(); return; }
+    if (t.closest('#shrfavadd')) { favAdd(); return; }
+    const fvx = t.closest('[data-favx]');
+    if (fvx) { favSet(favGet().filter(f => f.id !== fvx.dataset.favx)); drawFavs(); return; }
+    const fv = t.closest('[data-fav]');
+    if (fv) { const f = favGet().find(x => x.id === fv.dataset.fav); if (f) { const { id, label, ...p } = f; applyPreset({ ...p, fxUser: true }); toast(`已套用：${label}`); } return; }
     const fxb = t.closest('[data-fx]');
     if (fxb) { S.fx = fxb.dataset.fx; S.fxUser = true; S.pick = null; drawFx(); schedule(); return; }
     if (st) {

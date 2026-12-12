@@ -2028,3 +2028,11 @@ html:has(body.adult){overflow-x:hidden;max-width:100%}
 .shr-chk input{width:18px;height:18px;accent-color:var(--honey)}
 .shr-chk small{color:var(--ink-soft);font-size:12px}
 .shr-pv canvas.alpha{background:repeating-conic-gradient(#e9e4d8 0 25%,#fff 0 50%) 0 0/16px 16px}
+
+/* ---------- v0.56.0 推薦與我的最愛 ---------- */
+.shr-rec{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.shr-favs{display:flex;gap:8px;overflow-x:auto;padding:2px 0 4px;-webkit-overflow-scrolling:touch}
+.shr-favs[hidden]{display:none}
+.shr-fav{flex:0 0 auto;display:inline-flex;align-items:center;border:1px solid var(--line);border-radius:999px;background:var(--card);overflow:hidden}
+.shr-fav button{border:0;background:transparent;color:var(--ink);font:inherit;font-size:13px;padding:6px 6px 6px 12px;cursor:pointer}
+.shr-fav button.x{padding:6px 10px 6px 4px;color:var(--ink-soft)}
