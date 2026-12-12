@@ -1,9 +1,9 @@
-// 蜂采 發朋友圈（share.js，v0.53.0）
+// 蜂采 發朋友圈（share.js，v0.53.1）
 // 選照片 → 選文案類型 → 選配圖樣式（分鏡拼貼／明信片／卡通可愛／九宮格切圖）→ 複製文案並存圖。
 // 圖都在手機上用 canvas 畫，照片不會上傳；文案是內建的句子庫，不連網。
 // 這個檔案獨立：打卡、地圖、孩子頁都不用它。入口在 adult.js（底部分頁、打卡內頁、旅行頁、明信片頁）。
 import { esc, toast, uid } from './ui.js';
-import { workPut, workGet, workDel, workList } from './works.js?v=0.53.0';
+import { workPut, workGet, workDel, workList } from './works.js?v=0.53.1';
 
 const W = 1080, H = 1440;
 const STYLES = [['collage', '分鏡拼貼'], ['postcard', '明信片'], ['cartoon', '卡通可愛'], ['grid', '九宮格'], ['shape', '造型卡']];
@@ -547,17 +547,13 @@ function capDate(x, S, y, col, col2, size = 56, maxW = 560) {
   f.lines.forEach(l => { x.fillText(l, 540, ty); ty += f.lh; });
   const dt = ds(S); if (dt) { x.fillStyle = col2; x.font = `400 30px ${FONT}`; x.fillText(dt, 540, ty + 4); }
 }
-function shArch(S, imgs, fs) { // 拱門：白色拱形卡片＋細線框＋手繪軌道星星
+function shArch(S, imgs, fs) { // 拱門：白色拱形卡片＋細線框
   const c = newCanvas(W, H), x = c.getContext('2d'); shapeBg(x);
-  x.save(); x.translate(560, 640); x.rotate(.06); x.translate(-540, -640); x.save(); softShadow(x, .2, 30, 10); x.fillStyle = 'rgba(255,255,255,.72)'; archPath(x, 190, 140, 700, 1060, 34); x.fill(); x.restore(); x.restore();
   x.save(); softShadow(x, .3, 40, 16); x.fillStyle = '#FBFAF7'; archPath(x, 190, 140, 700, 1060, 34); x.fill(); x.restore();
   x.strokeStyle = '#CFC8BA'; x.lineWidth = 3; archPath(x, 214, 164, 652, 1012, 22); x.stroke();
   const px = 250, py = 230, pw = 580, ph = 690;
   S.shapes = [{ bb: [px, py, pw, ph], path: c2 => archPath(c2, px, py, pw, ph, 22) }];
   x.save(); archPath(x, px, py, pw, ph, 22); x.clip(); cover(x, imgs[0], px, py, pw, ph, 0, fs && fs[0]); x.restore();
-  x.save(); x.translate(540, 620); x.rotate(-.33); x.strokeStyle = 'rgba(214,176,104,.95)'; x.lineWidth = 3.5; x.beginPath(); x.ellipse(0, 0, 330, 112, 0, 0, Math.PI * 2); x.stroke(); x.restore();
-  const e1 = rotPt(540 + 330, 620, 540, 620, -.33), e2 = rotPt(540 - 330, 620, 540, 620, -.33);
-  sparkle(x, e1[0] - 6, e1[1] + 2, 26, '#F3E3B8'); sparkle(x, e2[0] + 30, e2[1] + 26, 14, '#fff');
   capDate(x, S, 1024, '#5A4B3A', '#9A8B76'); brand(x, '#9A8B76', false, 1414);
   return c;
 }
@@ -604,21 +600,24 @@ function shWin(S, imgs, fs) { // 窗框：照片貼合，沒有分隔線，外�
   capDate(x, S, py + ph + 82, '#5A4B3A', '#9A8B76', 52); brand(x, '#9A8B76', false, 1414);
   return c;
 }
-function shCut(S, imgs, fs) { // 鏤空字：紙卡上鏤空一個大字，照片從字裡透出來
+function shCut(S, imgs, fs) { // 鏤空字：整張照片都在，字的範圍變成模糊失焦的磨砂玻璃
   const c = newCanvas(W, H), x = c.getContext('2d'); shapeBg(x, '#E9E3D8');
-  const ch = [...(S.cutc || '旅')][0] || '旅', w = 740, h = 960;
-  const paper = col => {
-    const o = newCanvas(w, h), g = o.getContext('2d'); g.fillStyle = col; g.fillRect(0, 0, w, h); g.globalCompositeOperation = 'destination-out'; g.fillStyle = '#000'; g.strokeStyle = '#000'; g.lineJoin = 'round'; g.lineWidth = 8;
-    g.font = `900 690px ${FONT}`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.strokeText(ch, w / 2, h / 2 + 34); g.fillText(ch, w / 2, h / 2 + 34); return o;
-  };
-  const card = (cx, cy, a, col, f, dark) => {
+  const ch = [...(S.cutc || '旅')][0] || '旅', w = 740, h = 960, gs = S.cgs || 1, gx = w / 2 + (S.cgx || 0), gy = h / 2 + 34 + (S.cgy || 0);
+  const glyph = (g, fn) => { g.font = `900 ${Math.round(690 * gs)}px ${FONT}`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.lineJoin = 'round'; fn(g); };
+  const card = (cx, cy, a, f, dark) => {
+    const P = newCanvas(w, h), pg = P.getContext('2d'); cover(pg, imgs[0], 0, 0, w, h, 0, f);
+    const B = smooth(P, w, h, 18), bg = B.getContext('2d'); bg.fillStyle = dark ? 'rgba(255,255,255,.16)' : 'rgba(255,255,255,.3)'; bg.fillRect(0, 0, w, h);
+    const M = newCanvas(w, h), mg = M.getContext('2d'); mg.fillStyle = '#000'; mg.strokeStyle = '#000'; mg.lineWidth = 8; glyph(mg, q => { q.strokeText(ch, gx, gy); q.fillText(ch, gx, gy); });
+    bg.globalCompositeOperation = 'destination-in'; bg.drawImage(M, 0, 0); bg.globalCompositeOperation = 'source-over';
     x.save(); x.translate(cx, cy); x.rotate(a);
-    x.save(); softShadow(x, .3, 34, 14); x.fillStyle = col; x.fillRect(-w / 2, -h / 2, w, h); x.restore();
-    x.save(); x.beginPath(); x.rect(-w / 2, -h / 2, w, h); x.clip(); cover(x, imgs[0], -w / 2, -h / 2, w, h, 0, f); if (dark) { x.fillStyle = 'rgba(0,0,0,.18)'; x.fillRect(-w / 2, -h / 2, w, h); } x.restore();
-    x.save(); x.globalAlpha = .95; x.drawImage(paper(col), -w / 2, -h / 2); x.restore(); x.restore();
+    x.save(); softShadow(x, .3, 34, 14); x.fillStyle = '#fff'; x.fillRect(-w / 2, -h / 2, w, h); x.restore();
+    x.drawImage(P, -w / 2, -h / 2); if (dark) { x.fillStyle = 'rgba(0,0,0,.2)'; x.fillRect(-w / 2, -h / 2, w, h); }
+    x.drawImage(B, -w / 2, -h / 2);
+    x.save(); x.translate(-w / 2, -h / 2); x.strokeStyle = 'rgba(255,255,255,.85)'; x.lineWidth = 4; glyph(x, q => q.strokeText(ch, gx, gy)); x.restore();
+    x.restore();
   };
-  card(620, 600, .1, '#EADFC8', { fx: .5, fy: .5, zm: 1.35 }, true);
-  card(470, 680, -.07, '#FBF6EA', fs && fs[0], false);
+  card(620, 600, .1, { fx: .5, fy: .5, zm: 1.35 }, true);
+  card(470, 680, -.07, fs && fs[0], false);
   S.shapes = [polyRect(470, 680, w, h, -.07)];
   capDate(x, S, 1262, '#5A4B3A', '#9A8B76', 50); brand(x, '#9A8B76', false, 1416);
   return c;
@@ -752,7 +751,7 @@ export function destroyShare() { if (cur) { cur.destroy(); cur = null; } }
 // ctx：{ photos:[{id, blob, thumb?}], place, ts, pre }。沒給 photos＝只能從相簿選（底部分頁用）。
 export function mountShare(root, ctx = {}) {
   destroyShare();
-  const base = () => ({ items: [], type: 'daily', style: 'collage', cut: 9, fit: 'fill', zoom: 1, cx: .5, cy: .5, place: ctx.place || '', cap: ctx.place || '', ts: ctx.ts || Date.now(), blobs: [], ready: false, gimg: null, q: {}, showOnes: false, done: new Set(), layout: 'grid', toon: 'comic', pcs: 'classic', cbg: 'pink', dateOn: true, shp: 'arch', wo: 'v', cutc: '旅', pick: null, hist: [], hp: -1, lastC: null, shapes: null, noClick: false, imgs: null, ov: null, workId: null, workAt: 0 });
+  const base = () => ({ items: [], type: 'daily', style: 'collage', cut: 9, fit: 'fill', zoom: 1, cx: .5, cy: .5, place: ctx.place || '', cap: ctx.place || '', ts: ctx.ts || Date.now(), blobs: [], ready: false, gimg: null, q: {}, showOnes: false, done: new Set(), layout: 'grid', toon: 'comic', pcs: 'classic', cbg: 'pink', dateOn: true, shp: 'arch', wo: 'v', cutc: '旅', cm: 'photo', cgs: 1, cgx: 0, cgy: 0, pick: null, hist: [], hp: -1, lastC: null, shapes: null, noClick: false, imgs: null, ov: null, workId: null, workAt: 0 });
   const S = base();
   let tok = 0, tmr = null, dead = false;
   const urls = [];
@@ -836,7 +835,7 @@ export function mountShare(root, ctx = {}) {
     else t = n > 1 ? '點其他縮圖，就換成那一張' : '這個樣式只用 1 張，點縮圖可以換一張';
     if (S.style === 'grid' && S.gimg && tileSize(S, S.gimg) < 700) t = '照片解析度偏低，切出來會偏糊；從相簿選原圖最清楚';
     $q('#shrhint').textContent = t;
-    const pn = $q('#shrpvn'), tip = S.style !== 'grid' && n >= 1 ? (n > 1 ? '在照片上拖動調位置、兩指縮放；長按後拖到另一格可以換位置' : '在照片上拖動調位置、兩指縮放') : '';
+    const pn = $q('#shrpvn'), tip = S.style === 'shape' && S.shp === 'cut' && S.cm === 'text' ? '拖動移動字、兩指縮放字的大小' : S.style !== 'grid' && n >= 1 ? (n > 1 ? '在照片上拖動調位置、兩指縮放；長按後拖到另一格可以換位置' : '在照片上拖動調位置、兩指縮放') : '';
     pn.textContent = tip; pn.hidden = !tip;
   }
   function drawStyles() {
@@ -853,8 +852,19 @@ export function mountShare(root, ctx = {}) {
     if (S.style === 'shape') {
       box.innerHTML = `<p class="shr-lab2">造型</p>` + seg('shp', SHP, 'g3')
         + (S.shp === 'win' && usedCount() === 2 ? `<p class="shr-lab2">兩張怎麼排</p>` + seg('wo', [['v', '上下排'], ['h', '左右排']]) : '')
-        + (S.shp === 'cut' ? `<p class="shr-lab2">要鏤空的字（只能 1 個字）</p><input class="inp shr-cut" id="shrcut" maxlength="2" value="${esc(S.cutc || '旅')}" autocomplete="off" aria-label="鏤空的字">` : '');
-      const ci = $q('#shrcut'); if (ci) ci.addEventListener('input', () => { const v = [...ci.value][0] || ''; if (ci.value !== v) ci.value = v; S.cutc = v || '旅'; schedule(120); });
+        + (S.shp === 'cut' ? `<p class="shr-lab2">要鏤空的字（打 1 個字，打新的會換掉舊的）</p><input class="inp shr-cut" id="shrcut" value="${esc(S.cutc || '旅')}" autocomplete="off" aria-label="鏤空的字">`
+          + `<p class="shr-lab2">拖動畫面時，要調整哪個</p>` + seg('cm', [['photo', '照片位置'], ['text', '字的位置和大小']])
+          + `<label class="shr-zoom">字的大小<input type="range" id="shrcs" min="40" max="220" step="5" value="${Math.round((S.cgs || 1) * 100)}" aria-label="字的大小"></label>` : '');
+      const ci = $q('#shrcut');
+      if (ci) {
+        let comp = false;
+        const apply = () => { const a2 = [...ci.value]; const v = a2.length ? a2[a2.length - 1] : ''; if (!v) return; if (ci.value !== v) ci.value = v; if (v !== S.cutc) { S.cutc = v; schedule(120); } };
+        ci.addEventListener('compositionstart', () => { comp = true; });
+        ci.addEventListener('compositionend', () => { comp = false; apply(); });
+        ci.addEventListener('input', e => { if (comp || e.isComposing) return; apply(); });
+        ci.addEventListener('focus', () => { try { ci.select(); } catch (er) { /* 沒關係 */ } });
+      }
+      const cs = $q('#shrcs'); if (cs) cs.oninput = () => { S.cgs = cs.value / 100; live(); schedule(200); };
       return;
     }
     if (S.style === 'postcard') { box.innerHTML = `<p class="shr-lab2">明信片款式</p>` + seg('pcs', PCS, 'g3'); return; }
@@ -934,7 +944,15 @@ export function mountShare(root, ctx = {}) {
         if (g.px != null && imgs[g.i]) { const d = 260; c.save(); c.shadowColor = 'rgba(0,0,0,.35)'; c.shadowBlur = 30; c.shadowOffsetY = 12; c.globalAlpha = .93; c.fillStyle = '#fff'; rr(c, g.px - d / 2 - 8, g.py - d / 2 - 8, d + 16, d + 16, 26); c.fill(); c.shadowColor = 'transparent'; cover(c, imgs[g.i], g.px - d / 2, g.py - d / 2, d, d, 20); c.restore(); }
       };
     };
+    const textMode = () => S.style === 'shape' && S.shp === 'cut' && S.cm === 'text';
+    let tx0 = null;
     cv.addEventListener('pointerdown', e => {
+      if (multi() && textMode()) {
+        e.preventDefault(); ptr.set(e.pointerId, { x: e.clientX, y: e.clientY }); try { cv.setPointerCapture(e.pointerId); } catch (_) { /* 沒關係 */ }
+        tx0 = { x: e.clientX, y: e.clientY, gx: S.cgx || 0, gy: S.cgy || 0, s0: S.cgs || 1, d0: 0 };
+        if (ptr.size === 2) { const [a, b] = [...ptr.values()]; tx0.d0 = Math.hypot(a.x - b.x, a.y - b.y) || 1; }
+        return;
+      }
       if (multi()) {
         e.preventDefault(); ptr.set(e.pointerId, { x: e.clientX, y: e.clientY }); try { cv.setPointerCapture(e.pointerId); } catch (_) { /* 沒關係 */ }
         const used = usedItems();
@@ -952,6 +970,12 @@ export function mountShare(root, ctx = {}) {
       st = { x: e.clientX, y: e.clientY, cx: S.cx, cy: S.cy }; try { cv.setPointerCapture(e.pointerId); } catch (_) { /* 沒關係 */ } e.preventDefault();
     });
     cv.addEventListener('pointermove', e => {
+      if (multi() && tx0 && ptr.has(e.pointerId)) {
+        ptr.set(e.pointerId, { x: e.clientX, y: e.clientY }); e.preventDefault();
+        if (ptr.size >= 2 && tx0.d0) { const [a, b] = [...ptr.values()]; S.cgs = clamp(tx0.s0 * Math.hypot(a.x - b.x, a.y - b.y) / tx0.d0, .4, 2.2); const sl = $q('#shrcs'); if (sl) sl.value = Math.round(S.cgs * 100); }
+        else if (ptr.size === 1) { const k = cv.width / (cv.clientWidth || 1); S.cgx = clamp(tx0.gx + (e.clientX - tx0.x) * k, -520, 520); S.cgy = clamp(tx0.gy + (e.clientY - tx0.y) * k, -560, 560); }
+        S.ready = false; live(); return;
+      }
       if (multi()) {
         const g = G.cur; if (!g || !ptr.has(e.pointerId)) return; ptr.set(e.pointerId, { x: e.clientX, y: e.clientY });
         const used = usedItems(), it = used[g.i], k = cv.width / (cv.clientWidth || 1);
@@ -978,6 +1002,7 @@ export function mountShare(root, ctx = {}) {
       gridPreview();
     });
     const up = e => {
+      if (multi() && tx0) { ptr.delete(e.pointerId); if (ptr.size === 0) { tx0 = null; schedule(60); } else { const [a] = [...ptr.values()]; tx0 = { x: a.x, y: a.y, gx: S.cgx || 0, gy: S.cgy || 0, s0: S.cgs || 1, d0: 0 }; } return; }
       if (multi()) {
         const g = G.cur; ptr.delete(e.pointerId); if (!g) return;
         if (g.mode === 'pinch' && ptr.size >= 1) return; // 還有一根手指在，等放開
@@ -1045,7 +1070,7 @@ export function mountShare(root, ctx = {}) {
     else toast('這個瀏覽器不能直接存圖，請長按預覽圖儲存');
   }
 
-  // ----- 作品集（v0.53.0） -----
+  // ----- 作品集（v0.53.1） -----
   const WKF = [['all', '全部'], ['collage', '拼貼'], ['postcard', '明信片'], ['cartoon', '卡通'], ['grid', '九宮格'], ['shape', '造型卡']];
   const WKN = { collage: '分鏡拼貼', postcard: '明信片', cartoon: '卡通可愛', grid: '九宮格', shape: '造型卡' };
   const WD = '日一二三四五六';
@@ -1060,7 +1085,7 @@ export function mountShare(root, ctx = {}) {
     for (const it of used) { const c = await getImg(it, max); items.push({ blob: await toBlob(c, .88), fx: it.fx, fy: it.fy, zm: it.zm }); }
     const tw = 360, th = Math.round(tw * S.lastC.height / S.lastC.width), t = newCanvas(tw, th); t.getContext('2d').drawImage(S.lastC, 0, 0, tw, th);
     if (!S.workId) { S.workId = uid(); S.workAt = Date.now(); }
-    await workPut({ id: S.workId, created: S.workAt, saved: Date.now(), style: S.style, layout: S.layout, toon: S.toon, pcs: S.pcs, cbg: S.cbg, shp: S.shp, wo: S.wo, cutc: S.cutc, cut: S.cut, fit: S.fit, zoom: S.zoom, cx: S.cx, cy: S.cy, cap: S.cap, ts: S.ts, dateOn: S.dateOn, type: S.type, text, items, files: files.map(f => f.slice(0, f.size, 'image/jpeg')), thumb: await toBlob(t, .82) });
+    await workPut({ id: S.workId, created: S.workAt, saved: Date.now(), style: S.style, layout: S.layout, toon: S.toon, pcs: S.pcs, cbg: S.cbg, shp: S.shp, wo: S.wo, cutc: S.cutc, cgs: S.cgs, cgx: S.cgx, cgy: S.cgy, cut: S.cut, fit: S.fit, zoom: S.zoom, cx: S.cx, cy: S.cy, cap: S.cap, ts: S.ts, dateOn: S.dateOn, type: S.type, text, items, files: files.map(f => f.slice(0, f.size, 'image/jpeg')), thumb: await toBlob(t, .82) });
     $q('#shrnew').hidden = false; countWorks(); return true;
   }
   function resetWorkUi() { pl.value = S.cap; drawDate(); refreshAll(); showEmpty(); window.scrollTo?.(0, 0); }
@@ -1072,7 +1097,7 @@ export function mountShare(root, ctx = {}) {
   function loadWork(w) {
     tok++; urls.forEach(u => URL.revokeObjectURL(u)); urls.length = 0;
     const b = base();
-    Object.assign(S, b, { items: w.items.map((p, i) => ({ id: uid(), blob: p.blob, url: mkUrl(p.blob), sel: i + 1, cache: {}, fx: p.fx, fy: p.fy, zm: p.zm })), style: w.style, layout: w.layout, toon: w.toon, pcs: w.pcs, cbg: w.cbg, shp: w.shp || 'arch', wo: w.wo || 'v', cutc: w.cutc || '旅', cut: w.cut, fit: w.fit, zoom: w.zoom, cx: w.cx, cy: w.cy, cap: w.cap, ts: w.ts, dateOn: w.dateOn, type: w.type, workId: w.id, workAt: w.created });
+    Object.assign(S, b, { items: w.items.map((p, i) => ({ id: uid(), blob: p.blob, url: mkUrl(p.blob), sel: i + 1, cache: {}, fx: p.fx, fy: p.fy, zm: p.zm })), style: w.style, layout: w.layout, toon: w.toon, pcs: w.pcs, cbg: w.cbg, shp: w.shp || 'arch', wo: w.wo || 'v', cutc: w.cutc || '旅', cgs: w.cgs || 1, cgx: w.cgx || 0, cgy: w.cgy || 0, cut: w.cut, fit: w.fit, zoom: w.zoom, cx: w.cx, cy: w.cy, cap: w.cap, ts: w.ts, dateOn: w.dateOn, type: w.type, workId: w.id, workAt: w.created });
     S.hist = [w.text || '']; S.hp = 0; tx.value = w.text || ''; resetWorkUi(); schedule(10);
     $q('#shrnew').hidden = false; $q('#shrbk').hidden = false; closeWorks();
   }
