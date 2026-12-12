@@ -1,15 +1,15 @@
-// 蜂采 發朋友圈（share.js，v0.53.1）
+// 蜂采 發朋友圈（share.js，v0.54.0）
 // 選照片 → 選文案類型 → 選配圖樣式（分鏡拼貼／明信片／卡通可愛／九宮格切圖）→ 複製文案並存圖。
 // 圖都在手機上用 canvas 畫，照片不會上傳；文案是內建的句子庫，不連網。
 // 這個檔案獨立：打卡、地圖、孩子頁都不用它。入口在 adult.js（底部分頁、打卡內頁、旅行頁、明信片頁）。
 import { esc, toast, uid } from './ui.js';
-import { workPut, workGet, workDel, workList } from './works.js?v=0.53.1';
+import { workPut, workGet, workDel, workList } from './works.js?v=0.54.0';
 
 const W = 1080, H = 1440;
 const STYLES = [['collage', '分鏡拼貼'], ['postcard', '明信片'], ['cartoon', '卡通可愛'], ['grid', '九宮格'], ['shape', '造型卡']];
 const TYPES = [['daily', '日常'], ['poem', '詩句'], ['family', '親子'], ['funny', '俏皮']];
 const MAXSEL = 9;
-const TOONS = [['comic', '漫畫描邊'], ['pixel', '像素方塊'], ['crayon', '蠟筆水彩'], ['sketch', '鉛筆素描'], ['film', '復古膠片']];
+const FX = [['none', '原圖'], ['comic', '漫畫描邊'], ['pixel', '像素方塊'], ['sketch', '鉛筆素描'], ['film', '復古膠片']];
 const PCS = [['classic', '經典郵戳'], ['journal', '手帳貼紙'], ['mag', '雜誌留白'], ['gold', '暗夜金線'], ['glass', '透明玻璃'], ['hand', '手寫字卡'], ['dual', '雙版卡']];
 const CBG = [['pink', '粉紅圓點'], ['cloud', '天空雲朵'], ['grass', '草地'], ['geo', '幾何色塊'], ['stick', '火柴人'], ['night', '星河夜空']];
 const USED = { collage: 6, postcard: 4, cartoon: 4, grid: 1 };
@@ -43,6 +43,7 @@ const LINES = {
 // ---------- 小工具 ----------
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const newCanvas = (w, h) => { const c = document.createElement('canvas'); c.width = Math.round(w); c.height = Math.round(h); return c; };
+const pngBlob = c => new Promise((res, rej) => c.toBlob(b => (b ? res(b) : rej(new Error('圖片輸出失敗'))), 'image/png'));
 const toBlob = (c, q = 0.92) => new Promise((res, rej) => c.toBlob(b => (b ? res(b) : rej(new Error('圖片輸出失敗'))), 'image/jpeg', q));
 const hash = s => { let h = 7; for (const ch of String(s)) h = (h * 31 + ch.codePointAt(0)) >>> 0; return h; };
 const dateStr = ts => { const d = new Date(ts); return `${d.getFullYear()}.${String(d.getMonth() + 1).padStart(2, '0')}.${String(d.getDate()).padStart(2, '0')}`; };
@@ -536,91 +537,98 @@ function pcDual(S, imgs, fs) { // 雙版卡：兩張卡片，每張左白天、�
   brand(x, '#9A8B76', false, 1418); return c;
 }
 
-// ----- 造型卡 -----
-function shapeBg(x, col) {
-  x.fillStyle = col || '#E8E3DA'; x.fillRect(0, 0, W, H);
-  const g = x.createRadialGradient(540, 500, 100, 540, 700, 1000); g.addColorStop(0, 'rgba(255,255,255,.35)'); g.addColorStop(1, 'rgba(120,100,70,.1)'); x.fillStyle = g; x.fillRect(0, 0, W, H);
-  speck(x, '#8a7a60', 1800, 7, .18); x.textBaseline = 'alphabetic';
-}
+// ----- 造型卡（v0.54.0：直接輸出造型本身；白底可勾選，取消就是透明 PNG） -----
 function capDate(x, S, y, col, col2, size = 56, maxW = 560) {
   x.textAlign = 'center'; x.fillStyle = col; const f = capFit(x, S.cap || '今天的好時光', maxW, 2, size, 34, HAND, 400); let ty = y;
   f.lines.forEach(l => { x.fillText(l, 540, ty); ty += f.lh; });
   const dt = ds(S); if (dt) { x.fillStyle = col2; x.font = `400 30px ${FONT}`; x.fillText(dt, 540, ty + 4); }
 }
-function shArch(S, imgs, fs) { // 拱門：白色拱形卡片＋細線框
-  const c = newCanvas(W, H), x = c.getContext('2d'); shapeBg(x);
+function finishShape(S, c, box) { // 裁成造型的外形；白底就墊白，透明就保留透明
+  const [bx, by, bw, bh] = box, o = newCanvas(bw, bh), g = o.getContext('2d');
+  if (S.white !== false) { g.fillStyle = '#fff'; g.fillRect(0, 0, bw, bh); }
+  g.drawImage(c, bx, by, bw, bh, 0, 0, bw, bh);
+  S.off = [bx, by]; S.hit = null;
+  if (S.shapes) S.shapes = S.shapes.map(s => ({ bb: [s.bb[0] - bx, s.bb[1] - by, s.bb[2], s.bb[3]], path: cc => { cc.save(); cc.translate(-bx, -by); s.path(cc); cc.restore(); } }));
+  return o;
+}
+const shCanvas = () => { const c = newCanvas(W, H), x = c.getContext('2d'); x.textBaseline = 'alphabetic'; return [c, x]; };
+function shArch(S, imgs, fs) { // 拱門
+  const [c, x] = shCanvas();
   x.save(); softShadow(x, .3, 40, 16); x.fillStyle = '#FBFAF7'; archPath(x, 190, 140, 700, 1060, 34); x.fill(); x.restore();
   x.strokeStyle = '#CFC8BA'; x.lineWidth = 3; archPath(x, 214, 164, 652, 1012, 22); x.stroke();
-  const px = 250, py = 230, pw = 580, ph = 690;
+  const px = 250, py = 230, pw = 580, ph = 640;
   S.shapes = [{ bb: [px, py, pw, ph], path: c2 => archPath(c2, px, py, pw, ph, 22) }];
   x.save(); archPath(x, px, py, pw, ph, 22); x.clip(); cover(x, imgs[0], px, py, pw, ph, 0, fs && fs[0]); x.restore();
-  capDate(x, S, 1024, '#5A4B3A', '#9A8B76'); brand(x, '#9A8B76', false, 1414);
-  return c;
+  capDate(x, S, 960, '#5A4B3A', '#9A8B76'); brand(x, '#A89A84', false, 1148);
+  return finishShape(S, c, [130, 80, 820, 1180]);
 }
-function shCloud(S, imgs, fs) { // 雲朵：雲形白卡
-  const c = newCanvas(W, H), x = c.getContext('2d'); shapeBg(x, '#DCE6F1');
+function shCloud(S, imgs, fs) { // 雲朵
+  const [c, x] = shCanvas();
   const o = newCanvas(W, H), g = o.getContext('2d'); g.fillStyle = '#FFFEFB';
   [[300, 430, 150], [470, 350, 190], [660, 340, 200], [810, 440, 140]].forEach(([cx, cy, r]) => { g.beginPath(); g.arc(cx, cy, r, 0, 7); g.fill(); });
-  rr(g, 150, 430, 780, 790, 70); g.fill();
+  rr(g, 150, 430, 780, 830, 70); g.fill();
   x.save(); softShadow(x, .22, 36, 14); x.drawImage(o, 0, 0); x.restore();
   const px = 200, py = 500, pw = 680, ph = 540;
   S.shapes = [rectShape(px, py, pw, ph, 44)];
   x.save(); rr(x, px, py, pw, ph, 44); x.clip(); cover(x, imgs[0], px, py, pw, ph, 0, fs && fs[0]); x.restore();
   sparkle(x, 330, 330, 22, '#F2B8C6'); sparkle(x, 760, 300, 30, '#F6D77A'); sparkle(x, 560, 250, 14, '#B7CDEA');
   x.fillStyle = '#F2B8C6'; [[610, 380, 8], [420, 300, 6], [840, 400, 7]].forEach(([a, b2, r]) => { x.beginPath(); x.arc(a, b2, r, 0, 7); x.fill(); });
-  capDate(x, S, 1112, '#5A4B3A', '#9A8B76', 52); brand(x, '#7C8DA6', false, 1412);
-  return c;
+  capDate(x, S, 1112, '#5A4B3A', '#9A8B76', 52); brand(x, '#A89A84', false, 1238);
+  return finishShape(S, c, [100, 90, 880, 1220]);
 }
-function shLong(S, imgs, fs) { // 長條：像書籤的細長卡片，頂端有掛孔
-  const c = newCanvas(W, H), x = c.getContext('2d'); shapeBg(x);
+function shLong(S, imgs, fs) { // 長條（書籤）
+  const [c, x] = shCanvas();
   const o = newCanvas(W, H), g = o.getContext('2d'); g.fillStyle = '#FCFBF8'; archPath(g, 300, 96, 480, 1240, 40); g.fill();
   g.globalCompositeOperation = 'destination-out'; g.beginPath(); g.arc(540, 236, 28, 0, 7); g.fill();
   x.save(); softShadow(x, .3, 38, 16); x.drawImage(o, 0, 0); x.restore();
-  x.strokeStyle = '#D9A441'; x.lineWidth = 7; x.lineCap = 'round'; x.beginPath(); x.moveTo(548, 224); x.bezierCurveTo(600, 150, 470, 90, 520, 10); x.stroke();
+  x.strokeStyle = '#D9A441'; x.lineWidth = 6; x.beginPath(); x.arc(540, 236, 40, 0, 7); x.stroke();
   x.strokeStyle = '#D5CDBE'; x.lineWidth = 3; archPath(x, 322, 118, 436, 1196, 28); x.stroke();
   const px = 340, py = 320, pw = 400, ph = 700;
   S.shapes = [rectShape(px, py, pw, ph, 30)];
   x.save(); rr(x, px, py, pw, ph, 30); x.clip(); cover(x, imgs[0], px, py, pw, ph, 0, fs && fs[0]); x.restore();
   capDate(x, S, 1100, '#5A4B3A', '#9A8B76', 50, 380);
-  x.strokeStyle = '#D9A441'; x.lineWidth = 3; x.setLineDash([2, 12]); x.lineCap = 'round'; seg2(x, 400, 1250, 680, 1250); x.setLineDash([]);
-  sparkle(x, 540, 1294, 16, '#D9A441'); brand(x, '#9A8B76', false, 1414);
-  return c;
+  x.strokeStyle = '#D9A441'; x.lineWidth = 3; x.setLineDash([2, 12]); x.lineCap = 'round'; seg2(x, 400, 1236, 680, 1236); x.setLineDash([]);
+  brand(x, '#A89A84', false, 1300);
+  return finishShape(S, c, [250, 46, 580, 1340]);
 }
-function shWin(S, imgs, fs) { // 窗框：照片貼合，沒有分隔線，外圈一道細白框
-  const c = newCanvas(W, H), x = c.getContext('2d'); shapeBg(x);
+function shWin(S, imgs, fs) { // 窗框
+  const [c, x] = shCanvas();
   const n = imgs.length, cx = 120, cy = 100, cw = 840, chh = 1210;
   x.save(); softShadow(x, .3, 40, 16); x.fillStyle = '#FBFAF6'; rr(x, cx, cy, cw, chh, 18); x.fill(); x.restore();
   const px = cx + 34, py = cy + 34, pw = cw - 68, ph = 960;
   const cells = n >= 4 ? GRID[4] : n === 2 ? (S.wo === 'h' ? [[0, 0, .5, 1], [.5, 0, .5, 1]] : GRID[2]) : GRID[1], boxes = insetCells(cells, px, py, pw, ph, 0);
   boxes.forEach((b, i) => { x.save(); x.beginPath(); x.rect(b[0] - .5, b[1] - .5, b[2] + 1, b[3] + 1); x.clip(); cover(x, imgs[i], b[0], b[1], b[2], b[3], 0, fs && fs[i]); x.restore(); });
   S.shapes = boxes.map(b => rectShape(b[0], b[1], b[2], b[3], 0));
-  const fi = 28; x.strokeStyle = 'rgba(255,255,255,.95)'; x.lineWidth = 4; x.lineCap = 'butt';
+  const fi = 28; x.strokeStyle = 'rgba(255,255,255,.95)'; x.lineWidth = 4;
   x.beginPath(); x.moveTo(px + pw / 2 - 150, py + fi); x.lineTo(px + fi, py + fi); x.lineTo(px + fi, py + ph - fi); x.lineTo(px + pw - fi, py + ph - fi); x.lineTo(px + pw - fi, py + fi); x.lineTo(px + pw / 2 + 150, py + fi); x.stroke();
   x.save(); x.fillStyle = '#fff'; x.shadowColor = 'rgba(0,0,0,.4)'; x.shadowBlur = 5; x.textAlign = 'center'; x.font = `600 22px ${FONT}`; spaced(x, 'TRAVEL JOURNAL', px + pw / 2, py + fi + 8, 4); x.restore();
-  capDate(x, S, py + ph + 82, '#5A4B3A', '#9A8B76', 52); brand(x, '#9A8B76', false, 1414);
-  return c;
+  capDate(x, S, py + ph + 82, '#5A4B3A', '#9A8B76', 52); brand(x, '#A89A84', false, 1288);
+  return finishShape(S, c, [70, 50, 940, 1310]);
 }
-function shCut(S, imgs, fs) { // 鏤空字：整張照片都在，字的範圍變成模糊失焦的磨砂玻璃
-  const c = newCanvas(W, H), x = c.getContext('2d'); shapeBg(x, '#E9E3D8');
-  const ch = [...(S.cutc || '旅')][0] || '旅', w = 740, h = 960, gs = S.cgs || 1, gx = w / 2 + (S.cgx || 0), gy = h / 2 + 34 + (S.cgy || 0);
-  const glyph = (g, fn) => { g.font = `900 ${Math.round(690 * gs)}px ${FONT}`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.lineJoin = 'round'; fn(g); };
+const CUTLAY = { 1: [690, [[0, 0]]], 2: [470, [[0, -245], [0, 245]]], 3: [330, [[0, -330], [0, 0], [0, 330]]], 4: [360, [[-190, -210], [190, -210], [-190, 210], [190, 210]]] };
+function shCut(S, imgs, fs) { // 鏤空字：整張照片都在，字的範圍變成柔邊的磨砂失焦
+  const [c, x] = shCanvas();
+  const chars = [...(S.cutc || '旅')].slice(0, 4), nc = Math.max(1, chars.length), lay = CUTLAY[nc], n = imgs.length, w = 740, h = 960;
+  const gs = S.cgs || 1, gr = S.cgr || 0, gx = w / 2 + (S.cgx || 0), gy = h / 2 + 30 + (S.cgy || 0);
+  const glyphs = (g, fn) => { g.save(); g.translate(gx, gy); g.rotate(gr); g.scale(gs, gs); g.font = `900 ${lay[0]}px ${FONT}`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.lineJoin = 'round'; chars.forEach((ch, i) => fn(g, ch, lay[1][i][0], lay[1][i][1])); g.restore(); };
+  const M = newCanvas(w, h), mg = M.getContext('2d'); mg.fillStyle = '#000'; mg.strokeStyle = '#000'; mg.lineWidth = 8; glyphs(mg, (q, ch, px, py) => { q.strokeText(ch, px, py); q.fillText(ch, px, py); });
+  const Ms = smooth(M, w, h, 7), cells = insetCells(n >= 4 ? GRID[4] : GRID[n] || GRID[1], 0, 0, w, h, 0);
   const card = (cx, cy, a, f, dark) => {
-    const P = newCanvas(w, h), pg = P.getContext('2d'); cover(pg, imgs[0], 0, 0, w, h, 0, f);
-    const B = smooth(P, w, h, 18), bg = B.getContext('2d'); bg.fillStyle = dark ? 'rgba(255,255,255,.16)' : 'rgba(255,255,255,.3)'; bg.fillRect(0, 0, w, h);
-    const M = newCanvas(w, h), mg = M.getContext('2d'); mg.fillStyle = '#000'; mg.strokeStyle = '#000'; mg.lineWidth = 8; glyph(mg, q => { q.strokeText(ch, gx, gy); q.fillText(ch, gx, gy); });
-    bg.globalCompositeOperation = 'destination-in'; bg.drawImage(M, 0, 0); bg.globalCompositeOperation = 'source-over';
+    const P = newCanvas(w, h), pg = P.getContext('2d');
+    cells.forEach((b, i) => { pg.save(); pg.beginPath(); pg.rect(b[0] - .5, b[1] - .5, b[2] + 1, b[3] + 1); pg.clip(); cover(pg, imgs[i], b[0], b[1], b[2], b[3], 0, f(i)); pg.restore(); });
+    const B = smooth(P, w, h, 18), bg = B.getContext('2d'); bg.fillStyle = dark ? 'rgba(255,255,255,.22)' : 'rgba(255,255,255,.4)'; bg.fillRect(0, 0, w, h);
+    bg.globalCompositeOperation = 'destination-in'; bg.drawImage(Ms, 0, 0); bg.globalCompositeOperation = 'source-over';
     x.save(); x.translate(cx, cy); x.rotate(a);
     x.save(); softShadow(x, .3, 34, 14); x.fillStyle = '#fff'; x.fillRect(-w / 2, -h / 2, w, h); x.restore();
     x.drawImage(P, -w / 2, -h / 2); if (dark) { x.fillStyle = 'rgba(0,0,0,.2)'; x.fillRect(-w / 2, -h / 2, w, h); }
-    x.drawImage(B, -w / 2, -h / 2);
-    x.save(); x.translate(-w / 2, -h / 2); x.strokeStyle = 'rgba(255,255,255,.85)'; x.lineWidth = 4; glyph(x, q => q.strokeText(ch, gx, gy)); x.restore();
-    x.restore();
+    x.drawImage(B, -w / 2, -h / 2); x.restore();
   };
-  card(620, 600, .1, { fx: .5, fy: .5, zm: 1.35 }, true);
-  card(470, 680, -.07, fs && fs[0], false);
-  S.shapes = [polyRect(470, 680, w, h, -.07)];
-  capDate(x, S, 1262, '#5A4B3A', '#9A8B76', 50); brand(x, '#9A8B76', false, 1416);
-  return c;
+  card(620, 600, .1, () => ({ fx: .5, fy: .5, zm: 1.35 }), true);
+  card(470, 680, -.07, i => fs && fs[i], false);
+  S.shapes = cells.map(b => { const dx = b[0] + b[2] / 2 - w / 2, dy = b[1] + b[3] / 2 - h / 2, p = rotPt(470 + dx, 680 + dy, 470, 680, -.07); return polyRect(p[0], p[1], b[2], b[3], -.07); });
+  const hitFn = (px, py) => { const r = rotPt(px, py, 470, 680, .07), lx = Math.round(r[0] - 470 + w / 2), ly = Math.round(r[1] - 680 + h / 2); if (lx < 0 || ly < 0 || lx >= w || ly >= h) return false; return mg.getImageData(lx, ly, 1, 1).data[3] > 40; };
+  capDate(x, S, 1262, '#5A4B3A', '#9A8B76', 50); brand(x, '#A89A84', false, 1418);
+  const out = finishShape(S, c, [20, 40, 1040, 1400]); S.hit = hitFn; return out;
 }
 function renderShape(S, imgs, fs) { return ({ arch: shArch, cloud: shCloud, long: shLong, win: shWin, cut: shCut }[S.shp] || shArch)(S, imgs, fs); }
 
@@ -708,8 +716,7 @@ function renderCartoon(S, imgs, fs) {
   const n = Math.min(imgs.length, 4), cells = insetCells(GRID[n], fx + 28, fy + 28, fw - 56, fh - 56, 16), rad = n === 1 ? 48 : 34;
   S.shapes = cells.map(b => rectShape(...b, rad));
   cells.forEach((b, i) => {
-    const ph2 = toonize(imgs[i], Math.round(b[2]), Math.round(b[3]), S.toon, fs && fs[i]);
-    x.save(); rr(x, b[0], b[1], b[2], b[3], rad); x.clip(); x.drawImage(ph2, b[0], b[1]); x.restore();
+    x.save(); rr(x, b[0], b[1], b[2], b[3], rad); x.clip(); cover(x, imgs[i], b[0], b[1], b[2], b[3], 0, fs && fs[i]); x.restore();
   });
   B.deco(x);
   if (B.glass) { x.save(); x.scale(K, K); glassBox(x, bgb, px / K, py / K, pw / K, ph / K, 70 / K, .18, 1.2); x.restore(); }
@@ -751,7 +758,7 @@ export function destroyShare() { if (cur) { cur.destroy(); cur = null; } }
 // ctx：{ photos:[{id, blob, thumb?}], place, ts, pre }。沒給 photos＝只能從相簿選（底部分頁用）。
 export function mountShare(root, ctx = {}) {
   destroyShare();
-  const base = () => ({ items: [], type: 'daily', style: 'collage', cut: 9, fit: 'fill', zoom: 1, cx: .5, cy: .5, place: ctx.place || '', cap: ctx.place || '', ts: ctx.ts || Date.now(), blobs: [], ready: false, gimg: null, q: {}, showOnes: false, done: new Set(), layout: 'grid', toon: 'comic', pcs: 'classic', cbg: 'pink', dateOn: true, shp: 'arch', wo: 'v', cutc: '旅', cm: 'photo', cgs: 1, cgx: 0, cgy: 0, pick: null, hist: [], hp: -1, lastC: null, shapes: null, noClick: false, imgs: null, ov: null, workId: null, workAt: 0 });
+  const base = () => ({ items: [], type: 'daily', style: 'collage', cut: 9, fit: 'fill', zoom: 1, cx: .5, cy: .5, place: ctx.place || '', cap: ctx.place || '', ts: ctx.ts || Date.now(), blobs: [], ready: false, gimg: null, q: {}, showOnes: false, done: new Set(), layout: 'grid', fx: 'none', fxUser: false, white: true, pcs: 'classic', cbg: 'pink', dateOn: true, shp: 'arch', wo: 'v', cutc: '旅', cgs: 1, cgr: 0, cgx: 0, cgy: 0, off: null, hit: null, pick: null, hist: [], hp: -1, lastC: null, shapes: null, noClick: false, imgs: null, ov: null, workId: null, workAt: 0 });
   const S = base();
   let tok = 0, tmr = null, dead = false;
   const urls = [];
@@ -770,6 +777,8 @@ export function mountShare(root, ctx = {}) {
     <p class="shr-hint" id="shrhint"></p>
     <input class="inp shr-pl" id="shrpl" placeholder="想寫在圖上的字（選填）：地點、心情、一句話都可以" maxlength="40" autocomplete="off">
     <div class="shr-date"><span>日期</span><label class="shr-chip" id="shrdl"><b id="shrdt"></b> ▾<input type="date" id="shrdi" aria-label="選日期"></label><button type="button" class="shr-chip" id="shrdoff"></button></div>
+    <p class="shr-lab">照片效果</p>
+    <div class="shr-seg" id="shrfx" role="group" aria-label="照片效果"></div>
     <p class="shr-lab">配圖樣式</p>
     <div class="shr-seg" id="shrst" role="group" aria-label="配圖樣式"></div>
     <div class="shr-opts" id="shropt"></div>
@@ -795,10 +804,10 @@ export function mountShare(root, ctx = {}) {
 
   const usedCount = () => {
     if (S.style === 'postcard') return S.pcs === 'hand' ? 1 : S.pcs === 'dual' ? 2 : 4;
-    if (S.style === 'shape') { if (S.shp !== 'win') return 1; const n = selItems().length; return n >= 4 ? 4 : n >= 2 ? 2 : 1; }
+    if (S.style === 'shape') { if (S.shp === 'cut') return Math.min(4, Math.max(1, selItems().length)); if (S.shp !== 'win') return 1; const n = selItems().length; return n >= 4 ? 4 : n >= 2 ? 2 : 1; }
     return USED[S.style] || 1;
   };
-  const singleSel = () => S.style === 'grid' || (S.style === 'postcard' && S.pcs === 'hand') || (S.style === 'shape' && S.shp !== 'win');
+  const singleSel = () => S.style === 'grid' || (S.style === 'postcard' && S.pcs === 'hand') || (S.style === 'shape' && S.shp !== 'win' && S.shp !== 'cut');
   const selItems = () => S.items.filter(i => i.sel).sort((a, b) => a.sel - b.sel);
   const usedItems = () => selItems().slice(0, usedCount());
 
@@ -829,15 +838,16 @@ export function mountShare(root, ctx = {}) {
     else if (S.style === 'collage') t = n > 6 ? `分鏡最多用 6 張，已選 ${n} 張` : n > 1 ? `已選 ${n} 張；長按縮圖可以拖動排順序` : '可以再多選幾張，最多 6 張';
     else if (S.style === 'postcard' && S.pcs === 'hand') t = n > 1 ? '這款只用 1 張，點縮圖可以換一張' : '手寫字卡只放 1 張';
     else if (S.style === 'postcard' && S.pcs === 'dual') t = n > 2 ? `雙版卡放 2 張，已選 ${n} 張` : n === 2 ? '左右各一張；長按縮圖可以拖動排順序' : '只選 1 張時，白天和夜晚用同一張；可以再選 1 張';
-    else if (S.style === 'shape') t = S.shp === 'win' ? (n === 3 ? '窗框卡放 1、2 或 4 張，已選 3 張，先用前 2 張' : n > 4 ? `窗框卡最多 4 張，已選 ${n} 張` : '窗框卡放 1、2 或 4 張，照片會貼合在一起') : n > 1 ? '這個造型只用 1 張，點縮圖可以換一張' : '這個造型只放 1 張';
+    else if (S.style === 'shape') t = S.shp === 'cut' ? (n > 4 ? `鏤空字最多 4 張，已選 ${n} 張` : '鏤空字放 1～4 張照片，貼合在字的後面') : S.shp === 'win' ? (n === 3 ? '窗框卡放 1、2 或 4 張，已選 3 張，先用前 2 張' : n > 4 ? `窗框卡最多 4 張，已選 ${n} 張` : '窗框卡放 1、2 或 4 張，照片會貼合在一起') : n > 1 ? '這個造型只用 1 張，點縮圖可以換一張' : '這個造型只放 1 張';
     else if (S.style === 'postcard') t = n > 4 ? `明信片最多放 4 張，已選 ${n} 張` : n > 1 ? `放 ${n} 張；長按縮圖可以拖動排順序` : '可以再多選幾張，最多 4 張';
     else if (S.style === 'cartoon') t = n > 4 ? `卡通可愛最多放 4 張，已選 ${n} 張` : n > 1 ? `放 ${n} 張；長按縮圖可以拖動排順序` : '可以再多選幾張，最多 4 張';
     else t = n > 1 ? '點其他縮圖，就換成那一張' : '這個樣式只用 1 張，點縮圖可以換一張';
     if (S.style === 'grid' && S.gimg && tileSize(S, S.gimg) < 700) t = '照片解析度偏低，切出來會偏糊；從相簿選原圖最清楚';
     $q('#shrhint').textContent = t;
-    const pn = $q('#shrpvn'), tip = S.style === 'shape' && S.shp === 'cut' && S.cm === 'text' ? '拖動移動字、兩指縮放字的大小' : S.style !== 'grid' && n >= 1 ? (n > 1 ? '在照片上拖動調位置、兩指縮放；長按後拖到另一格可以換位置' : '在照片上拖動調位置、兩指縮放') : '';
+    const pn = $q('#shrpvn'), tip = S.style === 'shape' && S.shp === 'cut' ? '手指放在字上：拖動＝移動字，兩指縮放／扭轉＝改大小和角度；放在其他地方拖動＝調照片位置' : S.style !== 'grid' && n >= 1 ? (n > 1 ? '在照片上拖動調位置、兩指縮放；長按後拖到另一格可以換位置' : '在照片上拖動調位置、兩指縮放') : '';
     pn.textContent = tip; pn.hidden = !tip;
   }
+  function drawFx() { $q('#shrfx').innerHTML = FX.map(([k, n]) => `<button type="button" class="${S.fx === k ? 'on' : ''}" data-fx="${k}">${n}</button>`).join(''); }
   function drawStyles() {
     $q('#shrst').innerHTML = STYLES.map(([k, n]) => `<button type="button" class="${S.style === k ? 'on' : ''}" data-st="${k}">${n}</button>`).join('');
   }
@@ -848,23 +858,26 @@ export function mountShare(root, ctx = {}) {
       const n = Math.min(selItems().length, 6) || 1, key = layOK(S.layout, n) ? S.layout : 'grid';
       box.innerHTML = `<div class="shr-seg one"><button type="button" data-lay="1">換版型　目前：${LAYS.find(l => l[0] === key)[1]} ›</button></div>`; return;
     }
-    if (S.style === 'cartoon') { box.innerHTML = `<p class="shr-lab2">照片風格</p>` + seg('toon', TOONS, 'g3') + `<p class="shr-lab2">背景</p>` + seg('cbg', CBG, 'g3'); return; }
+    if (S.style === 'cartoon') { box.innerHTML = `<p class="shr-lab2">背景</p>` + seg('cbg', CBG, 'g3'); return; }
     if (S.style === 'shape') {
       box.innerHTML = `<p class="shr-lab2">造型</p>` + seg('shp', SHP, 'g3')
+        + `<label class="shr-chk"><input type="checkbox" id="shrwh"${S.white !== false ? ' checked' : ''}> 白色背景<small>　取消勾選＝透明背景（存成 PNG）</small></label>`
         + (S.shp === 'win' && usedCount() === 2 ? `<p class="shr-lab2">兩張怎麼排</p>` + seg('wo', [['v', '上下排'], ['h', '左右排']]) : '')
-        + (S.shp === 'cut' ? `<p class="shr-lab2">要鏤空的字（打 1 個字，打新的會換掉舊的）</p><input class="inp shr-cut" id="shrcut" value="${esc(S.cutc || '旅')}" autocomplete="off" aria-label="鏤空的字">`
-          + `<p class="shr-lab2">拖動畫面時，要調整哪個</p>` + seg('cm', [['photo', '照片位置'], ['text', '字的位置和大小']])
-          + `<label class="shr-zoom">字的大小<input type="range" id="shrcs" min="40" max="220" step="5" value="${Math.round((S.cgs || 1) * 100)}" aria-label="字的大小"></label>` : '');
+        + (S.shp === 'cut' ? `<p class="shr-lab2">要鏤空的字（最多 4 個字）</p><input class="inp shr-cut" id="shrcut" value="${esc(S.cutc || '旅')}" autocomplete="off" aria-label="鏤空的字">`
+          + `<label class="shr-zoom">字的大小<input type="range" id="shrcs" min="40" max="240" step="5" value="${Math.round((S.cgs || 1) * 100)}" aria-label="字的大小"></label>`
+          + `<button type="button" class="shr-link" id="shrcreset">字回到正中間</button>` : '');
+      const wh = $q('#shrwh'); if (wh) wh.addEventListener('change', () => { S.white = wh.checked; schedule(60); });
       const ci = $q('#shrcut');
       if (ci) {
         let comp = false;
-        const apply = () => { const a2 = [...ci.value]; const v = a2.length ? a2[a2.length - 1] : ''; if (!v) return; if (ci.value !== v) ci.value = v; if (v !== S.cutc) { S.cutc = v; schedule(120); } };
+        const apply = () => { const v = [...ci.value].slice(0, 4).join(''); if (!v) return; if (ci.value !== v) ci.value = v; if (v !== S.cutc) { S.cutc = v; schedule(120); } };
         ci.addEventListener('compositionstart', () => { comp = true; });
         ci.addEventListener('compositionend', () => { comp = false; apply(); });
         ci.addEventListener('input', e => { if (comp || e.isComposing) return; apply(); });
         ci.addEventListener('focus', () => { try { ci.select(); } catch (er) { /* 沒關係 */ } });
       }
       const cs = $q('#shrcs'); if (cs) cs.oninput = () => { S.cgs = cs.value / 100; live(); schedule(200); };
+      const cr = $q('#shrcreset'); if (cr) cr.onclick = () => { S.cgs = 1; S.cgr = 0; S.cgx = 0; S.cgy = 0; drawOpts(); schedule(40); };
       return;
     }
     if (S.style === 'postcard') { box.innerHTML = `<p class="shr-lab2">明信片款式</p>` + seg('pcs', PCS, 'g3'); return; }
@@ -882,7 +895,7 @@ export function mountShare(root, ctx = {}) {
       one.innerHTML = `<div class="shr-sub"><button type="button" class="shr-link" id="shrlnk">順序亂了？一張一張存</button></div>` + (S.showOnes ? `<p class="shr-note">依序點，從 ${S.cut} 存到 1，每次選「儲存影像」</p><div class="shr-ones">${Array.from({ length: S.cut }, (_, i) => S.cut - i).map(n => `<button type="button" class="${S.done.has(n) ? 'done' : ''}" data-one="${n}">${n}</button>`).join('')}</div>` : '');
     } else one.innerHTML = '';
   }
-  const refreshAll = () => { drawChips(); drawPhotos(); drawHint(); drawStyles(); drawOpts(); drawGo(); drawLineNav(); };
+  const refreshAll = () => { drawFx(); drawChips(); drawPhotos(); drawHint(); drawStyles(); drawOpts(); drawGo(); drawLineNav(); };
 
   // ----- 預覽 -----
   function showEmpty() { pv.innerHTML = `<p class="shr-empty">選好照片後，這裡會出現預覽</p>`; }
@@ -895,6 +908,7 @@ export function mountShare(root, ctx = {}) {
     if (S.ov && multi()) S.ov(g);
     cv.classList.toggle('drag', S.style === 'grid' && S.fit === 'fill');
     cv.classList.toggle('tap', multi());
+    cv.classList.toggle('alpha', S.style === 'shape' && S.white === false);
     return cv;
   }
   function gridPreview() {
@@ -944,14 +958,21 @@ export function mountShare(root, ctx = {}) {
         if (g.px != null && imgs[g.i]) { const d = 260; c.save(); c.shadowColor = 'rgba(0,0,0,.35)'; c.shadowBlur = 30; c.shadowOffsetY = 12; c.globalAlpha = .93; c.fillStyle = '#fff'; rr(c, g.px - d / 2 - 8, g.py - d / 2 - 8, d + 16, d + 16, 26); c.fill(); c.shadowColor = 'transparent'; cover(c, imgs[g.i], g.px - d / 2, g.py - d / 2, d, d, 20); c.restore(); }
       };
     };
-    const textMode = () => S.style === 'shape' && S.shp === 'cut' && S.cm === 'text';
     let tx0 = null;
+    const hitText = e => {
+      if (!(S.style === 'shape' && S.shp === 'cut' && S.hit)) return false;
+      const r = cv.getBoundingClientRect(), k = cv.width / r.width, o = S.off || [0, 0];
+      return S.hit((e.clientX - r.left) * k + o[0], (e.clientY - r.top) * k + o[1]);
+    };
+    const tBase = () => ({ gx: S.cgx || 0, gy: S.cgy || 0, s0: S.cgs || 1, r0: S.cgr || 0 });
     cv.addEventListener('pointerdown', e => {
-      if (multi() && textMode()) {
+      if (multi() && tx0 && !ptr.has(e.pointerId)) { // 第二根手指：縮放＋旋轉字
+        e.preventDefault(); ptr.set(e.pointerId, { x: e.clientX, y: e.clientY }); const [a, b] = [...ptr.values()];
+        tx0 = { ...tx0, ...tBase(), d0: Math.hypot(a.x - b.x, a.y - b.y) || 1, a0: Math.atan2(b.y - a.y, b.x - a.x) }; return;
+      }
+      if (multi() && ptr.size === 0 && hitText(e)) {
         e.preventDefault(); ptr.set(e.pointerId, { x: e.clientX, y: e.clientY }); try { cv.setPointerCapture(e.pointerId); } catch (_) { /* 沒關係 */ }
-        tx0 = { x: e.clientX, y: e.clientY, gx: S.cgx || 0, gy: S.cgy || 0, s0: S.cgs || 1, d0: 0 };
-        if (ptr.size === 2) { const [a, b] = [...ptr.values()]; tx0.d0 = Math.hypot(a.x - b.x, a.y - b.y) || 1; }
-        return;
+        tx0 = { x: e.clientX, y: e.clientY, ...tBase(), d0: 0, a0: 0 }; return;
       }
       if (multi()) {
         e.preventDefault(); ptr.set(e.pointerId, { x: e.clientX, y: e.clientY }); try { cv.setPointerCapture(e.pointerId); } catch (_) { /* 沒關係 */ }
@@ -972,7 +993,7 @@ export function mountShare(root, ctx = {}) {
     cv.addEventListener('pointermove', e => {
       if (multi() && tx0 && ptr.has(e.pointerId)) {
         ptr.set(e.pointerId, { x: e.clientX, y: e.clientY }); e.preventDefault();
-        if (ptr.size >= 2 && tx0.d0) { const [a, b] = [...ptr.values()]; S.cgs = clamp(tx0.s0 * Math.hypot(a.x - b.x, a.y - b.y) / tx0.d0, .4, 2.2); const sl = $q('#shrcs'); if (sl) sl.value = Math.round(S.cgs * 100); }
+        if (ptr.size >= 2 && tx0.d0) { const [a, b] = [...ptr.values()]; S.cgs = clamp(tx0.s0 * Math.hypot(a.x - b.x, a.y - b.y) / tx0.d0, .4, 2.4); S.cgr = tx0.r0 + (Math.atan2(b.y - a.y, b.x - a.x) - tx0.a0); const sl = $q('#shrcs'); if (sl) sl.value = Math.round(S.cgs * 100); }
         else if (ptr.size === 1) { const k = cv.width / (cv.clientWidth || 1); S.cgx = clamp(tx0.gx + (e.clientX - tx0.x) * k, -520, 520); S.cgy = clamp(tx0.gy + (e.clientY - tx0.y) * k, -560, 560); }
         S.ready = false; live(); return;
       }
@@ -1002,7 +1023,7 @@ export function mountShare(root, ctx = {}) {
       gridPreview();
     });
     const up = e => {
-      if (multi() && tx0) { ptr.delete(e.pointerId); if (ptr.size === 0) { tx0 = null; schedule(60); } else { const [a] = [...ptr.values()]; tx0 = { x: a.x, y: a.y, gx: S.cgx || 0, gy: S.cgy || 0, s0: S.cgs || 1, d0: 0 }; } return; }
+      if (multi() && tx0) { ptr.delete(e.pointerId); if (ptr.size === 0) { tx0 = null; schedule(60); } else { const [a] = [...ptr.values()]; tx0 = { x: a.x, y: a.y, ...tBase(), d0: 0, a0: 0 }; } return; }
       if (multi()) {
         const g = G.cur; ptr.delete(e.pointerId); if (!g) return;
         if (g.mode === 'pinch' && ptr.size >= 1) return; // 還有一根手指在，等放開
@@ -1021,6 +1042,11 @@ export function mountShare(root, ctx = {}) {
   }
 
   // ----- 做圖 -----
+  async function fxImg(it, max) { // 套上照片效果（整張先處理一次，之後拖動、縮放都很順）
+    const base = await getImg(it, max); if (S.fx === 'none') return base;
+    const key = max + ':' + S.fx; if (it.cache[key]) return it.cache[key];
+    const t = toonize(base, base.width, base.height, S.fx, { fx: .5, fy: .5, zm: 1 }); it.cache[key] = t; return t;
+  }
   async function getImg(it, max) { if (it.cache[max]) return it.cache[max]; const c = await decode(it.blob, max); it.cache[max] = c; return c; }
   function schedule(delay = 40) { S.ready = false; clearTimeout(tmr); tmr = setTimeout(prepare, delay); }
   async function prepare() {
@@ -1030,7 +1056,7 @@ export function mountShare(root, ctx = {}) {
     try {
       let blobs;
       if (S.style === 'grid') {
-        const img = await getImg(used[0], 3600); if (my !== tok) return;
+        const img = await fxImg(used[0], S.fx === 'none' ? 3600 : 2400); if (my !== tok) return;
         S.gimg = img; drawHint(); gridPreview();
         const { cols, rows } = dimsOf(S.cut), T = tileSize(S, img), M = newCanvas(cols * T, rows * T);
         drawGrid(M.getContext('2d'), img, S, M.width, M.height);
@@ -1039,10 +1065,10 @@ export function mountShare(root, ctx = {}) {
           const t = newCanvas(T, T); t.getContext('2d').drawImage(M, i * T, j * T, T, T, 0, 0, T, T); blobs.push(await toBlob(t, 0.93)); if (my !== tok) return;
         }
       } else {
-        const imgs = await Promise.all(used.map(it => getImg(it, S.style === 'collage' ? 1600 : 1400))); if (my !== tok) return;
+        const imgs = await Promise.all(used.map(it => fxImg(it, S.style === 'collage' ? 1600 : 1400))); if (my !== tok) return;
         S.imgs = imgs;
         const c = rendF()(S, imgs, fsOf(used));
-        paint(c); blobs = [await toBlob(c)];
+        paint(c); blobs = [await outBlob(c)];
       }
       if (my !== tok) return;
       S.blobs = blobs; S.ready = true;
@@ -1050,7 +1076,8 @@ export function mountShare(root, ctx = {}) {
   }
 
   // ----- 存圖與複製 -----
-  const fname = (n, total) => (total > 1 ? `fengcai-${n}.jpg` : 'fengcai.jpg');
+  const outBlob = c => (S.style === 'shape' && S.white === false ? pngBlob(c) : toBlob(c));
+  const fname = (n, total, b) => { const e = b && b.type === 'image/png' ? 'png' : 'jpg'; return total > 1 ? `fengcai-${n}.${e}` : `fengcai.${e}`; };
   function download(files) { files.forEach((f, i) => setTimeout(() => { const a = document.createElement('a'); a.href = mkUrl(f); a.download = f.name; a.click(); }, i * 300)); }
   async function shareFiles(files) {
     if (navigator.canShare?.({ files })) { try { await navigator.share({ files }); return 'ok'; } catch (e) { return e.name === 'AbortError' ? 'cancel' : 'fail'; } }
@@ -1060,7 +1087,7 @@ export function mountShare(root, ctx = {}) {
     const text = tx.value.trim(), cp = text ? copyText(text) : Promise.resolve(false);
     if (!selItems().length) { const ok = await cp; toast(!text ? '先寫一句文案，或選照片' : ok ? '文案已複製' : '複製失敗，請長按文字選擇複製'); return; }
     if (!S.ready || !S.blobs.length) { await cp; toast('圖還在準備，再按一次'); return; }
-    const n = S.blobs.length, files = S.blobs.map((b, i) => new File([b], fname(i + 1, n), { type: 'image/jpeg' }));
+    const n = S.blobs.length, files = S.blobs.map((b, i) => new File([b], fname(i + 1, n, b), { type: b.type || 'image/jpeg' }));
     const list = S.style === 'grid' ? files.slice().reverse() : files; // 九宮格先存最後一張，第 1 張最後存，微信相簿裡 1 排最前面
     const r = await shareFiles(list), ok = await cp;
     let saved = false; if (r !== 'fail') { try { saved = await saveWork(files, text); } catch (e) { console.error(e); } }
@@ -1070,7 +1097,7 @@ export function mountShare(root, ctx = {}) {
     else toast('這個瀏覽器不能直接存圖，請長按預覽圖儲存');
   }
 
-  // ----- 作品集（v0.53.1） -----
+  // ----- 作品集（v0.54.0） -----
   const WKF = [['all', '全部'], ['collage', '拼貼'], ['postcard', '明信片'], ['cartoon', '卡通'], ['grid', '九宮格'], ['shape', '造型卡']];
   const WKN = { collage: '分鏡拼貼', postcard: '明信片', cartoon: '卡通可愛', grid: '九宮格', shape: '造型卡' };
   const WD = '日一二三四五六';
@@ -1083,9 +1110,9 @@ export function mountShare(root, ctx = {}) {
     const used = usedItems(); if (!used.length || !S.lastC) return false;
     const max = S.style === 'grid' ? 3000 : 1600, items = [];
     for (const it of used) { const c = await getImg(it, max); items.push({ blob: await toBlob(c, .88), fx: it.fx, fy: it.fy, zm: it.zm }); }
-    const tw = 360, th = Math.round(tw * S.lastC.height / S.lastC.width), t = newCanvas(tw, th); t.getContext('2d').drawImage(S.lastC, 0, 0, tw, th);
+    const tw = 360, th = Math.round(tw * S.lastC.height / S.lastC.width), t = newCanvas(tw, th), tg = t.getContext('2d'); tg.fillStyle = '#fff'; tg.fillRect(0, 0, tw, th); tg.drawImage(S.lastC, 0, 0, tw, th);
     if (!S.workId) { S.workId = uid(); S.workAt = Date.now(); }
-    await workPut({ id: S.workId, created: S.workAt, saved: Date.now(), style: S.style, layout: S.layout, toon: S.toon, pcs: S.pcs, cbg: S.cbg, shp: S.shp, wo: S.wo, cutc: S.cutc, cgs: S.cgs, cgx: S.cgx, cgy: S.cgy, cut: S.cut, fit: S.fit, zoom: S.zoom, cx: S.cx, cy: S.cy, cap: S.cap, ts: S.ts, dateOn: S.dateOn, type: S.type, text, items, files: files.map(f => f.slice(0, f.size, 'image/jpeg')), thumb: await toBlob(t, .82) });
+    await workPut({ id: S.workId, created: S.workAt, saved: Date.now(), style: S.style, layout: S.layout, fx: S.fx, white: S.white, pcs: S.pcs, cbg: S.cbg, shp: S.shp, wo: S.wo, cutc: S.cutc, cgs: S.cgs, cgr: S.cgr, cgx: S.cgx, cgy: S.cgy, cut: S.cut, fit: S.fit, zoom: S.zoom, cx: S.cx, cy: S.cy, cap: S.cap, ts: S.ts, dateOn: S.dateOn, type: S.type, text, items, files: files.map(f => f.slice(0, f.size, f.type || 'image/jpeg')), thumb: await toBlob(t, .82) });
     $q('#shrnew').hidden = false; countWorks(); return true;
   }
   function resetWorkUi() { pl.value = S.cap; drawDate(); refreshAll(); showEmpty(); window.scrollTo?.(0, 0); }
@@ -1097,7 +1124,7 @@ export function mountShare(root, ctx = {}) {
   function loadWork(w) {
     tok++; urls.forEach(u => URL.revokeObjectURL(u)); urls.length = 0;
     const b = base();
-    Object.assign(S, b, { items: w.items.map((p, i) => ({ id: uid(), blob: p.blob, url: mkUrl(p.blob), sel: i + 1, cache: {}, fx: p.fx, fy: p.fy, zm: p.zm })), style: w.style, layout: w.layout, toon: w.toon, pcs: w.pcs, cbg: w.cbg, shp: w.shp || 'arch', wo: w.wo || 'v', cutc: w.cutc || '旅', cgs: w.cgs || 1, cgx: w.cgx || 0, cgy: w.cgy || 0, cut: w.cut, fit: w.fit, zoom: w.zoom, cx: w.cx, cy: w.cy, cap: w.cap, ts: w.ts, dateOn: w.dateOn, type: w.type, workId: w.id, workAt: w.created });
+    Object.assign(S, b, { items: w.items.map((p, i) => ({ id: uid(), blob: p.blob, url: mkUrl(p.blob), sel: i + 1, cache: {}, fx: p.fx, fy: p.fy, zm: p.zm })), style: w.style, layout: w.layout, fx: w.fx != null ? w.fx : (w.style === 'cartoon' ? (w.toon && w.toon !== 'crayon' ? w.toon : 'comic') : 'none'), fxUser: true, white: w.white !== false, pcs: w.pcs, cbg: w.cbg, shp: w.shp || 'arch', wo: w.wo || 'v', cutc: w.cutc || '旅', cgs: w.cgs || 1, cgr: w.cgr || 0, cgx: w.cgx || 0, cgy: w.cgy || 0, cut: w.cut, fit: w.fit, zoom: w.zoom, cx: w.cx, cy: w.cy, cap: w.cap, ts: w.ts, dateOn: w.dateOn, type: w.type, workId: w.id, workAt: w.created });
     S.hist = [w.text || '']; S.hp = 0; tx.value = w.text || ''; resetWorkUi(); schedule(10);
     $q('#shrnew').hidden = false; $q('#shrbk').hidden = false; closeWorks();
   }
@@ -1142,7 +1169,7 @@ export function mountShare(root, ctx = {}) {
     const w = wkAct.rec;
     if (k === 'edit') { loadWork(w); return; }
     if (k === 'dl') {
-      const files = w.files.map((b, i) => new File([b], fname(i + 1, w.files.length), { type: 'image/jpeg' })), cp = w.text ? copyText(w.text) : Promise.resolve(false);
+      const files = w.files.map((b, i) => new File([b], fname(i + 1, w.files.length, b), { type: b.type || 'image/jpeg' })), cp = w.text ? copyText(w.text) : Promise.resolve(false);
       const r = await shareFiles(w.style === 'grid' ? files.slice().reverse() : files), ok = await cp;
       toast(r === 'fail' ? '這個瀏覽器不能直接存圖' : r === 'cancel' ? (ok ? '文案已複製' : '已取消') : ok ? '文案已複製，圖片存好後到微信貼上' : '圖片已處理好'); return;
     }
@@ -1178,7 +1205,13 @@ export function mountShare(root, ctx = {}) {
       S.layout = keys[(cur + 1) % keys.length]; S.pick = null; drawOpts(); schedule(); return;
     }
     const st = t.closest('[data-st]');
-    if (st) { S.style = st.dataset.st; S.pick = null; refreshAll(); schedule(); return; }
+    const fxb = t.closest('[data-fx]');
+    if (fxb) { S.fx = fxb.dataset.fx; S.fxUser = true; S.pick = null; drawFx(); schedule(); return; }
+    if (st) {
+      const old = S.style; S.style = st.dataset.st; S.pick = null;
+      if (!S.fxUser) { if (S.style === 'cartoon' && S.fx === 'none') S.fx = 'comic'; else if (old === 'cartoon' && S.style !== 'cartoon' && S.fx === 'comic') S.fx = 'none'; }
+      refreshAll(); schedule(); return;
+    }
     const op = t.closest('[data-op]');
     if (op) { const [k, v] = op.dataset.op.split(':'); S[k] = k === 'cut' ? +v : v; S.done = new Set(); if (k === 'cut') { S.cx = .5; S.cy = .5; } drawPhotos(); drawOpts(); drawHint(); drawGo(); gridPreview(); schedule(); return; }
     if (t.closest('#shrgo')) { go(); return; }

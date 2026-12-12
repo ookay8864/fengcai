@@ -2022,3 +2022,9 @@ html:has(body.adult){overflow-x:hidden;max-width:100%}
 /* ---------- v0.53.0 造型卡 ---------- */
 .shr-bar .shr-link{margin-right:auto}
 .shr-cut{width:100%;font-size:28px;text-align:center;padding:8px}
+
+/* ---------- v0.54.0 ---------- */
+.shr-chk{display:flex;align-items:center;gap:8px;margin:10px 0 2px;font-size:14px;color:var(--ink)}
+.shr-chk input{width:18px;height:18px;accent-color:var(--honey)}
+.shr-chk small{color:var(--ink-soft);font-size:12px}
+.shr-pv canvas.alpha{background:repeating-conic-gradient(#e9e4d8 0 25%,#fff 0 50%) 0 0/16px 16px}
