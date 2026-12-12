@@ -1995,11 +1995,11 @@ html:has(body.adult){overflow-x:hidden;max-width:100%}
 .shr-seg.g3 button.on{background:var(--honey-soft)}
 
 /* ---------- v0.52.0 作品集 ---------- */
-.shr[hidden],.wk[hidden]{display:none!important}
+.shr[hidden],.wkp[hidden]{display:none!important}
 .shr-bar{display:flex;justify-content:flex-end;gap:8px;margin:-2px 0 -4px}
 .shr-bar .shr-chip{padding:5px 14px;font-size:13px}
 .shr-bar .shr-chip b{font-weight:800;color:var(--honey-deep)}
-.wk{display:flex;flex-direction:column;gap:12px;padding-bottom:24px}
+.wkp{display:flex;flex-direction:column;gap:12px;padding-bottom:24px}
 .wk-top{display:flex;align-items:center;justify-content:space-between;gap:8px}
 .wk-top b{font-size:15px}
 .wk-top .shr-chip{padding:5px 14px;font-size:13px}
