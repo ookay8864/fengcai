@@ -2018,3 +2018,7 @@ html:has(body.adult){overflow-x:hidden;max-width:100%}
 .wk-sb .btn{min-height:42px;font-size:15px}
 .wk-del.sure{background:#fde7e4;border-color:#e0675b;color:#b53a2d}
 .wk-sb .shr-link{align-self:center}
+
+/* ---------- v0.53.0 造型卡 ---------- */
+.shr-bar .shr-link{margin-right:auto}
+.shr-cut{width:100%;font-size:28px;text-align:center;padding:8px}

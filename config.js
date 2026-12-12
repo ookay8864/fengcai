@@ -3,7 +3,7 @@
 // 之後換成雲端儲存、換地圖服務、調整上限，主要改這裡。
 // ==========================================================
 export const CONFIG = {
-  version: '0.52.1',
+  version: '0.53.0',
   // 意見回饋送到企業微信群機器人「蜂采回饋」的 Webhook（公開在程式碼裡；被亂發就刪掉機器人換一個）。空白＝設定頁不顯示「關於」
   feedbackHook: 'https://qyapi.weixin.qq.com/cgi-bin/webhook/send?key=cb62d2cf-44b9-4953-931e-a66d8eb575c2',
   storage: 'local',      // 'local'＝存在手機本機；之後做好雲端改成 'cloud'
