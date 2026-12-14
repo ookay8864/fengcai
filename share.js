@@ -1,9 +1,9 @@
-// 蜂采 發朋友圈（share.js，v0.58.0）
+// 蜂采 發朋友圈（share.js，v0.59.0）
 // 選照片 → 選文案類型 → 選配圖樣式（分鏡拼貼／明信片／卡通可愛／九宮格切圖）→ 複製文案並存圖。
 // 圖都在手機上用 canvas 畫，照片不會上傳；文案是內建的句子庫，不連網。
 // 這個檔案獨立：打卡、地圖、孩子頁都不用它。入口在 adult.js（底部分頁、打卡內頁、旅行頁、明信片頁）。
 import { esc, toast, uid } from './ui.js';
-import { workPut, workGet, workDel, workList } from './works.js?v=0.58.0';
+import { workPut, workGet, workDel, workList } from './works.js?v=0.59.0';
 
 const W = 1080, H = 1440;
 const STYLES = [['collage', '分鏡拼貼'], ['postcard', '明信片'], ['cartoon', '卡通可愛'], ['grid', '九宮格'], ['shape', '造型卡']];
@@ -314,6 +314,22 @@ function lumAdj(src, lum) { // 亮度：-50～50，用提亮中間調的方式�
   const g = Math.pow(2, -lum / 32), lut = new Uint8ClampedArray(256); for (let i = 0; i < 256; i++) lut[i] = Math.round(255 * Math.pow(i / 255, g));
   const im = x.getImageData(0, 0, w, h), d = im.data; for (let i = 0; i < d.length; i += 4) { d[i] = lut[d[i]]; d[i + 1] = lut[d[i + 1]]; d[i + 2] = lut[d[i + 2]]; }
   x.putImageData(im, 0, 0); return o;
+}
+// v0.59.0 手指打碼：mask = { bs: 格子大小（佔短邊的比例）, strokes: [{ r: 半徑（佔寬度的比例）, pts: [[x, y]…]（0～1） }] }
+function pixBlocks(src, px) { // 整張縮成小圖再放大成方塊
+  const w = src.width, h = src.height, sw = Math.max(1, Math.ceil(w / px)), sh = Math.max(1, Math.ceil(h / px)), t = newCanvas(sw, sh), tx = t.getContext('2d'); tx.imageSmoothingQuality = 'high'; tx.drawImage(src, 0, 0, sw, sh);
+  const o = newCanvas(w, h), ox = o.getContext('2d'); ox.imageSmoothingEnabled = false; ox.drawImage(t, 0, 0, sw * px, sh * px); return o;
+}
+const mosPx = (src, mask) => Math.max(4, Math.round(Math.min(src.width, src.height) * mask.bs));
+function mosaicApply(src, mask, P0) { // 回傳新的畫布：只有塗抹過的地方變成方塊
+  const w = src.width, h = src.height, P = P0 || pixBlocks(src, mosPx(src, mask)), mc = newCanvas(w, h), m = mc.getContext('2d');
+  m.fillStyle = m.strokeStyle = '#000'; m.lineCap = m.lineJoin = 'round';
+  for (const st of mask.strokes) {
+    if (st.pts.length === 1) { m.beginPath(); m.arc(st.pts[0][0] * w, st.pts[0][1] * h, st.r * w, 0, Math.PI * 2); m.fill(); continue; }
+    m.lineWidth = st.r * 2 * w; m.beginPath(); st.pts.forEach((q, i) => (i ? m.lineTo(q[0] * w, q[1] * h) : m.moveTo(q[0] * w, q[1] * h))); m.stroke();
+  }
+  const o = newCanvas(w, h), ox = o.getContext('2d'); ox.drawImage(P, 0, 0); ox.globalCompositeOperation = 'destination-in'; ox.drawImage(mc, 0, 0);
+  const r = newCanvas(w, h), rx = r.getContext('2d'); rx.drawImage(src, 0, 0); rx.drawImage(o, 0, 0); return r;
 }
 // ---------- v0.51.0：設計感明信片、卡通背景、日期 ----------
 const K = 4; // 設計稿是 270×360，放大 4 倍就是 1080×1440
@@ -915,10 +931,39 @@ export function mountShare(root, ctx = {}) {
   const FXS = { comic: ['描邊線條', '淡', '濃'], pixel: ['方塊大小', '細', '粗'], sketch: ['鉛筆線條', '淡', '濃'], film: ['膠片強度', '弱', '強'] };
   function drawFx() {
     $q('#shrfx').innerHTML = FX.map(([k, n]) => `<button type="button" class="${S.fx === k ? 'on' : ''}" data-fx="${k}">${n}</button>`).join('');
-    const f = FXS[S.fx], sp = spOf(), changed = (f && sp !== 50) || !!S.lum;
+    const nMos = S.items.filter(i => i.sel && i.mask && i.mask.strokes.length).length, f = FXS[S.fx], sp = spOf(), changed = (f && sp !== 50) || !!S.lum;
     $q('#shrfxs').innerHTML = (f ? `<label class="shr-zoom">${f[0]}<input type="range" id="shrfxa" min="0" max="100" step="5" value="${sp}" aria-label="${f[0]}"><small>${f[1]}←→${f[2]}</small></label>` : '')
       + `<label class="shr-zoom">亮度<input type="range" id="shrfxl" min="-50" max="50" step="5" value="${S.lum || 0}" aria-label="亮度"><small>暗←→亮</small></label>`
-      + (changed ? `<button type="button" class="shr-link" id="shrfxr">恢復預設</button>` : '');
+      + `<div class="shr-mosrow"><button type="button" class="shr-chip${nMos ? ' on' : ''}" id="shrmos">🔲 手指打碼${nMos ? `（${nMos} 張有打碼）` : ''}</button>${changed ? `<button type="button" class="shr-link" id="shrfxr">恢復預設</button>` : ''}</div>`;
+  }
+  async function openMosaic() {
+    const list = selItems(); if (!list.length) { toast('先選照片'); return; }
+    let idx = 0, brush = 60, base = null, P = null, cur = null, raf = 0, it = null, mask = null;
+    const ov = document.createElement('div'); ov.className = 'shr-mos'; ov.setAttribute('role', 'dialog'); ov.setAttribute('aria-label', '手指打碼');
+    ov.innerHTML = `<div class="mos-top"><b>手指打碼</b><button type="button" class="btn main sm" data-m="done">完成</button></div><div class="mos-th" id="mosth"></div><div class="mos-stage"><canvas id="mosc"></canvas></div><p class="mos-hint">用手指在要遮住的地方塗抹</p><label class="shr-zoom">筆刷大小<input type="range" id="mosb" min="20" max="140" step="5" value="60" aria-label="筆刷大小"></label><label class="shr-zoom">格子大小<input type="range" id="mosg" min="20" max="120" step="5" value="50" aria-label="格子大小"><small>細←→粗</small></label><div class="mos-act"><button type="button" class="btn" data-m="undo">復原一筆</button><button type="button" class="btn" data-m="clear">清除這張</button></div>`;
+    document.body.appendChild(ov); document.documentElement.style.overflow = 'hidden';
+    const cv = ov.querySelector('#mosc'), cx = cv.getContext('2d'), q = sel => ov.querySelector(sel);
+    const draw = () => { raf = 0; if (!base) return; cx.clearRect(0, 0, cv.width, cv.height); if (mask.strokes.length) { if (!P || P.px !== mosPx(base, mask)) P = { px: mosPx(base, mask), c: pixBlocks(base, mosPx(base, mask)) }; cx.drawImage(mosaicApply(base, mask, P.c), 0, 0); } else cx.drawImage(base, 0, 0); };
+    const sched = () => { if (!raf) raf = requestAnimationFrame(draw); };
+    const thumbs = () => { q('#mosth').innerHTML = list.length > 1 ? list.map((x, i) => `<button type="button" class="shr-th${i === idx ? ' on' : ''}" data-mi="${i}" aria-label="第 ${i + 1} 張"><img src="${x.url}" alt="">${x.mask && x.mask.strokes.length ? '<em>碼</em>' : ''}</button>`).join('') : ''; };
+    async function load(i) {
+      idx = i; it = list[i]; if (!it.mask) it.mask = { bs: .05, strokes: [] }; mask = it.mask; P = null; base = null;
+      base = await fxImg(it, 1000, true); cv.width = base.width; cv.height = base.height; q('#mosg').value = Math.round(mask.bs * 1000); thumbs(); draw();
+    }
+    const pt = e => { const r = cv.getBoundingClientRect(); return [clamp((e.clientX - r.left) / r.width, 0, 1), clamp((e.clientY - r.top) / r.height, 0, 1)]; };
+    cv.addEventListener('pointerdown', e => { if (!mask) return; e.preventDefault(); try { cv.setPointerCapture(e.pointerId); } catch (er) { /* 沒關係 */ } cur = { r: brush / 1000, pts: [pt(e)] }; mask.strokes.push(cur); sched(); });
+    cv.addEventListener('pointermove', e => { if (!cur) return; const p = pt(e), l = cur.pts[cur.pts.length - 1]; if (Math.hypot(p[0] - l[0], p[1] - l[1]) > .004) { cur.pts.push(p); sched(); } });
+    const end = () => { cur = null; thumbs(); }; cv.addEventListener('pointerup', end); cv.addEventListener('pointercancel', end);
+    q('#mosb').addEventListener('input', e => { brush = +e.target.value; });
+    q('#mosg').addEventListener('input', e => { mask.bs = +e.target.value / 1000; sched(); });
+    ov.addEventListener('click', e => {
+      const t = e.target, th = t.closest('[data-mi]'); if (th) { load(+th.dataset.mi); return; }
+      const m = t.closest('[data-m]'); if (!m) return;
+      if (m.dataset.m === 'undo') { mask.strokes.pop(); sched(); thumbs(); }
+      else if (m.dataset.m === 'clear') { mask.strokes = []; sched(); thumbs(); }
+      else if (m.dataset.m === 'done') { cancelAnimationFrame(raf); ov.remove(); document.documentElement.style.overflow = ''; list.forEach(x => { if (x.mask && !x.mask.strokes.length) x.mask = null; }); drawFx(); fxChanged(); }
+    });
+    await load(0);
   }
   function fxChanged() { S.items.forEach(it => { for (const k of Object.keys(it.cache)) if (String(k).includes(':')) delete it.cache[k]; }); S.pick = null; schedule(30); }
   function drawStyles() {
@@ -1115,11 +1160,12 @@ export function mountShare(root, ctx = {}) {
   }
 
   // ----- 做圖 -----
-  async function fxImg(it, max) { // 套上照片效果（整張先處理一次，之後拖動、縮放都很順）
-    const base = await getImg(it, max), sp = spOf(), lum = S.lum || 0; if (S.fx === 'none' && !lum) return base;
-    const key = max + ':' + S.fx + ':' + sp + ':' + lum; if (it.cache[key]) return it.cache[key];
+  async function fxImg(it, max, noMask) { // 套上照片效果（整張先處理一次，之後拖動、縮放都很順）
+    const base = await getImg(it, max), sp = spOf(), lum = S.lum || 0, mk = !noMask && it.mask && it.mask.strokes.length ? it.mask : null; if (S.fx === 'none' && !lum && !mk) return base;
+    const key = max + ':' + S.fx + ':' + sp + ':' + lum + ':' + (mk ? 'm' : '') + (noMask ? 'n' : ''); if (it.cache[key]) return it.cache[key];
     let t = S.fx === 'none' ? base : toonize(base, base.width, base.height, S.fx, { fx: .5, fy: .5, zm: 1 }, sp);
     if (lum) t = lumAdj(t, lum);
+    if (mk) t = mosaicApply(t, mk);
     it.cache[key] = t; return t;
   }
   async function getImg(it, max) { if (it.cache[max]) return it.cache[max]; const c = await decode(it.blob, max); it.cache[max] = c; return c; }
@@ -1131,7 +1177,7 @@ export function mountShare(root, ctx = {}) {
     try {
       let blobs;
       if (S.style === 'grid') {
-        const img = await fxImg(used[0], S.fx === 'none' && !S.lum ? 3600 : 2400); if (my !== tok) return;
+        const img = await fxImg(used[0], S.fx === 'none' && !S.lum && !(used[0].mask && used[0].mask.strokes.length) ? 3600 : 2400); if (my !== tok) return;
         S.gimg = img; drawHint(); gridPreview();
         const { cols, rows } = dimsOf(S.cut), T = tileSize(S, img), M = newCanvas(cols * T, rows * T);
         drawGrid(M.getContext('2d'), img, S, M.width, M.height);
@@ -1184,7 +1230,7 @@ export function mountShare(root, ctx = {}) {
   async function saveWork(files, text) {
     const used = usedItems(); if (!used.length || !S.lastC) return false;
     const max = S.style === 'grid' ? 3000 : 1600, items = [];
-    for (const it of used) { const c = await getImg(it, max); items.push({ blob: await toBlob(c, .88), fx: it.fx, fy: it.fy, zm: it.zm }); }
+    for (const it of used) { const c = await getImg(it, max); items.push({ blob: await toBlob(c, .88), fx: it.fx, fy: it.fy, zm: it.zm, mask: it.mask && it.mask.strokes.length ? it.mask : null }); }
     const tw = 360, th = Math.round(tw * S.lastC.height / S.lastC.width), t = newCanvas(tw, th), tg = t.getContext('2d'); tg.fillStyle = '#fff'; tg.fillRect(0, 0, tw, th); tg.drawImage(S.lastC, 0, 0, tw, th);
     if (!S.workId) { S.workId = uid(); S.workAt = Date.now(); }
     await workPut({ id: S.workId, created: S.workAt, saved: Date.now(), style: S.style, layout: S.layout, fx: S.fx, fxs: S.fxs, lum: S.lum, white: S.white, pcs: S.pcs, cbg: S.cbg, shp: S.shp, wo: S.wo, cutc: S.cutc, cgs: S.cgs, cgr: S.cgr, cgx: S.cgx, cgy: S.cgy, cut: S.cut, fit: S.fit, zoom: S.zoom, cx: S.cx, cy: S.cy, cap: S.cap, ts: S.ts, dateOn: S.dateOn, type: S.type, text, items, files: files.map(f => f.slice(0, f.size, f.type || 'image/jpeg')), thumb: await toBlob(t, .82) });
@@ -1199,7 +1245,7 @@ export function mountShare(root, ctx = {}) {
   function loadWork(w) {
     tok++; urls.forEach(u => URL.revokeObjectURL(u)); urls.length = 0;
     const b = base();
-    Object.assign(S, b, { items: w.items.map((p, i) => ({ id: uid(), blob: p.blob, url: mkUrl(p.blob), sel: i + 1, cache: {}, fx: p.fx, fy: p.fy, zm: p.zm })), style: w.style, layout: w.layout, fx: w.fx != null ? w.fx : (w.style === 'cartoon' ? (w.toon && w.toon !== 'crayon' ? w.toon : 'comic') : 'none'), fxUser: true, fxs: w.fxs || {}, lum: w.lum || 0, white: w.white !== false, pcs: w.pcs, cbg: w.cbg, shp: w.shp || 'arch', wo: w.wo || 'v', cutc: w.cutc || '旅', cgs: w.cgs || 1, cgr: w.cgr || 0, cgx: w.cgx || 0, cgy: w.cgy || 0, cut: w.cut, fit: w.fit, zoom: w.zoom, cx: w.cx, cy: w.cy, cap: w.cap, ts: w.ts, dateOn: w.dateOn, type: w.type, workId: w.id, workAt: w.created });
+    Object.assign(S, b, { items: w.items.map((p, i) => ({ id: uid(), blob: p.blob, url: mkUrl(p.blob), sel: i + 1, cache: {}, fx: p.fx, fy: p.fy, zm: p.zm, mask: p.mask || null })), style: w.style, layout: w.layout, fx: w.fx != null ? w.fx : (w.style === 'cartoon' ? (w.toon && w.toon !== 'crayon' ? w.toon : 'comic') : 'none'), fxUser: true, fxs: w.fxs || {}, lum: w.lum || 0, white: w.white !== false, pcs: w.pcs, cbg: w.cbg, shp: w.shp || 'arch', wo: w.wo || 'v', cutc: w.cutc || '旅', cgs: w.cgs || 1, cgr: w.cgr || 0, cgx: w.cgx || 0, cgy: w.cgy || 0, cut: w.cut, fit: w.fit, zoom: w.zoom, cx: w.cx, cy: w.cy, cap: w.cap, ts: w.ts, dateOn: w.dateOn, type: w.type, workId: w.id, workAt: w.created });
     S.hist = [w.text || '']; S.hp = 0; tx.value = w.text || ''; resetWorkUi(); schedule(10);
     $q('#shrnew').hidden = false; setBack(true); closeWorks();
   }
@@ -1308,7 +1354,7 @@ export function mountShare(root, ctx = {}) {
     if (a) { S.fxs[S.fx] = +a.value; S.fxUser = true; drawFx(); fxChanged(); }
     if (l) { S.lum = +l.value; drawFx(); fxChanged(); }
   });
-  root.addEventListener('click', e => { if (e.target.closest('#shrfxr')) { delete S.fxs[S.fx]; S.lum = 0; drawFx(); fxChanged(); } });
+  root.addEventListener('click', e => { if (e.target.closest('#shrmos')) { openMosaic(); return; } if (e.target.closest('#shrfxr')) { delete S.fxs[S.fx]; S.lum = 0; drawFx(); fxChanged(); } });
   root.addEventListener('change', async e => {
     const inp = e.target.closest('.shr-th.add input'); if (!inp) return;
     const files = [...inp.files]; inp.value = ''; let skipped = 0;
