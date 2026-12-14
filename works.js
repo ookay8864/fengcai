@@ -1,4 +1,4 @@
-// 蜂采 作品集（works.js，v0.65.0）
+// 蜂采 作品集（works.js，v0.66.0）
 // 發朋友圈做好的圖，連同照片和設定一起存在這支手機的瀏覽器裡（IndexedDB：fc-works）。
 // 只存在這台裝置，不上雲端，也不在備份檔裡；清掉瀏覽器網站資料就會消失。
 const idb = () => new Promise((res, rej) => {
@@ -27,7 +27,7 @@ export async function workList() {
 export async function workAllRaw() { return (await run('readonly', s => s.getAll())) || []; }
 export async function workCountSince(ts) { return (await workAllRaw()).filter(w => (w.saved || w.created || 0) > ts).length; }
 
-// ----- 發朋友圈草稿（v0.65.0）：只存一份，離開再回來會恢復；另一個資料庫 fc-draft，不放進作品集、不進備份 -----
+// ----- 發朋友圈草稿（v0.66.0）：只存一份，離開再回來會恢復；另一個資料庫 fc-draft，不放進作品集、不進備份 -----
 const didb = () => new Promise((res, rej) => {
   const r = indexedDB.open('fc-draft', 1);
   r.onupgradeneeded = () => { r.result.createObjectStore('d', { keyPath: 'k' }); };

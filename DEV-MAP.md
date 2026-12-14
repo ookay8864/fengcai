@@ -13,7 +13,7 @@
 | 要改的事 | 讀這些 |
 |---|---|
 | 發朋友圈的圖（樣式、效果、文字、草稿） | `share.js`（大，先搜尋函式名）、`app.css` 最後面 |
-| 發朋友圈的「從記錄挑」「做短片」選擇畫面 | `pick.js`（小，整份讀）＋ `share.js` 搜尋 `v0.65.0` |
+| 發朋友圈的「從記錄挑」「做短片」選擇畫面 | `pick.js`（小，整份讀；月曆是 `calHTML`、`dayCounts`）＋ `share.js` 搜尋 `v0.65.0` |
 | 作品集（時間軸、疊牌、放大檢視） | `share.js` 搜尋 `drawWorks`、`works.js`（只管存取） |
 | 草稿（離開再回來） | `share.js` 搜尋 `draftSave`、`works.js` 最後面 |
 | 旅行一鍵短片 | `video.js`、`adult.js` 搜尋 `videoView` |
