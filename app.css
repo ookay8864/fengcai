@@ -2207,20 +2207,14 @@ html:has(body.adult){overflow-x:hidden;max-width:100%}
 .shr-vid .shr-lab,.pk-card .shr-lab{margin:8px 0 2px}
 .shr-vid .shr-seg,.pk-card .shr-seg{margin:0}
 
-/* v0.66.0 從記錄挑：月曆選日期 */
+/* v0.66.0 從記錄挑：月曆選日期（格子沿用其他頁面月曆的 cd2／rtd 樣式，放當天第一張照片） */
 .pk-cal{margin-top:4px}
 .pk-ch{display:flex;align-items:center;justify-content:space-between;margin-bottom:4px}
 .pk-ch b{font-size:14px}
 .pk-ch button{width:40px;height:36px;border:0;background:none;font-size:22px;color:var(--honey-deep);cursor:pointer}
-.pk-grid{display:grid;grid-template-columns:repeat(7,1fr);gap:2px}
-.pk-w{font-style:normal;text-align:center;font-size:11.5px;color:var(--ink-soft);padding:2px 0}
-.pk-d{position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;height:44px;padding:0;border:0;border-radius:10px;background:none;color:var(--ink-soft);opacity:.55;cursor:pointer;font-family:inherit}
-.pk-d span{font:700 14px/1.1 var(--font-num,inherit)}
-.pk-d small{font-size:10.5px;min-height:12px;color:var(--honey-deep)}
-.pk-d.has{opacity:1;color:var(--ink);background:var(--card)}
-.pk-d.has small::before{content:"";display:inline-block;width:5px;height:5px;margin-right:2px;border-radius:50%;background:var(--honey);vertical-align:1px}
-.pk-d.in{background:var(--honey-soft);opacity:1}
-.pk-d.edge{background:var(--honey);color:#fff}
-.pk-d.edge small{color:#fff}
-.pk-d.edge.has small::before{background:#fff}
-.pk-d.today span{text-decoration:underline}
+.pk-cal .cd2{z-index:0}
+.pk-cal .cd2.in::before{content:"";position:absolute;inset:2px 1px;border-radius:10px;background:var(--honey-soft);z-index:0}
+.pk-cal .cd2.edge::before{background:var(--honey)}
+.pk-cal .cd2.in.rph img{outline:2.5px solid var(--honey);outline-offset:-1px}
+.pk-cal .cd2.edge.rph img{outline-color:var(--honey-deep);outline-width:3px}
+.pk-cal .cd2.edge:not(.rph) .cn{color:#fff}

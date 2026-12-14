@@ -17,7 +17,8 @@ import { ROUTINE_ICONS, rIcon, ROUTINE_KINDS, ROUTINE_R, getRoutines, addRoutine
 import { themeOfKid, buddyList, buddySVG, buddyName, BUDDY_THEMES } from './buddies.js';
 import { kidHead, planMerge, applyMerge, findStrays, moveStrays, kidData, myStopsOn, copyToMine, addBees } from './kidsync.js';
 import { initCapsule, hiveView, createView, checkDue, capsuleDays, memHTML, fillMemThumbs, viewCapsule, openedCapsules, anniversaryToday, dismissAnniversary, yearWord } from './capsule.js';
-import { mountShare, destroyShare } from './share.js?v=0.66.0'; // v0.48.0 發朋友圈
+import { mountShare, destroyShare } from './share.js?v=0.67.0';
+import { collectPick } from './pick.js?v=0.67.0'; // v0.48.0 發朋友圈
 import { applySkin, mountSkinSettings } from './skin.js?v=0.50.0'; // v0.50.0 背景與質感
 applySkin();
 
@@ -880,10 +881,10 @@ function growthPick(list, n) {
   return [...stars, ...evenPick(rest, n - stars.length)].sort((p, q) => p.ts - q.ts);
 }
 const starCnt = list => new Set(list.filter(x => x.star).map(x => x.cid)).size;
-function growthSheet(r, cs, ph, y, m, prev) {
+function growthSheet(r, cs, ph, y, m, prev, full) {
   const N = ph.length, inMo = x => { const d = new Date(x.ts); return d.getFullYear() === y && d.getMonth() === m; };
   let a = ph.findIndex(inMo), b = N - 1 - ph.slice().reverse().findIndex(inMo), mode = 'month';
-  if (a < 0) { a = 0; b = N - 1; mode = 'own'; }
+  if (a < 0 || full) { a = 0; b = N - 1; mode = 'own'; }
   const md = t => { const d = new Date(t); return `${d.getMonth() + 1}/${d.getDate()}`; };
   // v0.44.0 音樂和影片長度：健身（例行）預設動感、孩子成長預設溫柔，各自記住；每張秒數跟音樂節拍走，可以用拉桿改
   const mkey = r.id || r.key || 'grow';
@@ -3021,7 +3022,16 @@ function tabSec() {
 // ---------- v0.48.0 發朋友圈（share.js）：底部分頁、旅行頁、打卡內頁、明信片頁用同一個畫面 ----------
 async function shareView() {
   view.innerHTML = `<h1 class="h1" style="margin:4px 0 6px">發朋友圈</h1><div id="shr"></div>`;
-  mountShare($('#shr'), { go: h => { location.hash = h; } });
+  mountShare($('#shr'), { go: h => { location.hash = h; }, rangeVideo: s => rangeVideo(s) });
+}
+// v0.67.0 發朋友圈「做短片」：日常、小孩、例行選好哪幾天後，用現有的紀錄短片面板（範圍、音樂、長度）
+async function rangeVideo(s) {
+  const r = await collectPick(s, true);
+  if (!r.photos.length) { toast('這段時間沒有照片'); return; }
+  const ph = r.photos.slice().sort((a, b) => a.ts - b.ts), rt = s.src === 'rt' ? getRoutines().find(x => x.id === s.rtId) : null;
+  const desc = rt || { name: s.src === 'kid' ? `${r.place || '孩子'}的日子` : '日常', e: s.src === 'kid' ? '🌱' : '📅', cnt: '記了幾次', key: 'range-' + s.src };
+  const d = new Date(ph[ph.length - 1].ts);
+  growthSheet(desc, r.csList, ph, d.getFullYear(), d.getMonth(), null, true);
 }
 async function openShareFor(kind, id) {
   const raw = ms => ms.filter(m => m.kind === 'photo' && m.by !== 'kid'); // 孩子的照片不放進來
@@ -3037,7 +3047,7 @@ async function openShareFor(kind, id) {
     photos = toPh(all); place = isDaily(t) ? '' : (t.name || ''); ts = cs.length ? cs[0].ts : Date.now();
   }
   openSheet(`<div id="shr"></div>`);
-  mountShare($('#shr'), { photos, place, ts, go: async h => { await closeSheet(); location.hash = h; } });
+  mountShare($('#shr'), { photos, place, ts, go: async h => { await closeSheet(); location.hash = h; }, rangeVideo: async s => { await closeSheet(); await rangeVideo(s); } });
 }
 async function settings() {
   const base = location.href.split('#')[0].split('?')[0].replace(/[^/]*$/, '');

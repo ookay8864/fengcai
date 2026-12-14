@@ -1,4 +1,4 @@
-// 蜂采 從記錄挑（pick.js，v0.66.0）
+// 蜂采 從記錄挑（pick.js，v0.67.0）
 // 發朋友圈用：先選來源（旅行／日常／小孩／例行），再選範圍（哪一趟，或哪幾天），拿到要用的照片。
 // 「做圖」和「做短片」共用這一份，畫面只有一套。
 // 所有畫面上的字都集中在下面的 TXT，之後做英文版只要換這一張表。
@@ -65,35 +65,38 @@ async function scan(sel) {
   return { cs: cs.sort((a, b) => a.ts - b.ts), place, pickMedia };
 }
 
-// 某個月每天有幾張照片：{ 'YYYY-MM-DD': n }
+// 某個月每天的照片：{ 'YYYY-MM-DD': { n, thumb } }（thumb 是當天第一張，月曆格子裡放小照片）
 export async function dayCounts(sel, y, m) {
   const { cs, pickMedia } = await scan({ ...sel, from: dkey(new Date(y, m, 1)), to: dkey(new Date(y, m + 1, 0)) });
   const o = {};
-  for (const c of cs) { let n = 0; for (const x of await store.listMedia(c.id)) if (x.kind === 'photo' && pickMedia(x)) n++; if (n) { const k = dkey(new Date(c.ts)); o[k] = (o[k] || 0) + n; } }
+  for (const c of cs) {
+    const k = dkey(new Date(c.ts));
+    for (const x of await store.listMedia(c.id)) if (x.kind === 'photo' && pickMedia(x)) { const e = o[k] || (o[k] = { n: 0, thumb: null }); e.n++; if (!e.thumb) e.thumb = x.thumb || x.blob; }
+  }
   return o;
 }
 
 // 依選擇取出照片（含影片數）。回傳 { photos:[{id,blob,thumb}], videos, place, ts, cs }
-export async function collectPick(sel) {
+export async function collectPick(sel, all = false) {
   const { cs, place, pickMedia } = await scan(sel);
   const photos = []; let videos = 0;
   for (const c of cs) for (const m of await store.listMedia(c.id)) {
     if (!pickMedia(m)) continue;
-    if (m.kind === 'photo') photos.push({ id: m.id, blob: m.blob, thumb: m.thumb, star: m.star, ts: m.ts || c.ts });
+    if (m.kind === 'photo') photos.push({ id: m.id, blob: m.blob, thumb: m.thumb, star: m.star, focus: m.focus, ts: m.ts || c.ts, cid: c.id });
     else if (m.kind === 'video') videos++;
   }
   photos.sort((p, q) => (q.star ? 1 : 0) - (p.star ? 1 : 0) || p.ts - q.ts);
-  return { photos: photos.slice(0, 30), videos, total: photos.length, place, ts: cs.length ? cs[0].ts : Date.now(), cs: cs.length };
+  return { photos: all ? photos : photos.slice(0, 30), videos, total: photos.length, place, ts: cs.length ? cs[0].ts : Date.now(), cs: cs.length, csList: cs };
 }
 
 // 畫出選擇畫面。opts：{ mode:'img'|'vid', onChange(sel, info) }，回傳 { sel(), destroy() }
 export function mountPicker(box, opts = {}) {
   const srcs = sourcesOn(), sel = { src: 'trip', tripId: null, rtId: null, kidId: '', rk: 'last7', pend: false, ...quickRange('last7') }, cal = { y: 0, m: 0 }, cache = {};
   { const e = new Date(); cal.y = e.getFullYear(); cal.m = e.getMonth(); }
-  let trips = [], token = 0, dead = false;
+  let trips = [], token = 0, dead = false, urls = [];
   const ckey = () => [sel.src, sel.kidId, sel.rtId, cal.y, cal.m].join('|');
   const days = () => Math.round((sod(sel.to) - sod(sel.from)) / DAY) + 1;
-  const needRange = () => sel.src === 'daily' || sel.src === 'kid' || (sel.src === 'rt' && opts.mode !== 'vid');
+  const needRange = () => sel.src === 'daily' || sel.src === 'kid' || sel.src === 'rt';
   async function count() {
     const my = ++token, el = box.querySelector('.pk-sum'); if (el) el.textContent = TXT.loading;
     let info = { ok: false, total: 0, videos: 0 };
@@ -105,13 +108,15 @@ export function mountPicker(box, opts = {}) {
     if (opts.onChange) opts.onChange({ ...sel }, info);
   }
   function calHTML() {
+    urls.forEach(u => URL.revokeObjectURL(u)); urls = [];
     const cn = cache[ckey()] || {}, first = new Date(cal.y, cal.m, 1).getDay(), n = new Date(cal.y, cal.m + 1, 0).getDate(), today = dkey(new Date());
-    let g = TXT.wk.map(w => `<i class="pk-w">${w}</i>`).join('') + '<b></b>'.repeat(first);
+    let g = '<span></span>'.repeat(first);
     for (let d = 1; d <= n; d++) {
-      const k = `${cal.y}-${pad(cal.m + 1)}-${pad(d)}`, c = cn[k] || 0, inr = k >= sel.from && k <= sel.to;
-      g += `<button type="button" class="pk-d${c ? ' has' : ''}${inr ? ' in' : ''}${k === sel.from || k === sel.to ? ' edge' : ''}${k === today ? ' today' : ''}" data-pd="${k}" aria-label="${cal.m + 1}月${d}日${c ? '，' + c + ' 張' : ''}"><span>${d}</span><small>${c || ''}</small></button>`;
+      const k = `${cal.y}-${pad(cal.m + 1)}-${pad(d)}`, e = cn[k], inr = k >= sel.from && k <= sel.to;
+      let img = ''; if (e && e.thumb) { const u = URL.createObjectURL(e.thumb); urls.push(u); img = `<img src="${u}" alt="">`; }
+      g += `<button type="button" class="cd2 rtd on${e ? ' rph' : ''}${inr ? ' in' : ''}${k === sel.from || k === sel.to ? ' edge' : ''}${k === today ? ' today' : ''}" data-pd="${k}" aria-label="${cal.m + 1}月${d}日${e ? '，' + e.n + ' 張' : ''}">${img}<span class="cn">${d}</span></button>`;
     }
-    return `<div class="pk-cal"><div class="pk-ch"><button type="button" data-pm="-1" aria-label="${TXT.prev}">‹</button><b>${cal.y} 年 ${cal.m + 1} 月</b><button type="button" data-pm="1" aria-label="${TXT.next}">›</button></div><div class="pk-grid">${g}</div></div>`;
+    return `<div class="pk-cal"><div class="pk-ch"><button type="button" data-pm="-1" aria-label="${TXT.prev}">‹</button><b>${cal.y} 年 ${cal.m + 1} 月</b><button type="button" data-pm="1" aria-label="${TXT.next}">›</button></div><div class="calgrid wk">${TXT.wk.map(w => `<span>${w}</span>`).join('')}</div><div class="calgrid c2">${g}</div></div>`;
   }
   function loadCal() {
     if (!needRange()) return; const k = ckey(); if (cache[k]) return;
@@ -153,5 +158,5 @@ export function mountPicker(box, opts = {}) {
   });
   draw();
   tripList().then(l => { if (dead) return; trips = l; if (!sel.tripId && l.length) sel.tripId = l[0].id; if (!sel.rtId && getRoutines().length) sel.rtId = getRoutines()[0].id; draw(); count(); }).catch(() => { draw(); });
-  return { sel: () => ({ ...sel }), destroy() { dead = true; } };
+  return { sel: () => ({ ...sel }), destroy() { dead = true; urls.forEach(u => URL.revokeObjectURL(u)); urls = []; } };
 }
