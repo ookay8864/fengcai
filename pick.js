@@ -1,4 +1,4 @@
-// 蜂采 從記錄挑（pick.js，v0.71.0）
+// 蜂采 從記錄挑（pick.js，v0.72.0）
 // 發朋友圈用：先選來源（旅行／日常／小孩／例行），再選範圍（哪一趟，或哪幾天），拿到要用的照片。
 // 「做圖」和「做短片」共用這一份，畫面只有一套。
 // 所有畫面上的字都集中在下面的 TXT，之後做英文版只要換這一張表。
@@ -196,7 +196,7 @@ export function mountPicker(box, opts = {}) {
       if (e.src === 'trip') { sel.tripId = e.tripId || sel.tripId; const i = trips.findIndex(t => t.id === sel.tripId); if (i >= 3) { sel.more = true; yOpen.add(new Date(trips[i].a).getFullYear()); } }
       if (e.src === 'rt') sel.rtId = e.rtId || sel.rtId;
       if (e.src === 'kid') sel.kidId = e.kidId || '';
-      if (e.from && e.to) { sel.from = dkey(new Date(e.from)); sel.to = dkey(new Date(e.to)); sel.rk = 'custom'; const d = new Date(e.to); cal.y = d.getFullYear(); cal.m = d.getMonth(); }
+      if (e.from && e.to) { const P = v => typeof v === 'string' ? new Date(v + 'T12:00:00') : new Date(v); sel.from = dkey(P(e.from)); sel.to = dkey(P(e.to)); sel.rk = 'custom'; const d = P(e.to); cal.y = d.getFullYear(); cal.m = d.getMonth(); }
       draw(); count();
     },
     destroy() { dead = true; urls.forEach(u => URL.revokeObjectURL(u)); urls = []; urls2.forEach(u => URL.revokeObjectURL(u)); urls2 = []; }

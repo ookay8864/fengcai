@@ -1,10 +1,10 @@
-// 蜂采 發朋友圈（share.js，v0.71.0）
+// 蜂采 發朋友圈（share.js，v0.72.0）
 // 選照片 → 選文案類型 → 選配圖樣式（分鏡拼貼／明信片／卡通可愛／九宮格切圖）→ 複製文案並存圖。
 // 圖都在手機上用 canvas 畫，照片不會上傳；文案是內建的句子庫，不連網。
 // 這個檔案獨立：打卡、地圖、孩子頁都不用它。入口在 adult.js（底部分頁、打卡內頁、旅行頁、明信片頁）。
 import { esc, toast, uid } from './ui.js';
-import { mountPicker, collectPick, vlogGet, vlogText, TXT as PKT } from './pick.js?v=0.71.0';
-import { workPut, workGet, workDel, workList, draftPut, draftGet, draftDel } from './works.js?v=0.71.0';
+import { mountPicker, collectPick, vlogGet, vlogText, TXT as PKT } from './pick.js?v=0.72.0';
+import { workPut, workGet, workDel, workList, draftPut, draftGet, draftDel } from './works.js?v=0.72.0';
 
 const W = 1080, H = 1440;
 const MT = { src:'照片來源', album:'手機相簿', mapHi:'✨ 旅行有打卡，才做得出「地圖短片」', mapLo:'手機相簿的照片會做成照片加音樂的短片', albumRe:'相簿的照片要重新選。', img: '做圖', vid: '做短片', fromRec: '從記錄', pickTitle: '從記錄挑', use: '用這些照片', vTrip: '做這趟的短片', vRange: '做短片', vRangeNote: '選好日子後，下一步可以挑範圍、音樂和長度。', none: '這段時間沒有照片', added: n => `加入 ${n} 張` }; // 新增畫面的字集中在這裡，之後做英文版換這張表
@@ -813,13 +813,13 @@ export function mountShare(root, ctx = {}) {
     <div class="shr-photos" id="shrph"></div>
     <p class="shr-hint" id="shrhint"></p>
     <p class="shr-note" id="shrpvn" hidden></p>
-    <div class="shr-date"><label class="shr-chip" id="shrdl">📅 <b id="shrdt"></b> ▾<input type="date" id="shrdi" aria-label="選日期"></label><button type="button" class="shr-chip" id="shrdoff"></button><button type="button" class="shr-chip" id="shrmos">🔲 手指打碼</button></div>
     <p class="shr-lab">照片效果</p>
     <div class="shr-seg" id="shrfx" role="group" aria-label="照片效果"></div>
     <div class="shr-fxs" id="shrfxs"></div>
     <p class="shr-lab">配圖樣式</p>
     <div class="shr-seg" id="shrst" role="group" aria-label="配圖樣式"></div>
     <div class="shr-opts" id="shropt"></div>
+    <div class="shr-date"><label class="shr-chip" id="shrdl">📅 <b id="shrdt"></b> ▾<input type="date" id="shrdi" aria-label="選日期"></label><button type="button" class="shr-chip" id="shrdoff"></button><button type="button" class="shr-chip" id="shrmos">🔲 手指打碼</button></div>
     <p class="shr-lab">圖上的字</p>
     <label class="shr-chk"><input type="checkbox" id="shrcapon" checked> 印在圖上：地點或自己的字</label>
     <input class="inp shr-pl" id="shrpl" placeholder="地點、心情、一句話都可以" maxlength="40" autocomplete="off">
@@ -1510,9 +1510,10 @@ export function mountShare(root, ctx = {}) {
 
   draftLoad();
 
-  // ----- v0.71.0 做圖／做短片、從記錄挑（來源與範圍的畫面在 pick.js）-----
+  // ----- v0.72.0 做圖／做短片、從記錄挑（來源與範圍的畫面在 pick.js）-----
   let pkImg = null, pkVid = null, pkVidSel = null;
   const goTo = h => { if (ctx.go) ctx.go(h); else location.hash = h; };
+  const vidMemo = s => { try { sessionStorage.setItem('fc-sharevid', JSON.stringify({ ...s, at: Date.now() })); } catch (e) { /* 沒關係 */ } };
   function drawVid() {
     const s = pkVidSel || {}, note = $q('#shrvnote'); let lab = MT.vRange, nt = MT.vRangeNote;
     if (s.src === 'trip') { lab = MT.vTrip; nt = ''; }
@@ -1532,6 +1533,8 @@ export function mountShare(root, ctx = {}) {
     if (m === 'vid') { drawVid(); vlogDraw(); }
     window.scrollTo?.(0, 0);
   }
+  // 從地圖短片頁按返回回來：回到做短片，並選好剛剛那一趟
+  try { const bk = JSON.parse(sessionStorage.getItem('fc-sharevid') || 'null'); sessionStorage.removeItem('fc-sharevid'); if (bk && bk.src && Date.now() - (bk.at || 0) < 30 * 60 * 1000) { modeSet('vid'); if (pkVid) pkVid.set(bk); } } catch (e) { /* 沒關係 */ }
   async function useSel(s) {
     const r = await collectPick(s);
     if (!r.photos.length) { toast(MT.none); return 0; }
@@ -1557,8 +1560,8 @@ export function mountShare(root, ctx = {}) {
     if (t.closest('#shrpkgo')) { if (pkImg && await useSel(pkImg.sel())) $q('#shrpkv').hidden = true; return; }
     if (t.closest('#shrvgo')) {
       const s = pkVidSel || (pkVid && pkVid.sel()) || {};
-      if (s.src === 'trip' && s.tripId) { goTo('video/' + s.tripId); return; }
-      if (ctx.rangeVideo) { await ctx.rangeVideo(s); return; }
+      if (s.src === 'trip' && s.tripId) { vidMemo(s); goTo('video/' + s.tripId + '?from=share'); return; }
+      if (ctx.rangeVideo) { vidMemo(s); await ctx.rangeVideo(s); return; }
       if (await useSel(s)) modeSet('img');
     }
   });

@@ -17,8 +17,8 @@ import { ROUTINE_ICONS, rIcon, ROUTINE_KINDS, ROUTINE_R, getRoutines, addRoutine
 import { themeOfKid, buddyList, buddySVG, buddyName, BUDDY_THEMES } from './buddies.js';
 import { kidHead, planMerge, applyMerge, findStrays, moveStrays, kidData, myStopsOn, copyToMine, addBees } from './kidsync.js';
 import { initCapsule, hiveView, createView, checkDue, capsuleDays, memHTML, fillMemThumbs, viewCapsule, openedCapsules, anniversaryToday, dismissAnniversary, yearWord } from './capsule.js';
-import { mountShare, destroyShare } from './share.js?v=0.71.0';
-import { collectPick, vlogAdd, TXT as PKT } from './pick.js?v=0.71.0'; // v0.48.0 發朋友圈
+import { mountShare, destroyShare } from './share.js?v=0.72.0';
+import { collectPick, vlogAdd, TXT as PKT } from './pick.js?v=0.72.0'; // v0.48.0 發朋友圈
 import { applySkin, mountSkinSettings } from './skin.js?v=0.50.0'; // v0.50.0 背景與質感
 applySkin();
 
@@ -67,7 +67,7 @@ async function route(keepScroll = false) {
     else if (r === 'rt') { if (isPinned(id)) await rtAlbum(id); else { dailyRt = id; location.replace('#daily'); return; } } // v0.37.0：例行在日常裡原地切換；v0.38.0：釘到底部的例行有自己的分頁
     else if (r === 'map') await mapView(id);
     else if (r === 'card') await cardView(id);
-    else if (r === 'video') await videoView(id);
+    else if (r === 'video') { const [vid, vq] = (id || '').split('?'); await videoView(vid, vq === 'from=share'); }
     else if (r === 'hive') await hiveView();
     else if (r === 'capsule') await createView(id);
     else await home();
@@ -382,6 +382,13 @@ function openSheet(html) { sb.innerHTML = html; sheet.classList.remove('ck', 'gs
 // 打卡面板：只佔畫面三分之二；點上面暗的地方、按 ✕、或往下拉都可以關掉
 function openCk(html) { openSheet(html); sheet.classList.add('ck'); nudgeArm = true; }
 let nudgeArm = false; // v0.39.0：打卡面板關掉（或打卡完成）後才提醒記成長，不和打卡面板重疊
+// 彈窗開著時，後面的頁面不要跟著滑（iPhone 的 overflow:hidden 擋不住）
+sheet.addEventListener('touchmove', e => {
+  const card = sheet.querySelector('.sheet-card'); let el = e.target;
+  if (e.target.closest && e.target.closest('input[type=range], textarea, .gs-film')) return;
+  while (el && el !== sheet) { if (el.scrollWidth > el.clientWidth + 1 && /(auto|scroll)/.test(getComputedStyle(el).overflowX)) return; el = el.parentElement; }
+  if (!card || !card.contains(e.target) || card.scrollHeight <= card.clientHeight + 1) e.preventDefault();
+}, { passive: false });
 sheet.addEventListener('click', e => { if (e.target === sheet && sheet.classList.contains('ck')) closeSheet(); });
 {
   let y0 = null;
@@ -898,7 +905,7 @@ function kidBuddies(cs, t0, t1) {
 function growthSheet(r, cs, ph, y, m, prev, full) {
   const N = ph.length, inMo = x => { const d = new Date(x.ts); return d.getFullYear() === y && d.getMonth() === m; };
   let a = ph.findIndex(inMo), b = N - 1 - ph.slice().reverse().findIndex(inMo), mode = 'month';
-  const ex = new Set(); // v0.71.0 點掉不想放的照片
+  const ex = new Set(); // v0.72.0 點掉不想放的照片
   let introT1 = '', introT2 = '', outroM = 'def', outroT = '', showDate = true;
   const kept = () => ph.slice(a, b + 1).filter(x => !ex.has(x));
   const isAlb = r.key === 'range-album', isKidV = r.key === 'range-kid';
@@ -1923,16 +1930,17 @@ function customEditor(existing) {
 // ---------- 一鍵短片 ----------
 let videoJob = null;
 window.addEventListener('hashchange', () => { if (videoJob && !location.hash.startsWith('#video/')) videoJob.cancel = true; });
-async function videoView(id) {
+async function videoView(id, fromShare) {
   const data = await collect(id);
+  const backH = fromShare ? '#share' : `#trip/${id}`, backT = fromShare ? '發朋友圈' : data ? data.trip.name : '';
   if (!data) { location.hash = 'trips'; return; }
   if (!canMakeVideo()) {
-    view.innerHTML = `<a class="back" href="#trip/${id}">${icon('back')}${esc(data.trip.name)}</a><h1 class="h1">一鍵生成短片</h1><p class="err">這個瀏覽器不支援在網頁裡錄製影片。請用 iPhone 的 Safari（iOS 16 以上）開啟。</p>`;
+    view.innerHTML = `<a class="back" href="${backH}">${icon('back')}${esc(backT)}</a><h1 class="h1">一鍵生成短片</h1><p class="err">這個瀏覽器不支援在網頁裡錄製影片。請用 iPhone 的 Safari（iOS 16 以上）開啟。</p>`;
     return;
   }
   const opt = { style: mapStyle(), title: data.trip.name, music: getSetting('videoMusic') || 'bright', musicFile: null, voices: true, clips: true };
   let result = null, resultUrl = null;
-  view.innerHTML = `<a class="back" href="#trip/${id}">${icon('back')}${esc(data.trip.name)}</a>
+  view.innerHTML = `<a class="back" href="${backH}">${icon('back')}${esc(backT)}</a>
     <h1 class="h1">一鍵生成短片</h1>
     <p class="muted">小蜜蜂沿著地圖飛過每一站，播放精選照片和錄音，最後以明信片收尾。9:16 直式，適合視頻號、限時動態和朋友圈。</p>
     <div id="vform">
@@ -3059,7 +3067,7 @@ async function shareView() {
   view.innerHTML = `<h1 class="h1 shr-h1">發朋友圈</h1><div id="shr"></div>`;
   mountShare($('#shr'), { go: h => { location.hash = h; }, rangeVideo: s => rangeVideo(s), albumVideo: f => albumVideo(f) });
 }
-// v0.71.0 發朋友圈「做短片」：日常、小孩、例行選好哪幾天後，用現有的紀錄短片面板（範圍、音樂、長度）
+// v0.72.0 發朋友圈「做短片」：日常、小孩、例行選好哪幾天後，用現有的紀錄短片面板（範圍、音樂、長度）
 // 手機相簿：選幾張照片，照拍攝時間排好，進同一個短片面板
 async function albumVideo(files) {
   const ph = files.map((f, i) => ({ id: 'alb' + i, blob: f, thumb: f, ts: f.lastModified || Date.now() })).sort((a, b) => a.ts - b.ts);

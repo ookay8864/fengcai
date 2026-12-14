@@ -67,3 +67,7 @@ Playwright chromium，390×844，`python3 -m http.server` 開資料夾；種資�
 
 ## v0.71.0
 - app.css 最後一段：`.shr-h1`（固定標題）、`.shr-h1 + #shr .shr-mode`（切換貼在標題列右邊，只在整頁版本，彈出版不套用）、`.shr-stick{top:46px}`、`#shrvgo` sticky bottom。
+
+
+## v0.72.0
+- 彈窗鎖背景：adult.js `sheet` 的 touchmove 攔截＋css overscroll-behavior。發朋友圈↔地圖短片：`#video/<id>?from=share`、sessionStorage `fc-sharevid`（30 分鐘內回來自動回到做短片並 `pkVid.set`）。
