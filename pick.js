@@ -1,4 +1,4 @@
-// 蜂采 從記錄挑（pick.js，v0.68.0）
+// 蜂采 從記錄挑（pick.js，v0.69.0）
 // 發朋友圈用：先選來源（旅行／日常／小孩／例行），再選範圍（哪一趟，或哪幾天），拿到要用的照片。
 // 「做圖」和「做短片」共用這一份，畫面只有一套。
 // 所有畫面上的字都集中在下面的 TXT，之後做英文版只要換這一張表。
@@ -8,7 +8,7 @@ import { getRoutines, routineOf } from './routines.js';
 import { esc } from './ui.js';
 
 export const TXT = {
-  from: '從哪裡挑', trip: '旅行', daily: '日常', kid: '小孩', rt: '例行',
+  from: '從哪裡挑', trip: '旅行', album: '相簿', daily: '日常', kid: '小孩', rt: '例行',
   whichTrip: '哪一趟', whichRt: '哪個例行', whichKid: '哪個孩子', whichDays: '哪幾天', allKids: '全部',
   today: '今天', last7: '最近 7 天', month: '這個月', wk: ['日', '一', '二', '三', '四', '五', '六'], prev: '上個月', next: '下個月',
   noTrip: '還沒有旅行。', noRt: '還沒有例行地點。', noKid: '還沒有加入孩子。',

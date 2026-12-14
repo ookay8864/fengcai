@@ -55,3 +55,7 @@ Playwright chromium，390×844，`python3 -m http.server` 開資料夾；種資�
 - pick.js：旅行最近 3 趟＋依年份、例行三欄、`vlogGet/vlogAdd/vlogText`（localStorage `fc-vlog`，最多 30 筆）、`mountPicker().set(entry)`。
 - adult.js `growthSheet`：`ex` 集合（點掉的照片）、片頭片尾欄位；growth.js 吃 `intro1/intro2/outro/outroText/dates`。
 - share.js：做短片頁最下面「做過的短片」。旅行一鍵影片（video.js）片頭片尾尚未改。
+
+
+## v0.69.0
+- share.js：做短片頁頂端「手機相簿｜從記錄」（`#shrvalb` 檔案輸入 → `ctx.albumVideo(files)`）。adult.js `albumVideo` 用 `growthSheet` 的 key `range-album`（隱藏次數、預設片尾＝無）。做過的短片紀錄 src='album' 點了只提示重選。

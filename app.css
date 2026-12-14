@@ -2242,3 +2242,8 @@ html:has(body.adult){overflow-x:hidden;max-width:100%}
 .gs-film i.ex::after{content:"✕";position:absolute;inset:0;display:flex;align-items:center;justify-content:center;color:#fff;font-size:30px;font-style:normal;text-shadow:0 0 6px #000}
 .gs-dt{display:flex;align-items:center;gap:8px;margin:6px 0;font-size:14px}
 .vdone-note{margin:8px 0 0;font-size:12.5px;color:var(--ink-soft);line-height:1.5}
+
+.shr-src{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:0 0 6px}
+.shr-srcb{display:flex;flex-direction:column;align-items:center;gap:2px;padding:10px 6px;border:1.5px solid var(--line);border-radius:12px;background:var(--card);color:var(--ink);font:inherit;font-size:13.5px;font-weight:700;cursor:pointer}
+.shr-srcb span{font-size:20px}
+.shr-srcb.on{border-color:var(--honey);background:var(--honey-soft)}
