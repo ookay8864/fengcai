@@ -17,7 +17,7 @@ import { ROUTINE_ICONS, rIcon, ROUTINE_KINDS, ROUTINE_R, getRoutines, addRoutine
 import { themeOfKid, buddyList, buddySVG, buddyName, BUDDY_THEMES } from './buddies.js';
 import { kidHead, planMerge, applyMerge, findStrays, moveStrays, kidData, myStopsOn, copyToMine, addBees } from './kidsync.js';
 import { initCapsule, hiveView, createView, checkDue, capsuleDays, memHTML, fillMemThumbs, viewCapsule, openedCapsules, anniversaryToday, dismissAnniversary, yearWord } from './capsule.js';
-import { mountShare, destroyShare } from './share.js?v=0.61.0'; // v0.48.0 發朋友圈
+import { mountShare, destroyShare } from './share.js?v=0.61.1'; // v0.48.0 發朋友圈
 import { applySkin, mountSkinSettings } from './skin.js?v=0.50.0'; // v0.50.0 背景與質感
 applySkin();
 
@@ -3052,14 +3052,37 @@ async function settings() {
   const chev = '<span class="st-ch">›</span>';
   // v0.43.0 設定頁整理：一行一行的列表；兩個選項＝開關；網址一行＋複製；細節收進面板
   view.innerHTML = `<a class="back" href="#">${icon('back')}回到打卡</a><h1 class="h1 st-title">設定</h1>
-    <p class="st-h">家人與吊飾</p>
+    <p class="st-h">資料與備份</p>
+    <div class="st-g">
+      <div class="st-r"><span class="st-ic">💾</span><span class="st-t">備份<small id="bkinfo">讀取中…</small></span>${usage ? `<span class="st-v">${usage}</span>` : ''}</div>
+      <div class="st-btns"><button class="btn main sm" id="expnew">${icon('check')}備份新增的</button><button class="btn sm" id="expall">完整備份</button></div>
+      <label class="st-r"><span class="st-ic">📂</span><span class="st-t">從備份還原<small>可以一次選好幾個檔案</small></span>${chev}<input type="file" id="imp" multiple hidden></label>
+      ${ck ? `<label class="st-r"><span class="st-ic">🍯</span><span class="st-t">加入孩子的打卡<small>孩子傳來的檔案，只會加進來，不會覆蓋</small></span>${chev}<input type="file" id="kimp" hidden></label>` : ''}
+      <button type="button" class="st-r" id="privrow"><span class="st-ic">🔒</span><span class="st-t">隱私與安全</span>${chev}</button>
+    </div>
+    <p class="st-note">備份時選「儲存到檔案」，放在 iCloud 雲碟的「蜂采備份」資料夾。發朋友圈的作品集也會一起備份。${persisted ? '這支手機已設定不自動清除蜂采的資料。' : ''}</p>
+    ${isStandalone() ? '' : '<p class="st-note">小提醒：直接用 Safari 開網頁的話，很久沒打開時瀏覽器可能清掉蜂采的資料。建議點 Safari 下方的分享鍵，選「加入主畫面」，以後從主畫面的圖示打開，會安全很多。</p>'}
+    <p class="st-h">家人</p>
     <div class="st-g">
       <label class="st-r"><span class="st-ic">🎫</span><span class="st-t">孩子打卡<small>孩子用吊飾蓋章、收集夥伴</small></span><input type="checkbox" class="st-sw" id="kidm" ${ck ? 'checked' : ''}></label>
       <label class="st-r"><span class="st-ic">🌱</span><span class="st-t">孩子成長<small>身高體重、成長相簿、每月提醒</small></span><input type="checkbox" class="st-sw" id="kgrow" ${growOn() ? 'checked' : ''}></label>
       ${ck || growOn() ? kids.map(k => `<div class="st-r"><button type="button" class="st-kid" data-kedit="${esc(k.id)}">${kAv(k)}<span class="st-t">${esc(k.name)}<small>${ck ? (k.age === 'big' ? '📱 用自己的手機' : '📱 和爸媽共用手機') : '改名字、顏色'} ›</small></span></button>${ck ? `<span class="st-v sm">自己的手機</span><input type="checkbox" class="st-sw" data-kown="${esc(k.id)}" aria-label="${esc(k.name)}用自己的手機" ${k.age === 'big' ? 'checked' : ''}>` : ''}</div>`).join('')
         + `<button type="button" class="st-r st-add" id="kadd" ${kids.length >= 3 ? 'disabled' : ''}><span class="st-ic">＋</span><span class="st-t">新增孩子</span><span class="st-v">最多 3 個</span></button>` : ''}
     </div>
-    ${ck && kids.some(k => k.age === 'big') ? '<p class="st-note">用自己手機的孩子：用他的手機碰吊飾（或打開網址），之後「加入主畫面」；打完卡用 AirDrop／微信傳回來，到下面「加入孩子的打卡」。</p>' : ''}
+    ${ck && kids.some(k => k.age === 'big') ? '<p class="st-note">用自己手機的孩子：用他的手機碰吊飾（或打開網址），之後「加入主畫面」；打完卡用 AirDrop／微信傳回來，到上面「資料與備份」裡的「加入孩子的打卡」。</p>' : ''}
+    <p class="st-h">例行地點</p>
+    <div class="st-g">
+      ${getRoutines().map(r => `<button type="button" class="st-r" data-rted="${r.id}"><span class="st-ic">${rIcon(r)}</span><span class="st-t">${esc(r.name)}<small>${[esc(cleanName(r.place || '')), rBody(r) ? '記錄身體數據' : ''].filter(Boolean).join('・')}</small></span><span class="st-v">本月 <b data-rtn="${r.id}">…</b> 次</span>${chev}</button>`).join('')}
+      ${getRoutines().length ? `<button type="button" class="st-r" id="rtall"><span class="st-ic">🔁</span><span class="st-t">看全部例行打卡</span>${chev}</button>` : ''}
+      <button type="button" class="st-r st-add" id="rtadd"><span class="st-ic">＋</span><span class="st-t">新增例行地點<small>健身房、補習班這類常去的地方</small></span></button>
+    </div>
+    <section id="skinsec"></section>
+    <section id="tabsec"></section>
+    <p class="st-h">地圖</p>
+    <div class="st-g">
+      <button type="button" class="st-r" id="amaprow"><span class="st-ic">🗺</span><span class="st-t">高德地圖<small>大陸的真實地圖和附近地點</small></span><span class="st-v ${getSetting('amapKey') ? 'ok' : ''}">${getSetting('amapKey') ? '已設定 ✓' : '未設定'}</span>${chev}</button>
+      <div class="st-r"><span class="st-ic">🎨</span><span class="st-t">地圖樣式</span>${styleSeg()}</div>
+    </div>
     <p class="st-h">吊飾網址<span>複製後用「NFC Tools」寫進吊飾</span></p>
     <div class="st-g">
       ${urlRow('<span class="st-ic">🐝</span>', '我', adultUrl)}
@@ -3072,29 +3095,6 @@ async function settings() {
       ${urlRow(`<span class="st-ic">${icon('pin')}</span>`, '求助貼紙', helpUrl)}
     </div>
     <p class="st-note">求助時會用真實定位產生簡訊草稿；蜂采不會自動傳送簡訊，也不會發出警報聲。大陸用高德地圖連結，台灣與海外用 Apple 地圖。</p>
-    <p class="st-h">例行地點</p>
-    <div class="st-g">
-      ${getRoutines().map(r => `<button type="button" class="st-r" data-rted="${r.id}"><span class="st-ic">${rIcon(r)}</span><span class="st-t">${esc(r.name)}<small>${[esc(cleanName(r.place || '')), rBody(r) ? '記錄身體數據' : ''].filter(Boolean).join('・')}</small></span><span class="st-v">本月 <b data-rtn="${r.id}">…</b> 次</span>${chev}</button>`).join('')}
-      ${getRoutines().length ? `<button type="button" class="st-r" id="rtall"><span class="st-ic">🔁</span><span class="st-t">看全部例行打卡</span>${chev}</button>` : ''}
-      <button type="button" class="st-r st-add" id="rtadd"><span class="st-ic">＋</span><span class="st-t">新增例行地點<small>健身房、補習班這類常去的地方</small></span></button>
-    </div>
-    <section id="tabsec"></section>
-    <section id="skinsec"></section>
-    <p class="st-h">地圖</p>
-    <div class="st-g">
-      <button type="button" class="st-r" id="amaprow"><span class="st-ic">🗺</span><span class="st-t">高德地圖<small>大陸的真實地圖和附近地點</small></span><span class="st-v ${getSetting('amapKey') ? 'ok' : ''}">${getSetting('amapKey') ? '已設定 ✓' : '未設定'}</span>${chev}</button>
-      <div class="st-r"><span class="st-ic">🎨</span><span class="st-t">地圖樣式</span>${styleSeg()}</div>
-    </div>
-    <p class="st-h">資料與備份</p>
-    <div class="st-g">
-      <div class="st-r"><span class="st-ic">💾</span><span class="st-t">備份<small id="bkinfo">讀取中…</small></span>${usage ? `<span class="st-v">${usage}</span>` : ''}</div>
-      <div class="st-btns"><button class="btn main sm" id="expnew">${icon('check')}備份新增的</button><button class="btn sm" id="expall">完整備份</button></div>
-      <label class="st-r"><span class="st-ic">📂</span><span class="st-t">從備份還原<small>可以一次選好幾個檔案</small></span>${chev}<input type="file" id="imp" multiple hidden></label>
-      ${ck ? `<label class="st-r"><span class="st-ic">🍯</span><span class="st-t">加入孩子的打卡<small>孩子傳來的檔案，只會加進來，不會覆蓋</small></span>${chev}<input type="file" id="kimp" hidden></label>` : ''}
-      <button type="button" class="st-r" id="privrow"><span class="st-ic">🔒</span><span class="st-t">隱私與安全</span>${chev}</button>
-    </div>
-    <p class="st-note">備份時選「儲存到檔案」，放在 iCloud 雲碟的「蜂采備份」資料夾。發朋友圈的作品集也會一起備份。${persisted ? '這支手機已設定不自動清除蜂采的資料。' : ''}</p>
-    ${isStandalone() ? '' : '<p class="st-note">小提醒：直接用 Safari 開網頁的話，很久沒打開時瀏覽器可能清掉蜂采的資料。建議點 Safari 下方的分享鍵，選「加入主畫面」，以後從主畫面的圖示打開，會安全很多。</p>'}
     <p class="st-h">進階</p>
     <div class="st-g">
       <label class="st-r"><span class="st-ic">🧪</span><span class="st-t">模擬模式<small>不用出門，用雲南的示範地點試玩打卡</small></span><input type="checkbox" class="st-sw" id="demo"></label>
