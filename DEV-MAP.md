@@ -59,3 +59,7 @@ Playwright chromium，390×844，`python3 -m http.server` 開資料夾；種資�
 
 ## v0.69.0
 - share.js：做短片頁頂端「手機相簿｜從記錄」（`#shrvalb` 檔案輸入 → `ctx.albumVideo(files)`）。adult.js `albumVideo` 用 `growthSheet` 的 key `range-album`（隱藏次數、預設片尾＝無）。做過的短片紀錄 src='album' 點了只提示重選。
+
+
+## v0.70.0
+- adult.js `kidBuddies(cs,t0,t1)` 取小夥伴；growth.js 吃 `info.buddies`（svg 或 emoji）、`outroText` 在預設片尾下方加一句。growthSheet 的 `<details class="gs-more">` 收納次要設定。

@@ -41,6 +41,22 @@ export async function makeGrowthVideo(photos, info, onProgress = () => {}, opt =
   const ensure = i => { if (i < photos.length && !cache[i]) { cache[i] = 'loading'; loadImg(photos[i].blob).then(im => { cache[i] = im; }).catch(() => { cache[i] = null; }); } };
   for (let i = 0; i < Math.min(4, photos.length); i++) { cache[i] = await loadImg(photos[i].blob); onProgress((i + 1) / 4 * 0.3); }
   let lastImg = null;
+  // v0.70.0 孩子片尾的小夥伴：像素角色轉成圖；有些主題是表情符號，直接用字畫
+  const buds = [];
+  for (const b of (info.buddies || []).slice(0, 6)) {
+    if (b.emoji) buds.push({ emoji: b.emoji, name: b.name });
+    else { try { const im = new Image(); im.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(b.svg.replace('<svg ', '<svg xmlns="http://www.w3.org/2000/svg" width="260" height="260" ')); await im.decode(); buds.push({ im, name: b.name }); } catch (e) { /* 這隻畫不出來就略過 */ } }
+  }
+  const drawBuds = y0 => {
+    if (!buds.length) return;
+    g.fillStyle = '#ccc'; g.font = font(700, 50); g.fillText('這段時間遇到的小夥伴', W / 2, y0);
+    const sz = 130, gap = 22, tw = buds.length * sz + (buds.length - 1) * gap, x0 = (W - tw) / 2;
+    buds.forEach((b, i) => {
+      const x = x0 + i * (sz + gap);
+      if (b.im) { g.imageSmoothingEnabled = false; g.drawImage(b.im, x, y0 + 50, sz, sz); g.imageSmoothingEnabled = true; }
+      else { g.font = font(700, 110); g.fillText(b.emoji, x + sz / 2, y0 + 50 + sz / 2); }
+    });
+  };
   // v0.44.0：每張秒數由面板的「影片長度」拉桿決定（opt.per）；沒給就用舊的自動算法
   const per = opt.per > 0 ? opt.per : photos.length > 20 ? 0.3 : photos.length > 8 ? 0.45 : 0.7;
   const introS = 3.0, outroS = info.outro === 'none' ? 1.8 : 4.5, total = introS + per * imgs.length + outroS;
@@ -79,6 +95,7 @@ export async function makeGrowthVideo(photos, info, onProgress = () => {}, opt =
     if (info.outro === 'none' || (info.outro === 'custom' && info.outroText)) {
       drawIcon(g, info, W / 2, H / 2 - 360, 150);
       if (info.outro === 'custom') { const ls = info.outroText.split('\n').map(x => x.trim()).filter(Boolean).slice(0, 3); g.fillStyle = '#fff'; g.font = font(900, 84); ls.forEach((x, i) => g.fillText(x, W / 2, H / 2 - 40 + (i - (ls.length - 1) / 2) * 130)); }
+      if (info.outro === 'custom') drawBuds(H / 2 + 330);
       g.fillStyle = '#888'; g.font = font(700, 44); g.fillText('蜂采 · 飛到哪，甜到哪', W / 2, H - 160);
       return;
     }
@@ -93,6 +110,9 @@ export async function makeGrowthVideo(photos, info, onProgress = () => {}, opt =
       g.fillText(d > 0 ? `比上個月多 ${d} 次 💪` : d < 0 ? `比上個月少 ${-d} 次，下個月加油！` : '和上個月一樣，保持下去！', W / 2, H / 2 + 270);
     }
     (info.extra || []).forEach((t, i) => { g.fillStyle = HONEY; g.font = font(800, 60); g.fillText(t, W / 2, H / 2 + 290 + i * 86 + (info.prev != null ? 90 : 0)); });
+    const ex0 = (info.extra || []).length * 86 + (info.prev != null ? 90 : 0);
+    if (info.outro !== 'custom' && info.outroText) { const ls = info.outroText.split('\n').map(x => x.trim()).filter(Boolean).slice(0, 2); g.fillStyle = '#fff'; g.font = font(800, 64); ls.forEach((x, i) => g.fillText(x, W / 2, H / 2 + 290 + ex0 + i * 86)); }
+    drawBuds(H / 2 + 330 + ex0 + (info.outroText ? 150 : 0));
     g.fillStyle = '#888'; g.font = font(700, 44); g.fillText('蜂采 · 飛到哪，甜到哪', W / 2, H - 160);
   };
   draw(0);
