@@ -1,9 +1,9 @@
-// 蜂采 發朋友圈（share.js，v0.56.0）
+// 蜂采 發朋友圈（share.js，v0.57.0）
 // 選照片 → 選文案類型 → 選配圖樣式（分鏡拼貼／明信片／卡通可愛／九宮格切圖）→ 複製文案並存圖。
 // 圖都在手機上用 canvas 畫，照片不會上傳；文案是內建的句子庫，不連網。
 // 這個檔案獨立：打卡、地圖、孩子頁都不用它。入口在 adult.js（底部分頁、打卡內頁、旅行頁、明信片頁）。
 import { esc, toast, uid } from './ui.js';
-import { workPut, workGet, workDel, workList } from './works.js?v=0.56.0';
+import { workPut, workGet, workDel, workList } from './works.js?v=0.57.0';
 
 const W = 1080, H = 1440;
 const STYLES = [['collage', '分鏡拼貼'], ['postcard', '明信片'], ['cartoon', '卡通可愛'], ['grid', '九宮格'], ['shape', '造型卡']];
@@ -774,7 +774,7 @@ export function mountShare(root, ctx = {}) {
   root.innerHTML = `<div class="shr">
     <div class="shr-rec"><button type="button" class="btn main sm" id="shrrecgo">✨ 幫我排一個</button><button type="button" class="shr-chip" id="shrfavadd">♡ 收藏這個樣式</button></div>
     <div class="shr-favs" id="shrfavs" hidden></div>
-    <div class="shr-bar"><button type="button" class="shr-link" id="shrbk" hidden>‹ 返回作品集</button><button type="button" class="shr-chip" id="shrnew" hidden>＋新作品</button><button type="button" class="shr-chip" id="shrwk">作品集<b id="shrwkn"></b></button></div>
+    <div class="shr-bar" id="shrbar"><button type="button" class="shr-chip" id="shrnew" hidden>＋新作品</button><button type="button" class="shr-chip shr-wkb" id="shrwk">作品集</button></div>
     <div class="shr-photos" id="shrph"></div>
     <p class="shr-hint" id="shrhint"></p>
     <input class="inp shr-pl" id="shrpl" placeholder="想寫在圖上的字（選填）：地點、心情、一句話都可以" maxlength="40" autocomplete="off">
@@ -796,6 +796,10 @@ export function mountShare(root, ctx = {}) {
   </div>
   <div class="wkp" id="shrwkv" hidden></div>`;
   const $q = s => root.querySelector(s);
+  const wkBtn = $q('#shrwk'), topBox = document.getElementById('shrtop'); if (topBox) topBox.appendChild(wkBtn);
+  let wkN = 0, wkBack = false;
+  const drawWkBtn = () => { wkBtn.className = 'shr-chip shr-wkb' + (wkBack ? ' back' : ''); wkBtn.textContent = wkBack ? '‹ 回作品集' : '作品集' + (wkN ? ' ' + wkN : ''); };
+  const setBack = v => { wkBack = v; drawWkBtn(); };
   const tx = $q('#shrtx'), pl = $q('#shrpl'), pv = $q('#shrpv');
   pl.value = S.cap;
   const pad2 = n => String(n).padStart(2, '0'), isoD = ts => { const d = new Date(ts); return `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())}`; };
@@ -850,37 +854,51 @@ export function mountShare(root, ctx = {}) {
     pn.textContent = tip; pn.hidden = !tip;
   }
   // ----- 推薦與我的最愛（v0.56.0） -----
+  // 每次按都換成「這個張數放得下」的另一種版面；照片效果不變
   const RECS = n => {
-    const P = (style, o = {}) => ({ style, ...o });
-    if (n <= 1) return [P('postcard', { pcs: 'gold' }), P('shape', { shp: 'arch' }), P('postcard', { pcs: 'hand' }), P('shape', { shp: 'cloud' }), P('cartoon', { cbg: 'stick' }), P('shape', { shp: 'long' }), P('postcard', { pcs: 'glass' }), P('shape', { shp: 'cut' })];
-    if (n === 2) return [P('postcard', { pcs: 'dual' }), P('shape', { shp: 'win', wo: 'v' }), P('collage'), P('shape', { shp: 'win', wo: 'h' }), P('postcard', { pcs: 'journal' })];
-    if (n === 3) return [P('collage'), P('cartoon', { cbg: 'cloud' }), P('postcard', { pcs: 'journal' }), P('shape', { shp: 'cut' }), P('postcard', { pcs: 'mag' })];
-    if (n === 4) return [P('shape', { shp: 'win' }), P('collage'), P('cartoon', { cbg: 'grass' }), P('postcard', { pcs: 'classic' }), P('postcard', { pcs: 'mag' })];
-    return [P('collage')];
+    const P = (style, o = {}) => ({ style, ...o }), a = [];
+    LAYS.filter(l => l[2](Math.min(n, 6))).forEach(l => a.push(P('collage', { layout: l[0] })));
+    PCS.forEach(([k]) => { if ((k === 'hand' || k === 'dual') && n > (k === 'hand' ? 1 : 2)) return; a.push(P('postcard', { pcs: k })); });
+    CBG.forEach(([k]) => a.push(P('cartoon', { cbg: k })));
+    if (n <= 1) { a.push(P('grid')); ['arch', 'cloud', 'long'].forEach(k => a.push(P('shape', { shp: k }))); }
+    if (n === 2) { a.push(P('shape', { shp: 'win', wo: 'v' }), P('shape', { shp: 'win', wo: 'h' })); }
+    if (n === 4 || n >= 5) a.push(P('shape', { shp: 'win' }));
+    a.push(P('shape', { shp: 'cut' }));
+    return a;
   };
-  const nameOf = p => [(STYLES.find(a => a[0] === p.style) || [, ''])[1], p.style === 'postcard' ? (PCS.find(a => a[0] === p.pcs) || [, ''])[1] : p.style === 'shape' ? (SHP.find(a => a[0] === p.shp) || [, ''])[1] : p.style === 'cartoon' ? (CBG.find(a => a[0] === p.cbg) || [, ''])[1] : '', p.fx && p.fx !== 'none' ? (FX.find(a => a[0] === p.fx) || [, ''])[1] : ''].filter(Boolean).join('・');
+  const nameOf = p => [(STYLES.find(a => a[0] === p.style) || [, ''])[1], p.style === 'collage' ? ((LAYS.find(a => a[0] === p.layout) || [, ''])[1]) : p.style === 'postcard' ? (PCS.find(a => a[0] === p.pcs) || [, ''])[1] : p.style === 'shape' ? (SHP.find(a => a[0] === p.shp) || [, ''])[1] : p.style === 'cartoon' ? (CBG.find(a => a[0] === p.cbg) || [, ''])[1] : '', p.fx && p.fx !== 'none' ? (FX.find(a => a[0] === p.fx) || [, ''])[1] : ''].filter(Boolean).join('・');
   const applyPreset = p => {
     const old = S.style; Object.assign(S, p); S.pick = null;
     if (p.fx != null) S.fxUser = true;
     else if (!S.fxUser) { if (S.style === 'cartoon' && S.fx === 'none') S.fx = 'comic'; else if (old === 'cartoon' && S.style !== 'cartoon' && S.fx === 'comic') S.fx = 'none'; }
     refreshAll(); schedule();
   };
-  let recI = -1, recN = 0;
+  let recBag = [], recN = -1, recLast = '';
   function recNext() {
-    const n = Math.max(1, Math.min(selItems().length, 9)), list = RECS(n);
-    if (recN !== n || recI < 0) { recN = n; recI = 0; } else recI = (recI + 1) % list.length;
-    applyPreset(list[recI]); $q('#shrrecgo').textContent = `✨ 換一個（${recI + 1}/${list.length}）`; toast(`${n} 張照片：${nameOf({ ...list[recI], pcs: list[recI].pcs || S.pcs, shp: list[recI].shp || S.shp, cbg: list[recI].cbg || S.cbg })}`);
+    const n = Math.max(1, Math.min(selItems().length, 9));
+    if (recN !== n || !recBag.length) { recN = n; recBag = shuffle(RECS(n)); if (recBag.length > 1 && recLast && JSON.stringify(recBag[recBag.length - 1]) === recLast) recBag.reverse(); }
+    let p = recBag.pop();
+    const key = JSON.stringify(p); if (key === recLast && recBag.length) { const q = recBag.pop(); recBag.unshift(p); p = q; }
+    recLast = JSON.stringify(p);
+    const full = { pcs: S.pcs, shp: S.shp, cbg: S.cbg, layout: S.layout, ...p };
+    applyPreset(p);
+    $q('#shrrecgo').textContent = '✨ 再換一個';
+    toast(`${n} 張照片：${nameOf(full)}`);
+    try { $q('#shrpv').scrollIntoView({ block: 'nearest', behavior: 'smooth' }); } catch (e) { /* 沒關係 */ }
   }
   const FAVK = 'fc-shrfav';
   const favGet = () => { try { const a = JSON.parse(localStorage.getItem(FAVK) || '[]'); return Array.isArray(a) ? a : []; } catch (e) { return []; } };
   const favSet = a => { try { localStorage.setItem(FAVK, JSON.stringify(a)); } catch (e) { /* 沒關係 */ } };
   function drawFavs() {
     const a = favGet(), box = $q('#shrfavs'); box.hidden = !a.length;
-    box.innerHTML = a.map(f => `<span class="shr-fav"><button type="button" data-fav="${esc(f.id)}">${esc(f.label)}</button><button type="button" class="x" data-favx="${esc(f.id)}" aria-label="刪除 ${esc(f.label)}">×</button></span>`).join('');
+    const cur = { style: S.style, pcs: S.pcs, cbg: S.cbg, shp: S.shp, wo: S.wo, fx: S.fx, white: S.white }, lb = nameOf(cur), on = a.some(f => f.label === lb && f.fx === cur.fx && f.white === cur.white && f.wo === cur.wo), fb = $q('#shrfavadd');
+    if (fb) { fb.textContent = on ? '♥ 已收藏（再按取消）' : '♡ 收藏這個樣式'; fb.classList.toggle('on', on); }
+    box.innerHTML = a.map(f => `<span class="shr-fav"><button type="button" data-fav="${esc(f.id)}">${esc(f.label)}</button><button type="button" class="xx" data-favx="${esc(f.id)}" aria-label="刪除 ${esc(f.label)}">×</button></span>`).join('');
   }
   function favAdd() {
     const p = { style: S.style, pcs: S.pcs, cbg: S.cbg, shp: S.shp, wo: S.wo, layout: S.layout, fx: S.fx, white: S.white }, label = nameOf(p), a = favGet();
-    if (a.some(f => f.label === label && f.fx === p.fx && f.white === p.white && f.wo === p.wo)) { toast('這個樣式已經收藏了'); return; }
+    const dup = a.find(f => f.label === label && f.fx === p.fx && f.white === p.white && f.wo === p.wo);
+    if (dup) { favSet(a.filter(f => f.id !== dup.id)); drawFavs(); toast(`已取消收藏：${label}`); return; }
     if (a.length >= 8) { toast('最多收藏 8 個，請先刪掉一個'); return; }
     a.push({ id: uid(), label, ...p }); favSet(a); drawFavs(); toast(`已收藏：${label}`);
   }
@@ -1141,7 +1159,7 @@ export function mountShare(root, ctx = {}) {
   let wkF = 'all', wkUrls = [], wkAct = null, wkDel = false;
   const edEl = () => $q('.shr'), wkEl = () => $q('#shrwkv');
   async function countWorks() {
-    try { const n = (await workList()).length; $q('#shrwkn').textContent = n ? ` ${n}` : ''; } catch (e) { /* 沒關係 */ }
+    try { const n = (await workList()).length; wkN = n; drawWkBtn(); } catch (e) { /* 沒關係 */ }
   }
   async function saveWork(files, text) {
     const used = usedItems(); if (!used.length || !S.lastC) return false;
@@ -1156,17 +1174,17 @@ export function mountShare(root, ctx = {}) {
   function newWork() {
     tok++; urls.forEach(u => URL.revokeObjectURL(u)); urls.length = 0;
     Object.assign(S, base()); seedItems(); tx.value = newLine(); resetWorkUi(); schedule(10);
-    $q('#shrnew').hidden = true; $q('#shrbk').hidden = true; closeWorks();
+    $q('#shrnew').hidden = true; setBack(false); closeWorks();
   }
   function loadWork(w) {
     tok++; urls.forEach(u => URL.revokeObjectURL(u)); urls.length = 0;
     const b = base();
     Object.assign(S, b, { items: w.items.map((p, i) => ({ id: uid(), blob: p.blob, url: mkUrl(p.blob), sel: i + 1, cache: {}, fx: p.fx, fy: p.fy, zm: p.zm })), style: w.style, layout: w.layout, fx: w.fx != null ? w.fx : (w.style === 'cartoon' ? (w.toon && w.toon !== 'crayon' ? w.toon : 'comic') : 'none'), fxUser: true, white: w.white !== false, pcs: w.pcs, cbg: w.cbg, shp: w.shp || 'arch', wo: w.wo || 'v', cutc: w.cutc || '旅', cgs: w.cgs || 1, cgr: w.cgr || 0, cgx: w.cgx || 0, cgy: w.cgy || 0, cut: w.cut, fit: w.fit, zoom: w.zoom, cx: w.cx, cy: w.cy, cap: w.cap, ts: w.ts, dateOn: w.dateOn, type: w.type, workId: w.id, workAt: w.created });
     S.hist = [w.text || '']; S.hp = 0; tx.value = w.text || ''; resetWorkUi(); schedule(10);
-    $q('#shrnew').hidden = false; $q('#shrbk').hidden = false; closeWorks();
+    $q('#shrnew').hidden = false; setBack(true); closeWorks();
   }
-  function closeWorks() { wkEl().hidden = true; edEl().hidden = false; wkUrls.forEach(u => URL.revokeObjectURL(u)); wkUrls = []; wkAct = null; wkDel = false; }
-  async function openWorks() { edEl().hidden = true; wkEl().hidden = false; window.scrollTo?.(0, 0); await drawWorks(); }
+  function closeWorks() { wkBtn.hidden = false; wkEl().hidden = true; edEl().hidden = false; wkUrls.forEach(u => URL.revokeObjectURL(u)); wkUrls = []; wkAct = null; wkDel = false; }
+  async function openWorks() { wkBtn.hidden = true; edEl().hidden = true; wkEl().hidden = false; window.scrollTo?.(0, 0); await drawWorks(); }
   async function drawWorks() {
     let list = []; try { list = await workList(); } catch (e) { toast('作品集讀不出來'); }
     wkUrls.forEach(u => URL.revokeObjectURL(u)); wkUrls = [];
@@ -1185,9 +1203,8 @@ export function mountShare(root, ctx = {}) {
     if (wkAct) { const su = URL.createObjectURL(wkAct.rec.thumb); wkUrls.push(su); h += `<div class="wk-sheet" data-wk="x"><div class="wk-sp"><img src="${su}" alt=""><div class="wk-sb"><button type="button" class="btn main" data-wk="edit">編輯</button><button type="button" class="btn" data-wk="dl">再下載</button><button type="button" class="btn wk-del${wkDel ? ' sure' : ''}" data-wk="del">${wkDel ? '再按一次，確定刪除' : '刪除'}</button><button type="button" class="shr-link" data-wk="close">關閉</button></div></div></div>`; }
     wkEl().innerHTML = h;
   }
-  $q('#shrwk').addEventListener('click', openWorks);
+  wkBtn.addEventListener('click', openWorks);
   $q('#shrnew').addEventListener('click', newWork);
-  $q('#shrbk').addEventListener('click', openWorks);
   wkEl().addEventListener('click', async e => {
     const t = e.target, wf = t.closest('[data-wf]');
     if (wf) { wkF = wf.dataset.wf; wkAct = null; await drawWorks(); return; }
@@ -1213,7 +1230,7 @@ export function mountShare(root, ctx = {}) {
     if (k === 'del') {
       if (!wkDel) { wkDel = true; await drawWorks(); return; }
       try { await workDel(w.id); } catch (er) { toast('刪除失敗'); return; }
-      if (S.workId === w.id) { S.workId = null; $q('#shrnew').hidden = true; $q('#shrbk').hidden = true; }
+      if (S.workId === w.id) { S.workId = null; $q('#shrnew').hidden = true; setBack(false); }
       wkAct = null; wkDel = false; await drawWorks(); countWorks(); toast('已刪除');
     }
   });

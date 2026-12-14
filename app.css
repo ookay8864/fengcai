@@ -2035,4 +2035,11 @@ html:has(body.adult){overflow-x:hidden;max-width:100%}
 .shr-favs[hidden]{display:none}
 .shr-fav{flex:0 0 auto;display:inline-flex;align-items:center;border:1px solid var(--line);border-radius:999px;background:var(--card);overflow:hidden}
 .shr-fav button{border:0;background:transparent;color:var(--ink);font:inherit;font-size:13px;padding:6px 6px 6px 12px;cursor:pointer}
-.shr-fav button.x{padding:6px 10px 6px 4px;color:var(--ink-soft)}
+.shr-fav button.xx{padding:6px 12px 6px 6px;font-size:18px;line-height:1;color:var(--ink-soft);min-width:34px}
+
+/* ---------- v0.57.0 ---------- */
+.shr-top{display:flex;align-items:center;justify-content:space-between;gap:8px;padding-right:52px;min-height:44px;margin-bottom:6px}
+.shr-top-r{display:flex;align-items:center;gap:6px}
+.shr-top .shr-chip{padding:6px 14px;font-size:13px;white-space:nowrap}
+.shr-wkb.back{background:var(--honey);border-color:var(--honey);color:#fff;font-weight:800}
+#shrfavadd.on{background:var(--honey-soft);border-color:var(--honey);font-weight:800}
