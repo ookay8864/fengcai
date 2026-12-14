@@ -1,9 +1,9 @@
-// 蜂采 發朋友圈（share.js，v0.63.0）
+// 蜂采 發朋友圈（share.js，v0.64.0）
 // 選照片 → 選文案類型 → 選配圖樣式（分鏡拼貼／明信片／卡通可愛／九宮格切圖）→ 複製文案並存圖。
 // 圖都在手機上用 canvas 畫，照片不會上傳；文案是內建的句子庫，不連網。
 // 這個檔案獨立：打卡、地圖、孩子頁都不用它。入口在 adult.js（底部分頁、打卡內頁、旅行頁、明信片頁）。
 import { esc, toast, uid } from './ui.js';
-import { workPut, workGet, workDel, workList, draftPut, draftGet, draftDel } from './works.js?v=0.63.0';
+import { workPut, workGet, workDel, workList, draftPut, draftGet, draftDel } from './works.js?v=0.64.0';
 
 const W = 1080, H = 1440;
 const STYLES = [['collage', '分鏡拼貼'], ['postcard', '明信片'], ['cartoon', '卡通可愛'], ['grid', '九宮格'], ['shape', '造型卡']];
@@ -801,11 +801,10 @@ export function mountShare(root, ctx = {}) {
 
   root.innerHTML = `<div class="shr">
     <div class="shr-stick" id="shrstick">
-      <div class="shr-rec"><button type="button" class="btn main sm" id="shrrecgo">✨ 幫我排</button><button type="button" class="shr-chip" id="shrrecbk" aria-label="回到上一個排法" hidden>↶</button><button type="button" class="shr-chip" id="shrfavadd">♡ 收藏</button><button type="button" class="shr-chip shr-wkb" id="shrwk">作品集</button></div>
+      <div class="shr-rec"><button type="button" class="btn main sm" id="shrnew" hidden>＋新作品</button><button type="button" class="btn main sm" id="shrrecgo">✨ 幫我排</button><button type="button" class="shr-chip" id="shrrecbk" aria-label="回到上一個排法" hidden>↶</button><button type="button" class="shr-chip" id="shrfavadd" aria-label="收藏這個樣式">♡</button><button type="button" class="shr-chip shr-wkb" id="shrwk">作品集</button></div>
       <div class="shr-pvw"><div class="shr-pv" id="shrpv"></div><button type="button" class="shr-zb" id="shrpvz" aria-pressed="false">放大</button></div>
     </div>
     <div class="shr-favs" id="shrfavs" hidden></div>
-    <div class="shr-bar" id="shrbar"><button type="button" class="shr-chip" id="shrnew" hidden>＋新作品</button></div>
     <p class="shr-draft" id="shrdraft" hidden><span id="shrdrt"></span><button type="button" class="shr-link" id="shrdrs">重新開始</button></p>
     <p class="shr-lab shr-cnt" id="shrcnt"></p>
     <div class="shr-photos" id="shrph"></div>
@@ -834,7 +833,7 @@ export function mountShare(root, ctx = {}) {
   const $q = s => root.querySelector(s);
   const wkBtn = $q('#shrwk'), topBox = document.getElementById('shrtop'); if (topBox) topBox.appendChild(wkBtn);
   let wkN = 0, wkBack = false;
-  const drawWkBtn = () => { wkBtn.className = 'shr-chip shr-wkb' + (wkBack ? ' back' : ''); wkBtn.textContent = wkBack ? '‹ 作品集' : '作品集' + (wkN ? ' ' + wkN : ''); };
+  const drawWkBtn = () => { wkBtn.className = 'shr-chip shr-wkb' + (wkBack ? ' back' : ''); wkBtn.innerHTML = wkBack ? '‹ 作品集' : '🖼 作品集' + (wkN ? ` <span class="n">${wkN}</span>` : ''); };
   const setBack = v => { wkBack = v; drawWkBtn(); };
   const tx = $q('#shrtx'), pl = $q('#shrpl'), pv = $q('#shrpv');
   pl.value = S.capIn;
@@ -938,7 +937,7 @@ export function mountShare(root, ctx = {}) {
   function drawFavs() {
     const a = favGet(), box = $q('#shrfavs'); box.hidden = !a.length;
     const cur = { style: S.style, pcs: S.pcs, cbg: S.cbg, shp: S.shp, wo: S.wo, fx: S.fx, white: S.white }, lb = nameOf(cur), on = a.some(f => f.label === lb && f.fx === cur.fx && f.white === cur.white && f.wo === cur.wo), fb = $q('#shrfavadd');
-    if (fb) { fb.textContent = on ? '♥ 已收藏' : '♡ 收藏'; fb.setAttribute('aria-label', on ? '已收藏這個樣式，再按一次取消' : '收藏這個樣式'); fb.classList.toggle('on', on); }
+    if (fb) { fb.textContent = on ? '♥' : '♡'; fb.setAttribute('aria-label', on ? '已收藏這個樣式，再按一次取消' : '收藏這個樣式'); fb.classList.toggle('on', on); }
     box.innerHTML = a.map(f => `<span class="shr-fav"><button type="button" data-fav="${esc(f.id)}">${esc(f.label)}</button><button type="button" class="xx" data-favx="${esc(f.id)}" aria-label="刪除 ${esc(f.label)}">×</button></span>`).join('');
   }
   function favAdd() {
@@ -1287,7 +1286,7 @@ export function mountShare(root, ctx = {}) {
     const months = new Map();
     shown.forEach(w => { const d = new Date(w.created), mk = `${d.getFullYear()} 年 ${d.getMonth() + 1} 月`, dk = `${pad2(d.getMonth() + 1)}.${pad2(d.getDate())}　週${WD[d.getDay()]}`; if (!months.has(mk)) months.set(mk, new Map()); const m = months.get(mk); if (!m.has(dk)) m.set(dk, []); m.get(dk).push(w); });
     const mkWkUrl = b => { const u = URL.createObjectURL(b); wkUrls.push(u); return u; };
-    const strip = w => { const d = new Date(w.created); return `<button type="button" class="wk-s" data-wid="${esc(w.id)}"><img src="${mkWkUrl(w.thumb)}" alt=""><span><b>${esc(WKN[w.style] || '')}</b><small>${pad2(d.getHours())}:${pad2(d.getMinutes())}${w.cap ? '　' + esc(w.cap) : ''}</small></span></button>`; };
+    const strip = w => `<button type="button" class="wk-big" data-wid="${esc(w.id)}"><img draggable="false" src="${mkWkUrl(w.thumb)}" alt="${esc(WKN[w.style] || '')}"></button>`;
     const card = (w, cl = '') => { const u = URL.createObjectURL(w.thumb); wkUrls.push(u); return `<button type="button" class="wk-c${cl ? ' ' + cl : ''}" data-wid="${esc(w.id)}"><img draggable="false" src="${u}" alt="${esc(WKN[w.style] || '')}${w.cap ? ' ' + esc(w.cap) : ''}"><small>${esc(WKN[w.style] || '')}${w.cap ? ' · ' + esc(w.cap) : ''}</small></button>`; };
     let h = `<div class="wk-top"><button type="button" class="shr-link" data-wk="back">‹ 返回</button><b>作品集 · ${list.length} 件</b><button type="button" class="shr-chip" data-wk="new">＋新作品</button></div>`
       + `<div class="shr-seg wk-f" role="group" aria-label="款式">${WKF.map(([k, n]) => `<button type="button" class="${wkF === k ? 'on' : ''}" data-wf="${k}">${n}</button>`).join('')}</div>`;
@@ -1314,7 +1313,7 @@ export function mountShare(root, ctx = {}) {
       h += `<div class="wk-view" data-wk="x"><div class="wk-vc"><button type="button" class="wk-x" data-wk="close" aria-label="關閉">×</button>`
         + `<div class="wk-stage"><button type="button" class="wk-nav l" data-wk="prev" aria-label="上一件"${ix > 0 ? '' : ' hidden'}>‹</button><img class="wk-vi${r.style === 'shape' && r.white === false ? ' alpha' : ''}" src="${su}" alt="" draggable="false"><button type="button" class="wk-nav r" data-wk="next" aria-label="下一件"${ix >= 0 && ix < n - 1 ? '' : ' hidden'}>›</button></div>`
         + `<p class="wk-meta">${ix >= 0 ? ix + 1 : 1} / ${n || 1}　${esc(WKN[r.style] || '')}　${d.getFullYear()}.${pad2(d.getMonth() + 1)}.${pad2(d.getDate())}</p>`
-        + `<div class="wk-btns"><button type="button" class="btn main" data-wk="edit">再編輯</button><button type="button" class="btn" data-wk="dl">再下載</button><button type="button" class="btn wk-del${wkDel ? ' sure' : ''}" data-wk="del">${wkDel ? '再按一次刪除' : '刪除'}</button></div></div></div>`;
+        + `<div class="wk-btns"><button type="button" class="btn wk-del${wkDel ? ' sure' : ''}" data-wk="del">${wkDel ? '再按一次刪除' : '刪除'}</button><button type="button" class="btn" data-wk="dl">再下載</button><button type="button" class="btn main" data-wk="edit">再編輯</button></div></div></div>`;
     }
     wkEl().innerHTML = h;
   }
