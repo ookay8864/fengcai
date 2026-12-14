@@ -1,13 +1,13 @@
-// 蜂采 發朋友圈（share.js，v0.70.0）
+// 蜂采 發朋友圈（share.js，v0.71.0）
 // 選照片 → 選文案類型 → 選配圖樣式（分鏡拼貼／明信片／卡通可愛／九宮格切圖）→ 複製文案並存圖。
 // 圖都在手機上用 canvas 畫，照片不會上傳；文案是內建的句子庫，不連網。
 // 這個檔案獨立：打卡、地圖、孩子頁都不用它。入口在 adult.js（底部分頁、打卡內頁、旅行頁、明信片頁）。
 import { esc, toast, uid } from './ui.js';
-import { mountPicker, collectPick, vlogGet, vlogText, TXT as PKT } from './pick.js?v=0.70.0';
-import { workPut, workGet, workDel, workList, draftPut, draftGet, draftDel } from './works.js?v=0.70.0';
+import { mountPicker, collectPick, vlogGet, vlogText, TXT as PKT } from './pick.js?v=0.71.0';
+import { workPut, workGet, workDel, workList, draftPut, draftGet, draftDel } from './works.js?v=0.71.0';
 
 const W = 1080, H = 1440;
-const MT = { src:'照片從哪裡來？', album:'手機相簿', mapNote:'🗺 旅行有打卡，才做得出有地圖的短片；手機相簿的照片會做成「照片＋音樂」的短片。', albumRe:'相簿的照片要重新選。', img: '做圖', vid: '做短片', fromRec: '從記錄', pickTitle: '從記錄挑', use: '用這些照片', vTrip: '做這趟的短片', vRange: '做短片', vRangeNote: '選好日子後，下一步可以挑範圍、音樂和長度。', none: '這段時間沒有照片', added: n => `加入 ${n} 張` }; // 新增畫面的字集中在這裡，之後做英文版換這張表
+const MT = { src:'照片來源', album:'手機相簿', mapHi:'✨ 旅行有打卡，才做得出「地圖短片」', mapLo:'手機相簿的照片會做成照片加音樂的短片', albumRe:'相簿的照片要重新選。', img: '做圖', vid: '做短片', fromRec: '從記錄', pickTitle: '從記錄挑', use: '用這些照片', vTrip: '做這趟的短片', vRange: '做短片', vRangeNote: '選好日子後，下一步可以挑範圍、音樂和長度。', none: '這段時間沒有照片', added: n => `加入 ${n} 張` }; // 新增畫面的字集中在這裡，之後做英文版換這張表
 const STYLES = [['collage', '分鏡拼貼'], ['postcard', '明信片'], ['cartoon', '卡通可愛'], ['grid', '九宮格'], ['shape', '造型卡']];
 const TYPES = [['daily', '日常'], ['poem', '詩句'], ['family', '親子'], ['funny', '俏皮']];
 const MAXSEL = 9;
@@ -805,7 +805,7 @@ export function mountShare(root, ctx = {}) {
     <div class="shr-mode" id="shrmode"><div class="shr-seg" role="group" aria-label="做什麼"><button type="button" data-md="img" class="on">${MT.img}</button><button type="button" data-md="vid">${MT.vid}</button></div></div>
     <div class="shr-stick" id="shrstick">
       <div class="shr-rec"><button type="button" class="btn main sm" id="shrnew" hidden>＋新作品</button><button type="button" class="btn main sm" id="shrrecgo">✨ 幫我排</button><button type="button" class="shr-chip" id="shrrecbk" aria-label="回到上一個排法" hidden>↶</button><button type="button" class="shr-chip" id="shrfavadd" aria-label="收藏這個樣式">♡ 收藏</button><button type="button" class="shr-chip shr-wkb" id="shrwk">作品集</button></div>
-      <div class="shr-pvw"><div class="shr-pv" id="shrpv"></div><button type="button" class="shr-zb" id="shrpvz" aria-pressed="false">放大</button></div>
+      <div class="shr-pvw"><div class="shr-pv" id="shrpv"></div><button type="button" class="shr-zb" id="shrpvz" aria-pressed="false" aria-label="放大預覽"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5L21 21M10.5 8v5M8 10.5h5"/></svg></button></div>
     </div>
     <div class="shr-favs" id="shrfavs" hidden></div>
     <p class="shr-draft" id="shrdraft" hidden><span id="shrdrt"></span><button type="button" class="shr-link" id="shrdrs">重新開始</button></p>
@@ -831,7 +831,7 @@ export function mountShare(root, ctx = {}) {
     <div class="shr-foot"><button type="button" class="btn main shr-go" id="shrgo"></button></div>
     <p class="shr-note" id="shrnote"></p>
     <div id="shrone"></div>
-    <div class="shr-vid" id="shrvid" hidden><p class="shr-lab">${MT.src}</p><div class="shr-src"><label class="shr-srcb"><span>📱</span>${MT.album}<input type="file" accept="image/*" multiple hidden id="shrvalb"></label><div class="shr-srcb on"><span>🗓</span>${MT.fromRec}</div></div><p class="shr-note">${MT.mapNote}</p><div id="shrvpk"></div><p class="shr-note" id="shrvnote" hidden></p><button type="button" class="btn main" id="shrvgo"></button><div class="vl" id="shrvlog" hidden></div></div>
+    <div class="shr-vid" id="shrvid" hidden><div class="shr-srcrow"><span class="shr-lab">${MT.src}</span><div class="shr-src"><label class="shr-srcb"><span>📱</span>${MT.album}<input type="file" accept="image/*" multiple hidden id="shrvalb"></label><div class="shr-srcb on"><span>🗓</span>${MT.fromRec}</div></div></div><p class="shr-map"><b>${MT.mapHi}</b><small>${MT.mapLo}</small></p><div id="shrvpk"></div><p class="shr-note" id="shrvnote" hidden></p><button type="button" class="btn main" id="shrvgo"></button><div class="vl" id="shrvlog" hidden></div></div>
   </div>
   <div class="wkp" id="shrwkv" hidden></div>
   <div class="pk-ov" id="shrpkv" hidden><div class="pk-card"><div class="pk-h"><b>${MT.pickTitle}</b><button type="button" class="pk-x" id="shrpkx" aria-label="關閉">×</button></div><div id="shrpkb"></div><button type="button" class="btn main" id="shrpkgo">${MT.use}</button></div></div>`;
@@ -1469,7 +1469,8 @@ export function mountShare(root, ctx = {}) {
   $q('#shrcapon').addEventListener('change', e => { S.capOn = e.target.checked; capSync(); });
   $q('#shrtxon').addEventListener('change', e => { S.txOn = e.target.checked; capSync(); });
   $q('#shrtxcp').addEventListener('change', e => { S.txCp = e.target.checked; });
-  const pvz = $q('#shrpvz'); pvz.addEventListener('click', () => { const big = !$q('#shrstick').classList.contains('big'); $q('#shrstick').classList.toggle('big', big); pvz.textContent = big ? '縮小' : '放大'; pvz.setAttribute('aria-pressed', big ? 'true' : 'false'); });
+  const ZIN = '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5L21 21M10.5 8v5M8 10.5h5"/></svg>', ZOUT = '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5L21 21M8 10.5h5"/></svg>';
+  const pvz = $q('#shrpvz'); pvz.addEventListener('click', () => { const big = !$q('#shrstick').classList.contains('big'); $q('#shrstick').classList.toggle('big', big); pvz.innerHTML = big ? ZOUT : ZIN; pvz.setAttribute('aria-label', big ? '縮小預覽' : '放大預覽'); pvz.setAttribute('aria-pressed', big ? 'true' : 'false'); });
 
   tx.value = newLine(); capSync(false); $q('#shrcapon').checked = true; refreshAll(); showEmpty(); schedule(10);
 
@@ -1509,7 +1510,7 @@ export function mountShare(root, ctx = {}) {
 
   draftLoad();
 
-  // ----- v0.70.0 做圖／做短片、從記錄挑（來源與範圍的畫面在 pick.js）-----
+  // ----- v0.71.0 做圖／做短片、從記錄挑（來源與範圍的畫面在 pick.js）-----
   let pkImg = null, pkVid = null, pkVidSel = null;
   const goTo = h => { if (ctx.go) ctx.go(h); else location.hash = h; };
   function drawVid() {

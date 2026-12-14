@@ -2266,3 +2266,23 @@ html:has(body.adult){overflow-x:hidden;max-width:100%}
 .shr-stick .shr-rec > .shr-chip.on{background:var(--honey-soft);border-color:var(--honey);color:var(--honey-deep)}
 .shr-pvw .shr-zb{top:auto;bottom:6px;right:6px}
 .shr-pv .shr-empty{padding:20px 0}
+
+/* v0.71.0 發朋友圈：標題和切換同一行並固定、按鈕列、預覽放大鏡、做短片來源一行 */
+.shr-h1{position:sticky;top:0;z-index:8;height:46px;margin:0!important;display:flex;align-items:center;background:var(--bg,#fffdf7)}
+.shr-h1 + #shr .shr-mode{position:sticky;top:0;z-index:9;margin-top:-46px;height:46px;width:176px;margin-left:auto;padding:0;box-sizing:content-box;display:flex;align-items:center;background:none}
+.shr-h1 + #shr .shr-mode .shr-seg{width:100%}
+.shr-h1 + #shr .shr-stick{top:46px}
+.shr-stick{--pvh:36vh}
+.shr-stick.big{--pvh:62vh}
+.shr-stick .shr-rec > .btn:not(.main-fill),.shr-stick .shr-rec > .shr-chip:not(#shrrecbk):not(#shrwk){flex:0 0 auto;padding:0 14px}
+.shr-stick .shr-rec > #shrwk{flex:1 1 0}
+.shr-pvw .shr-zb{display:flex;align-items:center;justify-content:center;width:34px;height:34px;padding:0;border-radius:50%}
+.shr-srcrow{display:flex;align-items:center;gap:10px;margin:6px 0 4px}
+.shr-srcrow .shr-lab{margin:0;flex:0 0 auto}
+.shr-srcrow .shr-src{flex:1;margin:0;gap:6px;max-width:260px;margin-left:auto}
+.shr-srcb{flex-direction:row;justify-content:center;gap:6px;padding:0 8px;height:38px;font-size:13px;border-radius:999px}
+.shr-srcb span{font-size:16px}
+.shr-map{margin:2px 0 6px;display:flex;flex-direction:column;gap:2px}
+.shr-map b{font-size:14px;color:var(--honey-deep)}
+.shr-map small{font-size:12px;color:var(--ink-soft)}
+.shr-vid #shrvgo{position:sticky;bottom:76px;z-index:5;width:100%;box-shadow:0 0 0 6px var(--bg,#fffdf7)}

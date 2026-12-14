@@ -63,3 +63,7 @@ Playwright chromium，390×844，`python3 -m http.server` 開資料夾；種資�
 
 ## v0.70.0
 - adult.js `kidBuddies(cs,t0,t1)` 取小夥伴；growth.js 吃 `info.buddies`（svg 或 emoji）、`outroText` 在預設片尾下方加一句。growthSheet 的 `<details class="gs-more">` 收納次要設定。
+
+
+## v0.71.0
+- app.css 最後一段：`.shr-h1`（固定標題）、`.shr-h1 + #shr .shr-mode`（切換貼在標題列右邊，只在整頁版本，彈出版不套用）、`.shr-stick{top:46px}`、`#shrvgo` sticky bottom。
