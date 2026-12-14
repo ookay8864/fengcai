@@ -2060,3 +2060,23 @@ html:has(body.adult){overflow-x:hidden;max-width:100%}
 .mos-stage canvas{max-width:100%;max-height:100%;touch-action:none;display:block}
 .mos-hint{margin:0;text-align:center;font-size:13px;color:var(--ink-soft)}
 .mos-act{display:flex;gap:8px}.mos-act .btn{flex:1}
+
+/* ---------- v0.60.0 固定預覽、圖上的字 ---------- */
+.shr-stick{position:sticky;top:0;z-index:6;background:var(--bg,#fffdf7);margin:-4px -2px 0;padding:4px 2px 8px;box-shadow:0 8px 10px -9px rgba(60,40,10,.4);--pvh:44vh;display:flex;flex-direction:column;gap:6px}
+.shr-stick.big{--pvh:64vh}
+.shr-stick .shr-rec{flex-wrap:nowrap;justify-content:flex-start}
+.shr-stick .shr-rec .shr-chip,.shr-stick .shr-rec .btn{white-space:nowrap;padding:7px 12px;font-size:13px}
+.shr-stick #shrpvz{margin-left:auto}
+.shr-pv{background:none;padding:0;min-height:0;border-radius:0}
+.shr-pv canvas{width:auto;height:auto;max-width:100%;max-height:var(--pvh,44vh);border-radius:6px}
+.shr-pv .shr-empty{padding:34px 0;text-align:center;width:100%;background:var(--honey-soft);border-radius:14px}
+.shr-bar:not(:has(.shr-chip:not([hidden]))){display:none}
+.shr-date{flex-wrap:wrap}
+.shr-date .shr-chip{padding:6px 11px;white-space:nowrap}
+.shr-date .shr-chip.on{background:var(--honey-soft);border-color:var(--honey);font-weight:800}
+.shr-two{display:flex;flex-wrap:wrap;gap:4px 18px}
+.shr-two .shr-chk,.shr-lab + .shr-chk{margin:0}
+.shr-pl.dim{opacity:.45}
+.shr-top{padding-right:46px}
+.sheet-card:has(#shrstick){padding-top:0}
+.sheet-card .shr-top{padding-top:22px}
