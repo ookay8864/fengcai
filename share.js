@@ -1,15 +1,15 @@
-// 蜂采 發朋友圈（share.js，v0.61.1）
+// 蜂采 發朋友圈（share.js，v0.62.0）
 // 選照片 → 選文案類型 → 選配圖樣式（分鏡拼貼／明信片／卡通可愛／九宮格切圖）→ 複製文案並存圖。
 // 圖都在手機上用 canvas 畫，照片不會上傳；文案是內建的句子庫，不連網。
 // 這個檔案獨立：打卡、地圖、孩子頁都不用它。入口在 adult.js（底部分頁、打卡內頁、旅行頁、明信片頁）。
 import { esc, toast, uid } from './ui.js';
-import { workPut, workGet, workDel, workList } from './works.js?v=0.61.1';
+import { workPut, workGet, workDel, workList } from './works.js?v=0.62.0';
 
 const W = 1080, H = 1440;
 const STYLES = [['collage', '分鏡拼貼'], ['postcard', '明信片'], ['cartoon', '卡通可愛'], ['grid', '九宮格'], ['shape', '造型卡']];
 const TYPES = [['daily', '日常'], ['poem', '詩句'], ['family', '親子'], ['funny', '俏皮']];
 const MAXSEL = 9;
-const FX = [['none', '原圖'], ['comic', '漫畫描邊'], ['pixel', '像素方塊'], ['sketch', '鉛筆素描'], ['film', '復古膠片']];
+const FX = [['none', '原圖'], ['film', '復古膠片'], ['sketch', '鉛筆素描'], ['comic', '漫畫描邊'], ['pixel', '像素方塊']];
 const PCS = [['classic', '經典郵戳'], ['journal', '手帳貼紙'], ['mag', '雜誌留白'], ['gold', '暗夜金線'], ['glass', '透明玻璃'], ['hand', '手寫字卡'], ['dual', '雙版卡']];
 const CBG = [['pink', '粉紅圓點'], ['cloud', '天空雲朵'], ['grass', '草地'], ['geo', '幾何色塊'], ['stick', '火柴人'], ['night', '星河夜空']];
 const USED = { collage: 6, postcard: 4, cartoon: 4, grid: 1 };
@@ -805,6 +805,7 @@ export function mountShare(root, ctx = {}) {
     </div>
     <div class="shr-favs" id="shrfavs" hidden></div>
     <div class="shr-bar" id="shrbar"><button type="button" class="shr-chip" id="shrnew" hidden>＋新作品</button></div>
+    <p class="shr-lab shr-cnt" id="shrcnt"></p>
     <div class="shr-photos" id="shrph"></div>
     <p class="shr-hint" id="shrhint"></p>
     <p class="shr-note" id="shrpvn" hidden></p>
@@ -875,7 +876,8 @@ export function mountShare(root, ctx = {}) {
   }
   // ----- 照片列 -----
   function drawPhotos() {
-    $q('#shrph').innerHTML = S.items.map(it => `<button type="button" class="shr-th${it.sel ? ' on' : ''}${it.sel > usedCount() ? ' dim' : ''}" data-id="${esc(it.id)}" aria-label="${it.sel ? '取消選這張' : '選這張照片'}" aria-pressed="${it.sel ? 'true' : 'false'}"><img src="${it.url}" alt="">${it.sel ? `<em>${it.sel}</em>` : ''}</button>`).join('')
+    { const ns = selItems().length, c = $q('#shrcnt'); if (c) { c.textContent = `照片　已選 ${ns}／${MAXSEL}${ns >= MAXSEL ? '　已滿，點縮圖上的 × 刪掉一張才能再加' : ''}`; c.classList.toggle('full', ns >= MAXSEL); } }
+    $q('#shrph').innerHTML = S.items.map(it => `<button type="button" class="shr-th${it.sel ? ' on' : ''}${it.sel > usedCount() ? ' dim' : ''}" data-id="${esc(it.id)}" aria-label="${it.sel ? '取消選這張' : '選這張照片'}" aria-pressed="${it.sel ? 'true' : 'false'}"><img src="${it.url}" alt="">${it.sel ? `<em>${it.sel}</em>` : ''}<span class="shr-rm" data-rm="${esc(it.id)}" role="button" aria-label="刪掉這張照片">×</span></button>`).join('')
       + `<label class="shr-th add" aria-label="從相簿加照片"><span>＋</span><small>相簿</small><input type="file" accept="image/*" multiple hidden></label>`;
   }
   function drawHint() {
@@ -1240,7 +1242,7 @@ export function mountShare(root, ctx = {}) {
   const WKF = [['all', '全部'], ['collage', '拼貼'], ['postcard', '明信片'], ['cartoon', '卡通'], ['grid', '九宮格'], ['shape', '造型卡']];
   const WKN = { collage: '分鏡拼貼', postcard: '明信片', cartoon: '卡通可愛', grid: '九宮格', shape: '造型卡' };
   const WD = '日一二三四五六';
-  let wkF = 'all', wkUrls = [], wkAct = null, wkDel = false, wkShown = [];
+  let wkF = 'all', wkUrls = [], wkAct = null, wkDel = false, wkShown = [], wkOpen = new Set(), wkMulti = [];
   const edEl = () => $q('.shr'), wkEl = () => $q('#shrwkv');
   async function countWorks() {
     try { const n = (await workList()).length; wkN = n; drawWkBtn(); } catch (e) { /* 沒關係 */ }
@@ -1276,13 +1278,27 @@ export function mountShare(root, ctx = {}) {
     const shown = wkF === 'all' ? list : list.filter(w => w.style === wkF); wkShown = shown.map(w => w.id);
     const months = new Map();
     shown.forEach(w => { const d = new Date(w.created), mk = `${d.getFullYear()} 年 ${d.getMonth() + 1} 月`, dk = `${pad2(d.getMonth() + 1)}.${pad2(d.getDate())}　週${WD[d.getDay()]}`; if (!months.has(mk)) months.set(mk, new Map()); const m = months.get(mk); if (!m.has(dk)) m.set(dk, []); m.get(dk).push(w); });
+    const mkWkUrl = b => { const u = URL.createObjectURL(b); wkUrls.push(u); return u; };
+    const strip = w => { const d = new Date(w.created); return `<button type="button" class="wk-s" data-wid="${esc(w.id)}"><img src="${mkWkUrl(w.thumb)}" alt=""><span><b>${esc(WKN[w.style] || '')}</b><small>${pad2(d.getHours())}:${pad2(d.getMinutes())}${w.cap ? '　' + esc(w.cap) : ''}</small></span></button>`; };
     const card = w => { const u = URL.createObjectURL(w.thumb); wkUrls.push(u); return `<button type="button" class="wk-c" data-wid="${esc(w.id)}"><img src="${u}" alt="${esc(WKN[w.style] || '')}${w.cap ? ' ' + esc(w.cap) : ''}"><small>${esc(WKN[w.style] || '')}${w.cap ? ' · ' + esc(w.cap) : ''}</small></button>`; };
     let h = `<div class="wk-top"><button type="button" class="shr-link" data-wk="back">‹ 返回</button><b>作品集 · ${list.length} 件</b><button type="button" class="shr-chip" data-wk="new">＋新作品</button></div>`
       + `<div class="shr-seg wk-f" role="group" aria-label="款式">${WKF.map(([k, n]) => `<button type="button" class="${wkF === k ? 'on' : ''}" data-wf="${k}">${n}</button>`).join('')}</div>`;
+    const multi = []; months.forEach((days, mk) => days.forEach((ws, dk) => { if (ws.length > 1) multi.push(mk + dk); }));
+    if (multi.length) { const allOpen = multi.every(k => wkOpen.has(k)); h += `<div class="wk-all"><button type="button" class="shr-chip" data-wk="all">${allOpen ? '全部收起 ▴' : '全部展開 ▾'}</button></div>`; wkMulti = multi; }
     if (!shown.length) h += `<p class="shr-empty">${list.length ? '這個款式還沒有作品' : '還沒有作品。做好圖、按「複製文案並存圖」，就會自動收進來。'}</p>`;
     months.forEach((days, mk) => {
       h += `<h3 class="wk-mo">${mk}</h3>`;
-      days.forEach((ws, dk) => { h += `<div class="wk-day"><div class="wk-dh">${dk}</div><div class="wk-g">${ws.map(card).join('')}</div></div>`; });
+      h += '<div class="wk-tl">';
+      days.forEach((ws, dk) => {
+        const key = mk + dk, dd = new Date(ws[0].created), open = wkOpen.has(key), nn = ws.length;
+        const date = `<div class="wk-dt"><b>${dd.getDate()}</b><span>週${WD[dd.getDay()]}</span></div>`;
+        let body;
+        if (nn === 1) body = `<div class="wk-body"><div class="wk-one">${card(ws[0])}</div></div>`;
+        else if (!open) body = `<div class="wk-body wk-fold"><div class="wk-st">${card(ws[0])}${ws.slice(1, 3).map((w, i) => `<img class="wk-bk b${i + 1}" src="${mkWkUrl(w.thumb)}" alt="">`).join('')}</div><div class="wk-side"><b>${nn} 件</b><button type="button" class="shr-chip" data-wday="${esc(key)}">展開 ▾</button></div></div>`;
+        else body = `<div class="wk-body"><div class="wk-oh"><b>${nn} 件</b><button type="button" class="shr-chip" data-wday="${esc(key)}">收起 ▴</button></div>${ws.map(strip).join('')}</div>`;
+        h += `<div class="wk-row">${date}${body}</div>`;
+      });
+      h += '</div>';
     });
     if (wkAct) {
       const r = wkAct.rec, big = r.style !== 'grid' && r.files && r.files[0] ? r.files[0] : r.thumb, su = URL.createObjectURL(big); wkUrls.push(su);
@@ -1307,6 +1323,9 @@ export function mountShare(root, ctx = {}) {
   wkEl().addEventListener('click', async e => {
     const t = e.target, wf = t.closest('[data-wf]');
     if (wf) { wkF = wf.dataset.wf; wkAct = null; await drawWorks(); return; }
+    const wd = t.closest('[data-wday]');
+    if (wd) { const k = wd.dataset.wday; if (wkOpen.has(k)) wkOpen.delete(k); else wkOpen.add(k); await drawWorks(); return; }
+    if (t.closest('[data-wk="all"]')) { if (wkMulti.every(k => wkOpen.has(k))) wkMulti.forEach(k => wkOpen.delete(k)); else wkMulti.forEach(k => wkOpen.add(k)); await drawWorks(); return; }
     const c = t.closest('[data-wid]');
     if (c) {
       let w = null; try { w = await workGet(c.dataset.wid); } catch (er) { /* 下面處理 */ }
@@ -1339,6 +1358,13 @@ export function mountShare(root, ctx = {}) {
   // ----- 事件 -----
   root.addEventListener('click', async e => {
     const t = e.target;
+    const rm = t.closest('[data-rm]');
+    if (rm) {
+      const k = S.items.findIndex(i => i.id === rm.dataset.rm); if (k < 0) return;
+      const o = S.items[k].sel; S.items.splice(k, 1);
+      if (o) S.items.forEach(i => { if (i.sel > o) i.sel--; });
+      S.pick = null; S.cx = .5; S.cy = .5; S.zoom = 1; drawPhotos(); drawHint(); drawOpts(); drawGo(); schedule(); return;
+    }
     const th = t.closest('.shr-th[data-id]');
     if (th) {
       const it = S.items.find(i => i.id === th.dataset.id); if (!it) return;

@@ -2113,3 +2113,34 @@ html:has(body.adult){overflow-x:hidden;max-width:100%}
 .wk-btns .wk-del.sure{background:#fde7e4;border-color:#e0675b;color:#b53a2d}
 .shr-foot{bottom:72px}
 .sheet-card .shr-foot{bottom:0}
+
+/* v0.62.0 照片張數、× 移除、作品集折疊時間軸 */
+.shr-cnt{margin:6px 0 -2px}
+.shr-cnt.full{color:var(--honey-deep)}
+.shr-rm{position:absolute;left:0;top:0;width:24px;height:24px;border-radius:0 0 10px 0;background:rgba(40,28,10,.55);color:#fff;font:700 15px/22px system-ui,sans-serif;text-align:center}
+.mos-th .shr-rm{display:none}
+.wk-all{display:flex;justify-content:flex-end;margin:8px 0 0}
+.wk-tl{margin-top:6px}
+.wk-row{position:relative;display:flex;gap:10px;align-items:flex-start;padding-bottom:14px}
+.wk-row::before{content:"";position:absolute;left:21px;top:52px;bottom:-4px;width:2px;border-radius:2px;background:var(--honey-soft)}
+.wk-dt{width:44px;flex-shrink:0;text-align:center;padding:4px 0 0}
+.wk-dt b{display:block;font:800 22px/1.05 var(--font-num);color:var(--ink)}
+.wk-dt span{font-size:11.5px;color:var(--ink-soft)}
+.wk-body{flex:1;min-width:0}
+.wk-one{width:52%}
+.wk-one .wk-c,.wk-st .wk-c{width:100%}
+.wk-fold{display:flex;align-items:center;gap:6px}
+.wk-st{position:relative;width:52%;flex:0 0 52%}
+.wk-st .wk-c{position:relative;z-index:3;box-shadow:0 2px 8px rgba(60,30,0,.18)}
+.wk-bk{position:absolute;left:0;top:0;width:100%;aspect-ratio:3/4;object-fit:cover;border-radius:12px;border:1px solid var(--line);background:var(--card);transform-origin:bottom left;pointer-events:none}
+.wk-bk.b1{z-index:2;transform:translate(9px,-4px) rotate(5deg)}
+.wk-bk.b2{z-index:1;transform:translate(17px,-8px) rotate(10deg)}
+.wk-side{flex:1;min-width:0;display:flex;flex-direction:column;align-items:flex-start;gap:8px;padding-left:22px}
+.wk-side b,.wk-oh b{font-size:14px}
+.wk-oh{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:2px 0 8px}
+.wk-s{display:flex;align-items:center;gap:10px;width:100%;margin:0 0 8px;padding:6px;border:1px solid var(--line);border-radius:12px;background:var(--card);color:var(--ink);text-align:left;cursor:pointer}
+.wk-s img{flex:0 0 64px;width:64px;aspect-ratio:3/4;object-fit:cover;border-radius:8px;display:block}
+.wk-s span{flex:1;min-width:0;display:flex;flex-direction:column;gap:3px}
+.wk-s b{font-size:14px}
+.wk-s small{font-size:12px;color:var(--ink-soft);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.wk-top{padding-right:50px}
