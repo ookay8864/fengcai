@@ -2043,3 +2043,9 @@ html:has(body.adult){overflow-x:hidden;max-width:100%}
 .shr-top .shr-chip{padding:6px 14px;font-size:13px;white-space:nowrap}
 .shr-wkb.back{background:var(--honey);border-color:var(--honey);color:#fff;font-weight:800}
 #shrfavadd.on{background:var(--honey-soft);border-color:var(--honey);font-weight:800}
+
+/* ---------- v0.58.0 照片效果滑桿 ---------- */
+.shr-fxs{display:flex;flex-direction:column;gap:2px;margin:6px 0 0}
+.shr-fxs .shr-zoom{display:grid;grid-template-columns:4.6em minmax(0,1fr) auto;align-items:center}
+.shr-fxs .shr-zoom small{font-size:11px;color:var(--ink-soft);white-space:nowrap}
+.shr-fxs .shr-link{align-self:flex-end}

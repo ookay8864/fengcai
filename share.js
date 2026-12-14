@@ -1,9 +1,9 @@
-// 蜂采 發朋友圈（share.js，v0.57.0）
+// 蜂采 發朋友圈（share.js，v0.58.0）
 // 選照片 → 選文案類型 → 選配圖樣式（分鏡拼貼／明信片／卡通可愛／九宮格切圖）→ 複製文案並存圖。
 // 圖都在手機上用 canvas 畫，照片不會上傳；文案是內建的句子庫，不連網。
 // 這個檔案獨立：打卡、地圖、孩子頁都不用它。入口在 adult.js（底部分頁、打卡內頁、旅行頁、明信片頁）。
 import { esc, toast, uid } from './ui.js';
-import { workPut, workGet, workDel, workList } from './works.js?v=0.57.0';
+import { workPut, workGet, workDel, workList } from './works.js?v=0.58.0';
 
 const W = 1080, H = 1440;
 const STYLES = [['collage', '分鏡拼貼'], ['postcard', '明信片'], ['cartoon', '卡通可愛'], ['grid', '九宮格'], ['shape', '造型卡']];
@@ -253,10 +253,10 @@ function sharpen(cv, amt) { // 反銳化：原圖加上（原圖－模糊圖）�
   for (let i = 0; i < d.length; i += 4) for (let k = 0; k < 3; k++) d[i + k] = clamp(d[i + k] + (d[i + k] - b[i + k]) * amt, 0, 255);
   a.putImageData(ia, 0, 0); return cv;
 }
-function toonize(src, w, h, mode, f) {
+function toonize(src, w, h, mode, f, sp = 50) { // sp：這個效果的強弱，0～100，50 是原本的樣子
   const base = newCanvas(w, h); cover(base.getContext('2d'), src, 0, 0, w, h, 0, f);
   if (mode === 'pixel') { // 小方塊：保留臉和輪廓，顏色略減，格線只淡淡一層
-    const bs = Math.max(5, Math.round(Math.min(w, h) / 64)), sw = Math.max(8, Math.round(w / bs)), sh = Math.max(8, Math.round(h / bs));
+    const bs = Math.max(3, Math.round(Math.min(w, h) / 64 * Math.pow(2, (sp - 50) / 40))), sw = Math.max(8, Math.round(w / bs)), sh = Math.max(8, Math.round(h / bs));
     sharpen(base, 1.2); const s = shrink(base, sw, sh); poster(s, 9, 1.55, 0);
     const o = newCanvas(w, h), ox = o.getContext('2d'); ox.imageSmoothingEnabled = false; ox.drawImage(s, 0, 0, w, h);
     if (false) { ox.strokeStyle = 'rgba(255,255,255,.07)'; ox.lineWidth = 1;
@@ -268,18 +268,20 @@ function toonize(src, w, h, mode, f) {
     const o = base.getContext('2d'), A = o.getImageData(0, 0, w, h), O = new Uint8ClampedArray(A.data), n = w * h, inv = newCanvas(w, h), ix = inv.getContext('2d'), I = ix.createImageData(w, h);
     for (let i = 0; i < n; i++) { const g = .3 * O[i * 4] + .59 * O[i * 4 + 1] + .11 * O[i * 4 + 2]; A.data[i * 4] = A.data[i * 4 + 1] = A.data[i * 4 + 2] = g; I.data[i * 4] = I.data[i * 4 + 1] = I.data[i * 4 + 2] = 255 - g; I.data[i * 4 + 3] = 255; A.data[i * 4 + 3] = 255; }
     ix.putImageData(I, 0, 0); const bl = smooth(inv, w, h, Math.max(3, Math.round(Math.min(w, h) / 200))).getContext('2d').getImageData(0, 0, w, h).data;
-    for (let i = 0; i < n; i++) { const g = A.data[i * 4]; let l = Math.min(255, g * 255 / Math.max(1, 255 - bl[i * 4])); l = Math.pow(l / 255, 1.8); const lu = .3 * O[i * 4] + .59 * O[i * 4 + 1] + .11 * O[i * 4 + 2]; for (let k = 0; k < 3; k++) A.data[i * 4 + k] = Math.min(255, l * Math.min(255, (lu * .35 + O[i * 4 + k] * .65) * 1.05 + 22)); }
+    for (let i = 0; i < n; i++) { const g = A.data[i * 4]; let l = Math.min(255, g * 255 / Math.max(1, 255 - bl[i * 4])); l = Math.pow(l / 255, 1.8 * Math.pow(2, (sp - 50) / 30)); const lu = .3 * O[i * 4] + .59 * O[i * 4 + 1] + .11 * O[i * 4 + 2]; for (let k = 0; k < 3; k++) A.data[i * 4 + k] = Math.min(255, l * Math.min(255, (lu * .35 + O[i * 4 + k] * .65) * 1.05 + 22)); }
     o.putImageData(A, 0, 0); o.fillStyle = 'rgba(255,250,235,.12)'; o.fillRect(0, 0, w, h); return base;
   }
   if (mode === 'film') { // 復古膠片：暖色、褪色黑、顆粒、暗角、一點漏光，畫面保持清楚
-    const o = base.getContext('2d'), I = o.getImageData(0, 0, w, h), d = I.data; let sd = 3; const rnd = () => (sd = (sd * 9301 + 49297) % 233280) / 233280;
+    const o = base.getContext('2d'), I = o.getImageData(0, 0, w, h), d = I.data; let sd = 3; const ft = sp / 50; const rnd = () => (sd = (sd * 9301 + 49297) % 233280) / 233280;
     for (let i = 0; i < d.length; i += 4) {
-      let r = d[i] * 1.06 + 10, g = d[i + 1] + 6, b = d[i + 2] * .86 + 12; r = (r - 128) * .92 + 136; g = (g - 128) * .92 + 134; b = (b - 128) * .92 + 128;
-      const nz = (rnd() - .5) * 26; d[i] = clamp(r + nz, 0, 255); d[i + 1] = clamp(g + nz, 0, 255); d[i + 2] = clamp(b + nz, 0, 255);
+      const r0 = d[i], g0 = d[i + 1], b0 = d[i + 2];
+      let r = r0 * 1.06 + 10, g = g0 + 6, b = b0 * .86 + 12; r = (r - 128) * .92 + 136; g = (g - 128) * .92 + 134; b = (b - 128) * .92 + 128;
+      r = r0 + (r - r0) * ft; g = g0 + (g - g0) * ft; b = b0 + (b - b0) * ft;
+      const nz = (rnd() - .5) * 26 * ft; d[i] = clamp(r + nz, 0, 255); d[i + 1] = clamp(g + nz, 0, 255); d[i + 2] = clamp(b + nz, 0, 255);
     }
     o.putImageData(I, 0, 0);
-    let v = o.createRadialGradient(w / 2, h / 2, Math.min(w, h) * .3, w / 2, h / 2, Math.max(w, h) * .72); v.addColorStop(0, 'rgba(0,0,0,0)'); v.addColorStop(1, 'rgba(40,20,0,.45)'); o.fillStyle = v; o.fillRect(0, 0, w, h);
-    o.save(); o.globalCompositeOperation = 'screen'; const l = o.createLinearGradient(0, 0, w * .5, 0); l.addColorStop(0, 'rgba(255,120,40,.5)'); l.addColorStop(1, 'rgba(255,120,40,0)'); o.fillStyle = l; o.fillRect(0, 0, w, h); o.restore();
+    let v = o.createRadialGradient(w / 2, h / 2, Math.min(w, h) * .3, w / 2, h / 2, Math.max(w, h) * .72); v.addColorStop(0, 'rgba(0,0,0,0)'); v.addColorStop(1, `rgba(40,20,0,${Math.min(.9, .45 * ft)})`); o.fillStyle = v; o.fillRect(0, 0, w, h);
+    o.save(); o.globalCompositeOperation = 'screen'; const l = o.createLinearGradient(0, 0, w * .5, 0); l.addColorStop(0, `rgba(255,120,40,${Math.min(.9, .5 * ft)})`); l.addColorStop(1, 'rgba(255,120,40,0)'); o.fillStyle = l; o.fillRect(0, 0, w, h); o.restore();
     return base;
   }
   if (mode === 'crayon') {
@@ -295,17 +297,23 @@ function toonize(src, w, h, mode, f) {
   sharpen(base, 0.5);
   const sm = smooth(base, w, h, 1.5), eg = smooth(base, w, h, 2.2), x = sm.getContext('2d'), im = x.getImageData(0, 0, w, h), p = im.data, ep = eg.getContext('2d').getImageData(0, 0, w, h).data, lum = new Float32Array(w * h);
   for (let i = 0; i < lum.length; i++) lum[i] = .299 * ep[i * 4] + .587 * ep[i * 4 + 1] + .114 * ep[i * 4 + 2];
-  const out = x.createImageData(w, h), o = out.data;
+  const out = x.createImageData(w, h), o = out.data, cth = 55 - (sp - 50) * .7, camt = clamp(.95 * sp / 50, .15, 1);
   for (let y = 0; y < h; y++) for (let xx = 0; xx < w; xx++) {
     const i = y * w + xx, c = toCol(p, i * 4, 7, 1.35, 6);
     if (xx > 0 && y > 0 && xx < w - 1 && y < h - 1) {
       const gx = -lum[i - w - 1] - 2 * lum[i - 1] - lum[i + w - 1] + lum[i - w + 1] + 2 * lum[i + 1] + lum[i + w + 1];
       const gy = -lum[i - w - 1] - 2 * lum[i - w] - lum[i - w + 1] + lum[i + w - 1] + 2 * lum[i + w] + lum[i + w + 1], m = Math.hypot(gx, gy);
-      if (m > 55) { const a = clamp((m - 55) / 60, 0, 1) * .95; c[0] = c[0] * (1 - a) + 43 * a; c[1] = c[1] * (1 - a) + 27 * a; c[2] = c[2] * (1 - a) + 10 * a; }
+      if (m > cth) { const a = clamp((m - cth) / 60, 0, 1) * camt; c[0] = c[0] * (1 - a) + 43 * a; c[1] = c[1] * (1 - a) + 27 * a; c[2] = c[2] * (1 - a) + 10 * a; }
     }
     o[i * 4] = c[0]; o[i * 4 + 1] = c[1]; o[i * 4 + 2] = c[2]; o[i * 4 + 3] = 255;
   }
   x.putImageData(out, 0, 0); return sm;
+}
+function lumAdj(src, lum) { // 亮度：-50～50，用提亮中間調的方式，黑和白不會死掉
+  const w = src.width, h = src.height, o = newCanvas(w, h), x = o.getContext('2d'); x.drawImage(src, 0, 0);
+  const g = Math.pow(2, -lum / 32), lut = new Uint8ClampedArray(256); for (let i = 0; i < 256; i++) lut[i] = Math.round(255 * Math.pow(i / 255, g));
+  const im = x.getImageData(0, 0, w, h), d = im.data; for (let i = 0; i < d.length; i += 4) { d[i] = lut[d[i]]; d[i + 1] = lut[d[i + 1]]; d[i + 2] = lut[d[i + 2]]; }
+  x.putImageData(im, 0, 0); return o;
 }
 // ---------- v0.51.0：設計感明信片、卡通背景、日期 ----------
 const K = 4; // 設計稿是 270×360，放大 4 倍就是 1080×1440
@@ -758,7 +766,7 @@ export function destroyShare() { if (cur) { cur.destroy(); cur = null; } }
 // ctx：{ photos:[{id, blob, thumb?}], place, ts, pre }。沒給 photos＝只能從相簿選（底部分頁用）。
 export function mountShare(root, ctx = {}) {
   destroyShare();
-  const base = () => ({ items: [], type: 'daily', style: 'collage', cut: 9, fit: 'fill', zoom: 1, cx: .5, cy: .5, place: ctx.place || '', cap: ctx.place || '', ts: ctx.ts || Date.now(), blobs: [], ready: false, gimg: null, q: {}, showOnes: false, done: new Set(), layout: 'grid', fx: 'none', fxUser: false, white: true, pcs: 'classic', cbg: 'pink', dateOn: true, shp: 'arch', wo: 'v', cutc: '旅', cgs: 1, cgr: 0, cgx: 0, cgy: 0, off: null, hit: null, pick: null, hist: [], hp: -1, lastC: null, shapes: null, noClick: false, imgs: null, ov: null, workId: null, workAt: 0 });
+  const base = () => ({ items: [], type: 'daily', style: 'collage', cut: 9, fit: 'fill', zoom: 1, cx: .5, cy: .5, place: ctx.place || '', cap: ctx.place || '', ts: ctx.ts || Date.now(), blobs: [], ready: false, gimg: null, q: {}, showOnes: false, done: new Set(), layout: 'grid', fx: 'none', fxs: {}, lum: 0, fxUser: false, white: true, pcs: 'classic', cbg: 'pink', dateOn: true, shp: 'arch', wo: 'v', cutc: '旅', cgs: 1, cgr: 0, cgx: 0, cgy: 0, off: null, hit: null, pick: null, hist: [], hp: -1, lastC: null, shapes: null, noClick: false, imgs: null, ov: null, workId: null, workAt: 0 });
   const S = base();
   let tok = 0, tmr = null, dead = false;
   const urls = [];
@@ -781,6 +789,7 @@ export function mountShare(root, ctx = {}) {
     <div class="shr-date"><span>日期</span><label class="shr-chip" id="shrdl"><b id="shrdt"></b> ▾<input type="date" id="shrdi" aria-label="選日期"></label><button type="button" class="shr-chip" id="shrdoff"></button></div>
     <p class="shr-lab">照片效果</p>
     <div class="shr-seg" id="shrfx" role="group" aria-label="照片效果"></div>
+    <div class="shr-fxs" id="shrfxs"></div>
     <p class="shr-lab">配圖樣式</p>
     <div class="shr-seg" id="shrst" role="group" aria-label="配圖樣式"></div>
     <div class="shr-opts" id="shropt"></div>
@@ -902,7 +911,16 @@ export function mountShare(root, ctx = {}) {
     if (a.length >= 8) { toast('最多收藏 8 個，請先刪掉一個'); return; }
     a.push({ id: uid(), label, ...p }); favSet(a); drawFavs(); toast(`已收藏：${label}`);
   }
-  function drawFx() { $q('#shrfx').innerHTML = FX.map(([k, n]) => `<button type="button" class="${S.fx === k ? 'on' : ''}" data-fx="${k}">${n}</button>`).join(''); }
+  const spOf = () => (S.fxs && S.fxs[S.fx] != null ? S.fxs[S.fx] : 50);
+  const FXS = { comic: ['描邊線條', '淡', '濃'], pixel: ['方塊大小', '細', '粗'], sketch: ['鉛筆線條', '淡', '濃'], film: ['膠片強度', '弱', '強'] };
+  function drawFx() {
+    $q('#shrfx').innerHTML = FX.map(([k, n]) => `<button type="button" class="${S.fx === k ? 'on' : ''}" data-fx="${k}">${n}</button>`).join('');
+    const f = FXS[S.fx], sp = spOf(), changed = (f && sp !== 50) || !!S.lum;
+    $q('#shrfxs').innerHTML = (f ? `<label class="shr-zoom">${f[0]}<input type="range" id="shrfxa" min="0" max="100" step="5" value="${sp}" aria-label="${f[0]}"><small>${f[1]}←→${f[2]}</small></label>` : '')
+      + `<label class="shr-zoom">亮度<input type="range" id="shrfxl" min="-50" max="50" step="5" value="${S.lum || 0}" aria-label="亮度"><small>暗←→亮</small></label>`
+      + (changed ? `<button type="button" class="shr-link" id="shrfxr">恢復預設</button>` : '');
+  }
+  function fxChanged() { S.items.forEach(it => { for (const k of Object.keys(it.cache)) if (String(k).includes(':')) delete it.cache[k]; }); S.pick = null; schedule(30); }
   function drawStyles() {
     $q('#shrst').innerHTML = STYLES.map(([k, n]) => `<button type="button" class="${S.style === k ? 'on' : ''}" data-st="${k}">${n}</button>`).join('');
   }
@@ -1098,9 +1116,11 @@ export function mountShare(root, ctx = {}) {
 
   // ----- 做圖 -----
   async function fxImg(it, max) { // 套上照片效果（整張先處理一次，之後拖動、縮放都很順）
-    const base = await getImg(it, max); if (S.fx === 'none') return base;
-    const key = max + ':' + S.fx; if (it.cache[key]) return it.cache[key];
-    const t = toonize(base, base.width, base.height, S.fx, { fx: .5, fy: .5, zm: 1 }); it.cache[key] = t; return t;
+    const base = await getImg(it, max), sp = spOf(), lum = S.lum || 0; if (S.fx === 'none' && !lum) return base;
+    const key = max + ':' + S.fx + ':' + sp + ':' + lum; if (it.cache[key]) return it.cache[key];
+    let t = S.fx === 'none' ? base : toonize(base, base.width, base.height, S.fx, { fx: .5, fy: .5, zm: 1 }, sp);
+    if (lum) t = lumAdj(t, lum);
+    it.cache[key] = t; return t;
   }
   async function getImg(it, max) { if (it.cache[max]) return it.cache[max]; const c = await decode(it.blob, max); it.cache[max] = c; return c; }
   function schedule(delay = 40) { S.ready = false; clearTimeout(tmr); tmr = setTimeout(prepare, delay); }
@@ -1111,7 +1131,7 @@ export function mountShare(root, ctx = {}) {
     try {
       let blobs;
       if (S.style === 'grid') {
-        const img = await fxImg(used[0], S.fx === 'none' ? 3600 : 2400); if (my !== tok) return;
+        const img = await fxImg(used[0], S.fx === 'none' && !S.lum ? 3600 : 2400); if (my !== tok) return;
         S.gimg = img; drawHint(); gridPreview();
         const { cols, rows } = dimsOf(S.cut), T = tileSize(S, img), M = newCanvas(cols * T, rows * T);
         drawGrid(M.getContext('2d'), img, S, M.width, M.height);
@@ -1167,7 +1187,7 @@ export function mountShare(root, ctx = {}) {
     for (const it of used) { const c = await getImg(it, max); items.push({ blob: await toBlob(c, .88), fx: it.fx, fy: it.fy, zm: it.zm }); }
     const tw = 360, th = Math.round(tw * S.lastC.height / S.lastC.width), t = newCanvas(tw, th), tg = t.getContext('2d'); tg.fillStyle = '#fff'; tg.fillRect(0, 0, tw, th); tg.drawImage(S.lastC, 0, 0, tw, th);
     if (!S.workId) { S.workId = uid(); S.workAt = Date.now(); }
-    await workPut({ id: S.workId, created: S.workAt, saved: Date.now(), style: S.style, layout: S.layout, fx: S.fx, white: S.white, pcs: S.pcs, cbg: S.cbg, shp: S.shp, wo: S.wo, cutc: S.cutc, cgs: S.cgs, cgr: S.cgr, cgx: S.cgx, cgy: S.cgy, cut: S.cut, fit: S.fit, zoom: S.zoom, cx: S.cx, cy: S.cy, cap: S.cap, ts: S.ts, dateOn: S.dateOn, type: S.type, text, items, files: files.map(f => f.slice(0, f.size, f.type || 'image/jpeg')), thumb: await toBlob(t, .82) });
+    await workPut({ id: S.workId, created: S.workAt, saved: Date.now(), style: S.style, layout: S.layout, fx: S.fx, fxs: S.fxs, lum: S.lum, white: S.white, pcs: S.pcs, cbg: S.cbg, shp: S.shp, wo: S.wo, cutc: S.cutc, cgs: S.cgs, cgr: S.cgr, cgx: S.cgx, cgy: S.cgy, cut: S.cut, fit: S.fit, zoom: S.zoom, cx: S.cx, cy: S.cy, cap: S.cap, ts: S.ts, dateOn: S.dateOn, type: S.type, text, items, files: files.map(f => f.slice(0, f.size, f.type || 'image/jpeg')), thumb: await toBlob(t, .82) });
     $q('#shrnew').hidden = false; countWorks(); return true;
   }
   function resetWorkUi() { pl.value = S.cap; drawDate(); refreshAll(); showEmpty(); window.scrollTo?.(0, 0); }
@@ -1179,7 +1199,7 @@ export function mountShare(root, ctx = {}) {
   function loadWork(w) {
     tok++; urls.forEach(u => URL.revokeObjectURL(u)); urls.length = 0;
     const b = base();
-    Object.assign(S, b, { items: w.items.map((p, i) => ({ id: uid(), blob: p.blob, url: mkUrl(p.blob), sel: i + 1, cache: {}, fx: p.fx, fy: p.fy, zm: p.zm })), style: w.style, layout: w.layout, fx: w.fx != null ? w.fx : (w.style === 'cartoon' ? (w.toon && w.toon !== 'crayon' ? w.toon : 'comic') : 'none'), fxUser: true, white: w.white !== false, pcs: w.pcs, cbg: w.cbg, shp: w.shp || 'arch', wo: w.wo || 'v', cutc: w.cutc || '旅', cgs: w.cgs || 1, cgr: w.cgr || 0, cgx: w.cgx || 0, cgy: w.cgy || 0, cut: w.cut, fit: w.fit, zoom: w.zoom, cx: w.cx, cy: w.cy, cap: w.cap, ts: w.ts, dateOn: w.dateOn, type: w.type, workId: w.id, workAt: w.created });
+    Object.assign(S, b, { items: w.items.map((p, i) => ({ id: uid(), blob: p.blob, url: mkUrl(p.blob), sel: i + 1, cache: {}, fx: p.fx, fy: p.fy, zm: p.zm })), style: w.style, layout: w.layout, fx: w.fx != null ? w.fx : (w.style === 'cartoon' ? (w.toon && w.toon !== 'crayon' ? w.toon : 'comic') : 'none'), fxUser: true, fxs: w.fxs || {}, lum: w.lum || 0, white: w.white !== false, pcs: w.pcs, cbg: w.cbg, shp: w.shp || 'arch', wo: w.wo || 'v', cutc: w.cutc || '旅', cgs: w.cgs || 1, cgr: w.cgr || 0, cgx: w.cgx || 0, cgy: w.cgy || 0, cut: w.cut, fit: w.fit, zoom: w.zoom, cx: w.cx, cy: w.cy, cap: w.cap, ts: w.ts, dateOn: w.dateOn, type: w.type, workId: w.id, workAt: w.created });
     S.hist = [w.text || '']; S.hp = 0; tx.value = w.text || ''; resetWorkUi(); schedule(10);
     $q('#shrnew').hidden = false; setBack(true); closeWorks();
   }
@@ -1283,6 +1303,12 @@ export function mountShare(root, ctx = {}) {
       const r = await shareFiles([f]); if (r === 'ok' || r === 'dl') { S.done.add(n); drawGo(); }
     }
   });
+  root.addEventListener('change', e => {
+    const a = e.target.closest('#shrfxa'), l = e.target.closest('#shrfxl');
+    if (a) { S.fxs[S.fx] = +a.value; S.fxUser = true; drawFx(); fxChanged(); }
+    if (l) { S.lum = +l.value; drawFx(); fxChanged(); }
+  });
+  root.addEventListener('click', e => { if (e.target.closest('#shrfxr')) { delete S.fxs[S.fx]; S.lum = 0; drawFx(); fxChanged(); } });
   root.addEventListener('change', async e => {
     const inp = e.target.closest('.shr-th.add input'); if (!inp) return;
     const files = [...inp.files]; inp.value = ''; let skipped = 0;
