@@ -2218,3 +2218,27 @@ html:has(body.adult){overflow-x:hidden;max-width:100%}
 .pk-cal .cd2.in.rph img{outline:2.5px solid var(--honey);outline-offset:-1px}
 .pk-cal .cd2.edge.rph img{outline-color:var(--honey-deep);outline-width:3px}
 .pk-cal .cd2.edge:not(.rph) .cn{color:#fff}
+
+/* v0.68.0 例行一排三個、旅行最近三趟＋依年份、今天只加底線、短片紀錄、紀錄短片面板 */
+.pk-rts{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+.pk-r{min-width:0;padding:9px 6px;border:1px solid var(--line);border-radius:12px;background:var(--card);color:var(--ink);font:inherit;font-size:13.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;cursor:pointer}
+.pk-r.on{border:1.5px solid var(--honey);background:var(--honey-soft);font-weight:800}
+.pk-tr{gap:10px}
+.pk-tr img,.pk-tr em{flex:0 0 44px;width:44px;height:44px;border-radius:10px;object-fit:cover;background:var(--honey-soft);display:block}
+.pk-tr > span{flex:1;min-width:0}
+.pk-more{align-self:flex-end;margin:4px 0 0;padding:6px 4px;border:0;background:none;color:var(--honey-deep);font:inherit;font-size:13.5px;font-weight:800;cursor:pointer}
+.pk-yr{display:flex;align-items:center;justify-content:space-between;width:100%;margin:6px 0 4px;padding:8px 4px;border:0;border-bottom:1px solid var(--line);background:none;color:var(--ink-soft);font:inherit;font-size:13.5px;font-weight:800;cursor:pointer}
+.pk-cal .cd2.today{color:var(--ink)}
+.pk-cal .cd2.today .cn::before{display:none}
+.pk-cal .cd2.today .cn{text-decoration:underline;text-decoration-color:var(--honey-deep);text-decoration-thickness:2px;text-underline-offset:4px}
+.pk-cal .cd2.today:not(.in) img{outline:0}
+.vl{margin-top:18px}
+.vl h4{margin:0 0 6px;font-size:13px;color:var(--ink-soft);font-weight:800}
+.vl-row{display:block;width:100%;padding:9px 10px;margin:0 0 6px;border:1px solid var(--line);border-radius:10px;background:var(--card);color:var(--ink);font:inherit;font-size:13px;text-align:left;cursor:pointer}
+.vl-more{border:0;background:none;color:var(--honey-deep);font:inherit;font-size:13px;font-weight:800;padding:4px;cursor:pointer}
+.gs-fields .inp{width:100%;margin:0 0 6px;box-sizing:border-box}
+.gs-fields textarea.inp{resize:none}
+.gs-film i.ex{opacity:.3}
+.gs-film i.ex::after{content:"✕";position:absolute;inset:0;display:flex;align-items:center;justify-content:center;color:#fff;font-size:30px;font-style:normal;text-shadow:0 0 6px #000}
+.gs-dt{display:flex;align-items:center;gap:8px;margin:6px 0;font-size:14px}
+.vdone-note{margin:8px 0 0;font-size:12.5px;color:var(--ink-soft);line-height:1.5}

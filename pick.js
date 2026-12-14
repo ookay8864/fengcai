@@ -1,4 +1,4 @@
-// 蜂采 從記錄挑（pick.js，v0.67.0）
+// 蜂采 從記錄挑（pick.js，v0.68.0）
 // 發朋友圈用：先選來源（旅行／日常／小孩／例行），再選範圍（哪一趟，或哪幾天），拿到要用的照片。
 // 「做圖」和「做短片」共用這一份，畫面只有一套。
 // 所有畫面上的字都集中在下面的 TXT，之後做英文版只要換這一張表。
@@ -13,7 +13,11 @@ export const TXT = {
   today: '今天', last7: '最近 7 天', month: '這個月', wk: ['日', '一', '二', '三', '四', '五', '六'], prev: '上個月', next: '下個月',
   noTrip: '還沒有旅行。', noRt: '還沒有例行地點。', noKid: '還沒有加入孩子。',
   count: (p, v) => `${p} 張照片${v ? `、${v} 段影片` : ''}`, sum: (d, p, v) => `選了 ${d} 天，共 ${p} 張照片${v ? `、${v} 段影片` : ''}`, none: '這段時間沒有照片', loading: '計算中…',
-  days: n => `${n} 天`
+  days: n => `${n} 天`,
+  more: '更多旅行', less: '收起', year: y => `${y} 年`,
+  vlogTitle: '做過的短片', vlogMore: '全部', vlogLess: '收起',
+  vlogRow: (at, what, label, n) => `${md(at)} 做了　${what}的短片（${label}${n ? `・${n} 張` : ''}）`,
+  doneNote: '影片已做好。存到手機相簿後，這裡會記下你做過的日期；之後想找，到手機相簿看那一天的影片就找得到。'
 };
 
 const DAY = 864e5;
@@ -22,6 +26,15 @@ const dkey = d => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate()
 const sod = s => { const [y, m, d] = s.split('-').map(Number); return new Date(y, m - 1, d).getTime(); };
 const eod = s => sod(s) + DAY - 1;
 const md = ts => { const d = new Date(ts); return `${pad(d.getMonth() + 1)}.${pad(d.getDate())}`; };
+
+// 做過的短片紀錄：只記幾個字，不存影片（影片在手機相簿）。記的是「影片做出來」的時間。
+const VKEY = 'fc-vlog';
+export const vlogGet = () => { try { const a = JSON.parse(localStorage.getItem(VKEY) || '[]'); return Array.isArray(a) ? a : []; } catch (e) { return []; } };
+export function vlogAdd(e) { const a = vlogGet(); a.unshift({ ...e, at: Date.now() }); try { localStorage.setItem(VKEY, JSON.stringify(a.slice(0, 30))); } catch (er) { /* 沒關係 */ } }
+export function vlogText(e) {
+  const label = TXT[e.src] || '', what = e.src === 'trip' ? (e.name || TXT.trip) : e.from ? (e.from === e.to || md(e.from) === md(e.to) ? md(e.from) : `${md(e.from)} – ${md(e.to)}`) + (e.name && e.src !== 'daily' ? ' ' + e.name : '') : e.name || '';
+  return TXT.vlogRow(e.at, what, label, e.n);
+}
 
 export function quickRange(k) {
   const now = new Date(), t = dkey(now);
@@ -41,7 +54,9 @@ export async function tripList() {
   const out = [];
   for (const t of (await allTrips()).filter(x => !isDaily(x))) {
     const cs = await store.listCheckins(t.id);
-    out.push({ id: t.id, name: t.name || '旅行', a: cs.length ? cs[0].ts : t.createdAt, b: cs.length ? cs[cs.length - 1].ts : t.createdAt, n: cs.length });
+    let cover = null;
+    for (const c of cs) { const ms = (await store.listMedia(c.id)).filter(m => m.kind === 'photo' && m.by !== 'kid'); const m = ms.find(x => x.star) || ms[0]; if (m) { cover = m.thumb || m.blob; if (m.star) break; } }
+    out.push({ id: t.id, name: t.name || '旅行', a: cs.length ? cs[0].ts : t.createdAt, b: cs.length ? cs[cs.length - 1].ts : t.createdAt, n: cs.length, cover });
   }
   return out.sort((x, y) => y.a - x.a);
 }
@@ -91,9 +106,9 @@ export async function collectPick(sel, all = false) {
 
 // 畫出選擇畫面。opts：{ mode:'img'|'vid', onChange(sel, info) }，回傳 { sel(), destroy() }
 export function mountPicker(box, opts = {}) {
-  const srcs = sourcesOn(), sel = { src: 'trip', tripId: null, rtId: null, kidId: '', rk: 'last7', pend: false, ...quickRange('last7') }, cal = { y: 0, m: 0 }, cache = {};
+  const srcs = sourcesOn(), sel = { src: 'trip', tripId: null, rtId: null, kidId: '', rk: 'last7', pend: false, more: false, ...quickRange('last7') }, cal = { y: 0, m: 0 }, cache = {}, yOpen = new Set();
   { const e = new Date(); cal.y = e.getFullYear(); cal.m = e.getMonth(); }
-  let trips = [], token = 0, dead = false, urls = [];
+  let trips = [], token = 0, dead = false, urls = [], urls2 = [];
   const ckey = () => [sel.src, sel.kidId, sel.rtId, cal.y, cal.m].join('|');
   const days = () => Math.round((sod(sel.to) - sod(sel.from)) / DAY) + 1;
   const needRange = () => sel.src === 'daily' || sel.src === 'kid' || sel.src === 'rt';
@@ -106,6 +121,21 @@ export function mountPicker(box, opts = {}) {
     if (dead || my !== token) return;
     const e2 = box.querySelector('.pk-sum'); if (e2) e2.textContent = ready ? (info.total || info.videos ? (needRange() ? TXT.sum(days(), info.total, info.videos) : TXT.count(info.total, info.videos)) : TXT.none) : '';
     if (opts.onChange) opts.onChange({ ...sel }, info);
+  }
+  const tripCard = t => `<button type="button" class="pk-it pk-tr${sel.tripId === t.id ? ' on' : ''}" data-pt="${esc(t.id)}">${t.cover ? `<img src="${coverUrl(t)}" alt="">` : '<em></em>'}<span><b>${esc(t.name)}</b><small>${md(t.a)}${md(t.a) !== md(t.b) ? ' – ' + md(t.b) : ''}</small></span><i>${sel.tripId === t.id ? '✓' : ''}</i></button>`;
+  function coverUrl(t) { if (!t._u) { t._u = URL.createObjectURL(t.cover); urls2.push(t._u); } return t._u; }
+  function tripHTML() {
+    if (!trips.length) return `<p class="shr-hint">${TXT.noTrip}</p>`;
+    const recent = trips.slice(0, 3), rest = trips.slice(3);
+    let h = `<div class="pk-list">${recent.map(tripCard).join('')}</div>`;
+    if (rest.length) {
+      h += `<button type="button" class="pk-more" data-pmore>${sel.more ? TXT.less + ' ▴' : TXT.more + ' ▾'}</button>`;
+      if (sel.more) {
+        const ys = [...new Set(rest.map(t => new Date(t.a).getFullYear()))];
+        h += ys.map(y => { const li = rest.filter(t => new Date(t.a).getFullYear() === y), op = yOpen.has(y); return `<button type="button" class="pk-yr" data-py="${y}">${TXT.year(y)}（${li.length}）<span>${op ? '▾' : '▸'}</span></button>` + (op ? `<div class="pk-list">${li.map(tripCard).join('')}</div>` : ''); }).join('');
+      }
+    }
+    return h;
   }
   function calHTML() {
     urls.forEach(u => URL.revokeObjectURL(u)); urls = [];
@@ -126,11 +156,9 @@ export function mountPicker(box, opts = {}) {
   function draw() {
     const kids = getKids(), rts = getRoutines();
     let h = `<p class="shr-lab">${TXT.from}</p><div class="shr-seg pk-src" role="group">${srcs.map(([k, n]) => `<button type="button" data-ps="${k}" class="${sel.src === k ? 'on' : ''}">${esc(n)}</button>`).join('')}</div>`;
-    if (sel.src === 'trip') {
-      h += `<p class="shr-lab">${TXT.whichTrip}</p>` + (trips.length ? `<div class="pk-list">${trips.map(t => `<button type="button" class="pk-it${sel.tripId === t.id ? ' on' : ''}" data-pt="${esc(t.id)}"><span><b>${esc(t.name)}</b><small>${md(t.a)}${md(t.a) !== md(t.b) ? ' – ' + md(t.b) : ''}</small></span><i>${sel.tripId === t.id ? '✓' : ''}</i></button>`).join('')}</div>` : `<p class="shr-hint">${TXT.noTrip}</p>`);
-    }
+    if (sel.src === 'trip') h += `<p class="shr-lab">${TXT.whichTrip}</p>` + tripHTML();
     if (sel.src === 'rt') {
-      h += `<p class="shr-lab">${TXT.whichRt}</p>` + (rts.length ? `<div class="pk-list">${rts.map(r => `<button type="button" class="pk-it${sel.rtId === r.id ? ' on' : ''}" data-pr="${esc(r.id)}"><span><b>${esc((r.e && r.e !== '🔁' ? r.e + ' ' : '') + r.name)}</b></span><i>${sel.rtId === r.id ? '✓' : ''}</i></button>`).join('')}</div>` : `<p class="shr-hint">${TXT.noRt}</p>`);
+      h += `<p class="shr-lab">${TXT.whichRt}</p>` + (rts.length ? `<div class="pk-rts">${rts.map(r => `<button type="button" class="pk-r${sel.rtId === r.id ? ' on' : ''}" data-pr="${esc(r.id)}">${esc((r.e && r.e !== '🔁' ? r.e + ' ' : '') + r.name)}</button>`).join('')}</div>` : `<p class="shr-hint">${TXT.noRt}</p>`);
     }
     if (sel.src === 'kid') {
       h += `<p class="shr-lab">${TXT.whichKid}</p>` + (kids.length ? `<div class="pk-chips"><button type="button" class="shr-chip${!sel.kidId ? ' on' : ''}" data-pk="">${TXT.allKids}</button>${kids.map(k => `<button type="button" class="shr-chip${sel.kidId === k.id ? ' on' : ''}" data-pk="${esc(k.id)}">${esc(k.name)}</button>`).join('')}</div>` : `<p class="shr-hint">${TXT.noKid}</p>`);
@@ -143,8 +171,10 @@ export function mountPicker(box, opts = {}) {
     loadCal();
   }
   box.addEventListener('click', e => {
-    const t = e.target, s = t.closest('[data-ps]'), tp = t.closest('[data-pt]'), pr = t.closest('[data-pr]'), pk = t.closest('[data-pk]'), pq = t.closest('[data-pq]'), pd = t.closest('[data-pd]'), pm = t.closest('[data-pm]');
+    const t = e.target, s = t.closest('[data-ps]'), tp = t.closest('[data-pt]'), pr = t.closest('[data-pr]'), pk = t.closest('[data-pk]'), pq = t.closest('[data-pq]'), pd = t.closest('[data-pd]'), pm = t.closest('[data-pm]'), pmore = t.closest('[data-pmore]'), py = t.closest('[data-py]');
     if (s) { sel.src = s.dataset.ps; draw(); count(); return; }
+    if (pmore) { sel.more = !sel.more; draw(); return; }
+    if (py) { const y = Number(py.dataset.py); if (yOpen.has(y)) yOpen.delete(y); else yOpen.add(y); draw(); return; }
     if (tp) { sel.tripId = tp.dataset.pt; draw(); count(); return; }
     if (pr) { sel.rtId = pr.dataset.pr; draw(); count(); return; }
     if (pk) { sel.kidId = pk.dataset.pk; draw(); count(); return; }
@@ -157,6 +187,18 @@ export function mountPicker(box, opts = {}) {
     }
   });
   draw();
-  tripList().then(l => { if (dead) return; trips = l; if (!sel.tripId && l.length) sel.tripId = l[0].id; if (!sel.rtId && getRoutines().length) sel.rtId = getRoutines()[0].id; draw(); count(); }).catch(() => { draw(); });
-  return { sel: () => ({ ...sel }), destroy() { dead = true; urls.forEach(u => URL.revokeObjectURL(u)); urls = []; } };
+  tripList().then(l => { if (dead) return; trips = l; if (l.length > 3) yOpen.add(new Date(l[3].a).getFullYear()); if (!sel.tripId && l.length) sel.tripId = l[0].id; if (!sel.rtId && getRoutines().length) sel.rtId = getRoutines()[0].id; draw(); count(); }).catch(() => { draw(); });
+  return {
+    sel: () => ({ ...sel }),
+    // 把一筆「做過的短片」的來源和範圍重新選好
+    set(e) {
+      sel.src = e.src; sel.pend = false;
+      if (e.src === 'trip') { sel.tripId = e.tripId || sel.tripId; const i = trips.findIndex(t => t.id === sel.tripId); if (i >= 3) { sel.more = true; yOpen.add(new Date(trips[i].a).getFullYear()); } }
+      if (e.src === 'rt') sel.rtId = e.rtId || sel.rtId;
+      if (e.src === 'kid') sel.kidId = e.kidId || '';
+      if (e.from && e.to) { sel.from = dkey(new Date(e.from)); sel.to = dkey(new Date(e.to)); sel.rk = 'custom'; const d = new Date(e.to); cal.y = d.getFullYear(); cal.m = d.getMonth(); }
+      draw(); count();
+    },
+    destroy() { dead = true; urls.forEach(u => URL.revokeObjectURL(u)); urls = []; urls2.forEach(u => URL.revokeObjectURL(u)); urls2 = []; }
+  };
 }

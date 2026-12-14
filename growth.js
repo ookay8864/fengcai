@@ -43,7 +43,7 @@ export async function makeGrowthVideo(photos, info, onProgress = () => {}, opt =
   let lastImg = null;
   // v0.44.0：每張秒數由面板的「影片長度」拉桿決定（opt.per）；沒給就用舊的自動算法
   const per = opt.per > 0 ? opt.per : photos.length > 20 ? 0.3 : photos.length > 8 ? 0.45 : 0.7;
-  const introS = 3.0, outroS = 4.5, total = introS + per * imgs.length + outroS;
+  const introS = 3.0, outroS = info.outro === 'none' ? 1.8 : 4.5, total = introS + per * imgs.length + outroS;
   const cv = document.createElement('canvas'); cv.width = W; cv.height = H;
   const g = cv.getContext('2d');
   const md = t => { const d = new Date(t); return `${d.getMonth() + 1}/${d.getDate()}`; };
@@ -54,8 +54,8 @@ export async function makeGrowthVideo(photos, info, onProgress = () => {}, opt =
     if (t < introS) {
       g.globalAlpha = Math.min(1, t / 1.5); // 片頭文字跟著聲音慢慢浮現
       drawIcon(g, info, W / 2, H / 2 - 220, 170);
-      g.fillStyle = '#fff'; g.font = font(900, 96); g.fillText(info.label, W / 2, H / 2 - 30);
-      g.fillStyle = '#bbb'; g.font = font(700, 60); g.fillText(`${info.title}成長紀錄`, W / 2, H / 2 + 80);
+      g.fillStyle = '#fff'; g.font = font(900, 96); g.fillText(info.intro1 || info.label, W / 2, H / 2 - 30);
+      g.fillStyle = '#bbb'; g.font = font(700, 60); g.fillText(info.intro2 || `${info.title}成長紀錄`, W / 2, H / 2 + 80);
       return;
     }
     const k = Math.floor((t - introS) / per);
@@ -67,7 +67,7 @@ export async function makeGrowthVideo(photos, info, onProgress = () => {}, opt =
       // 下方日期＋第幾次
       const grd = g.createLinearGradient(0, H - 420, 0, H); grd.addColorStop(0, 'rgba(0,0,0,0)'); grd.addColorStop(1, 'rgba(0,0,0,.7)');
       g.fillStyle = grd; g.fillRect(0, H - 420, W, 420);
-      g.fillStyle = '#fff'; g.font = font(900, 84); g.fillText(md(photos[k].ts), W / 2, H - 220);
+      if (info.dates !== false) { g.fillStyle = '#fff'; g.font = font(900, 84); g.fillText(md(photos[k].ts), W / 2, H - 220); }
       g.fillStyle = HONEY; g.font = font(700, 48); g.fillText(`${k + 1} / ${imgs.length}`, W / 2, H - 130);
       // 上方進度條
       g.fillStyle = 'rgba(255,255,255,.25)'; g.fillRect(80, 120, W - 160, 12);
@@ -76,6 +76,12 @@ export async function makeGrowthVideo(photos, info, onProgress = () => {}, opt =
     }
     // 片尾：選的日期範圍、去了幾次、拍了幾張；最後 3 秒字幕慢慢消失（和音樂淡出同步）
     { const te = t - (introS + per * imgs.length); g.globalAlpha = Math.max(0, Math.min(1, (outroS - te) / 3)); }
+    if (info.outro === 'none' || (info.outro === 'custom' && info.outroText)) {
+      drawIcon(g, info, W / 2, H / 2 - 360, 150);
+      if (info.outro === 'custom') { const ls = info.outroText.split('\n').map(x => x.trim()).filter(Boolean).slice(0, 3); g.fillStyle = '#fff'; g.font = font(900, 84); ls.forEach((x, i) => g.fillText(x, W / 2, H / 2 - 40 + (i - (ls.length - 1) / 2) * 130)); }
+      g.fillStyle = '#888'; g.font = font(700, 44); g.fillText('蜂采 · 飛到哪，甜到哪', W / 2, H - 160);
+      return;
+    }
     drawIcon(g, info, W / 2, H / 2 - 460, 130);
     g.fillStyle = '#ccc'; g.font = font(700, 54); g.fillText(info.label, W / 2, H / 2 - 300);
     g.fillStyle = HONEY; g.font = font(900, 240); g.fillText(`${info.count}`, W / 2, H / 2 - 110);

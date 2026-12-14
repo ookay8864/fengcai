@@ -1,10 +1,10 @@
-// 蜂采 發朋友圈（share.js，v0.67.0）
+// 蜂采 發朋友圈（share.js，v0.68.0）
 // 選照片 → 選文案類型 → 選配圖樣式（分鏡拼貼／明信片／卡通可愛／九宮格切圖）→ 複製文案並存圖。
 // 圖都在手機上用 canvas 畫，照片不會上傳；文案是內建的句子庫，不連網。
 // 這個檔案獨立：打卡、地圖、孩子頁都不用它。入口在 adult.js（底部分頁、打卡內頁、旅行頁、明信片頁）。
 import { esc, toast, uid } from './ui.js';
-import { mountPicker, collectPick } from './pick.js?v=0.67.0';
-import { workPut, workGet, workDel, workList, draftPut, draftGet, draftDel } from './works.js?v=0.67.0';
+import { mountPicker, collectPick, vlogGet, vlogText, TXT as PKT } from './pick.js?v=0.68.0';
+import { workPut, workGet, workDel, workList, draftPut, draftGet, draftDel } from './works.js?v=0.68.0';
 
 const W = 1080, H = 1440;
 const MT = { img: '做圖', vid: '做短片', fromRec: '從記錄', pickTitle: '從記錄挑', use: '用這些照片', vTrip: '做這趟的短片', vRange: '做短片', vRangeNote: '選好日子後，下一步可以挑範圍、音樂和長度。', none: '這段時間沒有照片', added: n => `加入 ${n} 張` }; // 新增畫面的字集中在這裡，之後做英文版換這張表
@@ -831,7 +831,7 @@ export function mountShare(root, ctx = {}) {
     <div class="shr-foot"><button type="button" class="btn main shr-go" id="shrgo"></button></div>
     <p class="shr-note" id="shrnote"></p>
     <div id="shrone"></div>
-    <div class="shr-vid" id="shrvid" hidden><div id="shrvpk"></div><p class="shr-note" id="shrvnote" hidden></p><button type="button" class="btn main" id="shrvgo"></button></div>
+    <div class="shr-vid" id="shrvid" hidden><div id="shrvpk"></div><p class="shr-note" id="shrvnote" hidden></p><button type="button" class="btn main" id="shrvgo"></button><div class="vl" id="shrvlog" hidden></div></div>
   </div>
   <div class="wkp" id="shrwkv" hidden></div>
   <div class="pk-ov" id="shrpkv" hidden><div class="pk-card"><div class="pk-h"><b>${MT.pickTitle}</b><button type="button" class="pk-x" id="shrpkx" aria-label="關閉">×</button></div><div id="shrpkb"></div><button type="button" class="btn main" id="shrpkgo">${MT.use}</button></div></div>`;
@@ -1507,7 +1507,7 @@ export function mountShare(root, ctx = {}) {
 
   draftLoad();
 
-  // ----- v0.67.0 做圖／做短片、從記錄挑（來源與範圍的畫面在 pick.js）-----
+  // ----- v0.68.0 做圖／做短片、從記錄挑（來源與範圍的畫面在 pick.js）-----
   let pkImg = null, pkVid = null, pkVidSel = null;
   const goTo = h => { if (ctx.go) ctx.go(h); else location.hash = h; };
   function drawVid() {
@@ -1515,11 +1515,18 @@ export function mountShare(root, ctx = {}) {
     if (s.src === 'trip') { lab = MT.vTrip; nt = ''; }
     $q('#shrvgo').textContent = lab; note.textContent = nt; note.hidden = !nt;
   }
+  let vlAll = false;
+  function vlogDraw() {
+    const el = $q('#shrvlog'), l = vlogGet();
+    el.hidden = !l.length; if (!l.length) return;
+    const show = vlAll ? l : l.slice(0, 3);
+    el.innerHTML = `<h4>${PKT.vlogTitle}</h4>` + show.map((e, i) => `<button type="button" class="vl-row" data-vl="${i}">${esc(vlogText(e))}</button>`).join('') + (l.length > 3 ? `<button type="button" class="vl-more" data-vlm>${vlAll ? PKT.vlogLess + ' ▴' : PKT.vlogMore + '（' + l.length + '）▾'}</button>` : '');
+  }
   function modeSet(m) {
     $q('.shr').classList.toggle('vmode', m === 'vid'); $q('#shrvid').hidden = m !== 'vid';
     root.querySelectorAll('#shrmode [data-md]').forEach(b => b.classList.toggle('on', b.dataset.md === m));
     if (m === 'vid' && !pkVid) pkVid = mountPicker($q('#shrvpk'), { mode: 'vid', onChange: s => { pkVidSel = s; drawVid(); } });
-    if (m === 'vid') drawVid();
+    if (m === 'vid') { drawVid(); vlogDraw(); }
     window.scrollTo?.(0, 0);
   }
   async function useSel(s) {
@@ -1540,6 +1547,8 @@ export function mountShare(root, ctx = {}) {
   root.addEventListener('click', async e => {
     const t = e.target, md = t.closest('#shrmode [data-md]');
     if (md) { modeSet(md.dataset.md); return; }
+    const vm = t.closest('[data-vlm]'); if (vm) { vlAll = !vlAll; vlogDraw(); return; }
+    const vr = t.closest('[data-vl]'); if (vr) { const e = vlogGet()[+vr.dataset.vl]; if (e && pkVid) { pkVid.set(e); window.scrollTo?.(0, 0); } return; }
     if (t.closest('#shrpk')) { $q('#shrpkv').hidden = false; if (!pkImg) pkImg = mountPicker($q('#shrpkb'), { mode: 'img' }); return; }
     if (t.closest('#shrpkx') || t.id === 'shrpkv') { $q('#shrpkv').hidden = true; return; }
     if (t.closest('#shrpkgo')) { if (pkImg && await useSel(pkImg.sel())) $q('#shrpkv').hidden = true; return; }

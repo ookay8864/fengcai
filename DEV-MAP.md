@@ -49,3 +49,9 @@ Playwright chromium，390×844，`python3 -m http.server` 開資料夾；種資�
 - 做到：發朋友圈（圖、作品集、草稿、從記錄挑、做短片）。短片：旅行＝跳到現有的一鍵短片；日常、小孩、例行＝選好哪幾天後開紀錄短片面板（`adult.js` 的 `rangeVideo` → `growthSheet`，短片本體在 `growth.js`）。
 - 下一步：看使用後的回饋。
 - 擱置：App 名字改「風采」（網址和 repo 維持 fengcai）、全部／旅行月曆格放精選照片、AI 文案或真正的卡通化（要付費服務和後端）。
+
+
+## v0.68.0
+- pick.js：旅行最近 3 趟＋依年份、例行三欄、`vlogGet/vlogAdd/vlogText`（localStorage `fc-vlog`，最多 30 筆）、`mountPicker().set(entry)`。
+- adult.js `growthSheet`：`ex` 集合（點掉的照片）、片頭片尾欄位；growth.js 吃 `intro1/intro2/outro/outroText/dates`。
+- share.js：做短片頁最下面「做過的短片」。旅行一鍵影片（video.js）片頭片尾尚未改。
