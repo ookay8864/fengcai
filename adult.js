@@ -17,7 +17,7 @@ import { ROUTINE_ICONS, rIcon, ROUTINE_KINDS, ROUTINE_R, getRoutines, addRoutine
 import { themeOfKid, buddyList, buddySVG, buddyName, BUDDY_THEMES } from './buddies.js';
 import { kidHead, planMerge, applyMerge, findStrays, moveStrays, kidData, myStopsOn, copyToMine, addBees } from './kidsync.js';
 import { initCapsule, hiveView, createView, checkDue, capsuleDays, memHTML, fillMemThumbs, viewCapsule, openedCapsules, anniversaryToday, dismissAnniversary, yearWord } from './capsule.js';
-import { mountShare, destroyShare } from './share.js?v=0.64.0'; // v0.48.0 發朋友圈
+import { mountShare, destroyShare } from './share.js?v=0.65.0'; // v0.48.0 發朋友圈
 import { applySkin, mountSkinSettings } from './skin.js?v=0.50.0'; // v0.50.0 背景與質感
 applySkin();
 
@@ -3021,7 +3021,7 @@ function tabSec() {
 // ---------- v0.48.0 發朋友圈（share.js）：底部分頁、旅行頁、打卡內頁、明信片頁用同一個畫面 ----------
 async function shareView() {
   view.innerHTML = `<h1 class="h1" style="margin:4px 0 6px">發朋友圈</h1><div id="shr"></div>`;
-  mountShare($('#shr'), {});
+  mountShare($('#shr'), { go: h => { location.hash = h; } });
 }
 async function openShareFor(kind, id) {
   const raw = ms => ms.filter(m => m.kind === 'photo' && m.by !== 'kid'); // 孩子的照片不放進來
@@ -3037,7 +3037,7 @@ async function openShareFor(kind, id) {
     photos = toPh(all); place = isDaily(t) ? '' : (t.name || ''); ts = cs.length ? cs[0].ts : Date.now();
   }
   openSheet(`<div id="shr"></div>`);
-  mountShare($('#shr'), { photos, place, ts });
+  mountShare($('#shr'), { photos, place, ts, go: async h => { await closeSheet(); location.hash = h; } });
 }
 async function settings() {
   const base = location.href.split('#')[0].split('?')[0].replace(/[^/]*$/, '');

@@ -1,0 +1,51 @@
+# 蜂采 修改地圖（先讀這份，約 3 分鐘）
+
+這份是「要改什麼，就只讀哪幾個檔案」的速查。`CLAUDE.md` 很大（70 KB 以上），只在需要查「為什麼這樣決定」時才用搜尋去找，不要整份讀。
+
+## 工作規則
+- 檔案都攤平在根目錄，ES modules。改完直接寫進這個資料夾，不要叫使用者手動換檔。
+- Claude 不 commit、不 push。使用者自己在 GitHub Desktop：Summary 打版本號 → Commit to main → Push origin。
+- 上傳清單只列檔名，不解釋。
+- 每次改動都升版本號（見最下面的清單），並在 `README.md` 最上面加一段「## v0.x.x 修改」。
+- 設計上有新想法時，先說「我的理解＋建議」，使用者確認再做。
+
+## 要改什麼 → 讀哪些檔案
+| 要改的事 | 讀這些 |
+|---|---|
+| 發朋友圈的圖（樣式、效果、文字、草稿） | `share.js`（大，先搜尋函式名）、`app.css` 最後面 |
+| 發朋友圈的「從記錄挑」「做短片」選擇畫面 | `pick.js`（小，整份讀）＋ `share.js` 搜尋 `v0.65.0` |
+| 作品集（時間軸、疊牌、放大檢視） | `share.js` 搜尋 `drawWorks`、`works.js`（只管存取） |
+| 草稿（離開再回來） | `share.js` 搜尋 `draftSave`、`works.js` 最後面 |
+| 旅行一鍵短片 | `video.js`、`adult.js` 搜尋 `videoView` |
+| 例行相簿、紀錄短片 | `adult.js` 搜尋 `rtAlbum`、`growth.js` |
+| 設定頁 | `adult.js` 搜尋 `async function settings` |
+| 底部分頁 | `adult.js` 搜尋 `drawTabs`、`tabOK` |
+| 儲存、備份 | `store.js` |
+| 孩子、夥伴 | `kids.js`、`kid.js`、`buddies.js` |
+| 顏色、字、圖示 | `theme.css`、`logo.svg`、`icons.svg` |
+
+發朋友圈的入口在 `adult.js` 的 `shareView()`（底部分頁）和 `openShareFor()`（打卡內頁、旅行頁），兩處都只是 `mountShare(...)`。
+
+## 資料從哪裡來
+- 旅行：`store.listTrips()` 裡 `!isDaily(t)` 的，每趟 `store.listCheckins(tripId)`，每個打卡 `store.listMedia(checkinId)`。
+- 日常：`isDaily(t)` 的旅行（`daily-年-月`）。
+- 小孩：打卡 `isKid(c)`，孩子名單 `kids.js` 的 `getKids()`。
+- 例行：打卡的 `c.rt` 等於 `routines.js` 裡某個例行的 id。
+- 這些的照片挑選邏輯集中在 `pick.js` 的 `collectPick(sel)`；要加新來源只改這一個函式和 `sourcesOn()`。
+
+## 英文版準備
+- 新寫的畫面，字都集中在檔案最上面的一張表：`pick.js` 的 `TXT`、`share.js` 的 `MT`。做英文版時這兩張表直接換成英文就好。
+- 舊畫面的字還散在各檔裡（`adult.js`、`share.js` 其他地方、`kid.js`），沒有集中。
+- 建議做法：英文版時新建 `i18n.js`（`t('key')`），按「發朋友圈 → 設定 → 打卡 → 孩子」的順序一個畫面一個畫面搬，每搬完一個就能上線測，不用一次改完。
+- 句子庫（文案）在 `share.js` 的文案區，英文版需要另外一套英文句子。
+
+## 版本號要改的地方
+`config.js` 的 version、`index.html` 三處 `?v=`、`kid.html` 三處 `?v=`、`adult.js` 裡 `share.js?v=` 的 import、`share.js` 裡 `works.js?v=` 和 `pick.js?v=` 的 import、`store.js` 裡 `works.js?v=` 的 import、`README.md` 標題和新段落、`share.js` 和 `works.js`、`pick.js` 檔頭註解。用 `grep -c` 確認每個檔的次數對得上。
+
+## 測試方法（雲端）
+Playwright chromium，390×844，`python3 -m http.server` 開資料夾；種資料用 `t2.py` 的 `SEED`；網址加 `?back=1`，`localStorage fc-kidMode='off'`。浮動的上下列會擋住 Playwright 的點擊，用 JS `.click()`。沒測過的是真正的 iPhone Safari（觸控手勢、實際視窗高度、效能）。
+
+## 目前做到哪、還沒做
+- 做到：發朋友圈（圖、作品集、草稿、從記錄挑、短片入口）。短片目前：旅行＝跳到現有的一鍵短片，例行＝跳到例行相簿，日常和小孩＝先改成做圖。
+- 下一步：日常、小孩「哪幾天」的短片（要讓 `video.js` 能吃一組照片加日期範圍）。
+- 擱置：App 名字改「風采」（網址和 repo 維持 fengcai）、全部／旅行月曆格放精選照片、AI 文案或真正的卡通化（要付費服務和後端）。

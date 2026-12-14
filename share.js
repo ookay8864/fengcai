@@ -1,11 +1,13 @@
-// 蜂采 發朋友圈（share.js，v0.64.0）
+// 蜂采 發朋友圈（share.js，v0.65.0）
 // 選照片 → 選文案類型 → 選配圖樣式（分鏡拼貼／明信片／卡通可愛／九宮格切圖）→ 複製文案並存圖。
 // 圖都在手機上用 canvas 畫，照片不會上傳；文案是內建的句子庫，不連網。
 // 這個檔案獨立：打卡、地圖、孩子頁都不用它。入口在 adult.js（底部分頁、打卡內頁、旅行頁、明信片頁）。
 import { esc, toast, uid } from './ui.js';
-import { workPut, workGet, workDel, workList, draftPut, draftGet, draftDel } from './works.js?v=0.64.0';
+import { mountPicker, collectPick } from './pick.js?v=0.65.0';
+import { workPut, workGet, workDel, workList, draftPut, draftGet, draftDel } from './works.js?v=0.65.0';
 
 const W = 1080, H = 1440;
+const MT = { img: '做圖', vid: '做短片', fromRec: '從記錄', pickTitle: '從記錄挑', use: '用這些照片', vTrip: '做這趟的短片', vRt: '進相簿做紀錄短片', vRtNote: '例行的短片在相簿裡，選好範圍和音樂再開始。', vToImg: '先用這些照片做圖', vSoon: '日常、小孩的短片下一版開放；現在先把這些照片做成圖。', none: '這段時間沒有照片', added: n => `加入 ${n} 張` }; // 新增畫面的字集中在這裡，之後做英文版換這張表
 const STYLES = [['collage', '分鏡拼貼'], ['postcard', '明信片'], ['cartoon', '卡通可愛'], ['grid', '九宮格'], ['shape', '造型卡']];
 const TYPES = [['daily', '日常'], ['poem', '詩句'], ['family', '親子'], ['funny', '俏皮']];
 const MAXSEL = 9;
@@ -800,6 +802,7 @@ export function mountShare(root, ctx = {}) {
   seedItems();
 
   root.innerHTML = `<div class="shr">
+    <div class="shr-mode" id="shrmode"><div class="shr-seg" role="group" aria-label="做什麼"><button type="button" data-md="img" class="on">${MT.img}</button><button type="button" data-md="vid">${MT.vid}</button></div></div>
     <div class="shr-stick" id="shrstick">
       <div class="shr-rec"><button type="button" class="btn main sm" id="shrnew" hidden>＋新作品</button><button type="button" class="btn main sm" id="shrrecgo">✨ 幫我排</button><button type="button" class="shr-chip" id="shrrecbk" aria-label="回到上一個排法" hidden>↶</button><button type="button" class="shr-chip" id="shrfavadd" aria-label="收藏這個樣式">♡</button><button type="button" class="shr-chip shr-wkb" id="shrwk">作品集</button></div>
       <div class="shr-pvw"><div class="shr-pv" id="shrpv"></div><button type="button" class="shr-zb" id="shrpvz" aria-pressed="false">放大</button></div>
@@ -828,8 +831,10 @@ export function mountShare(root, ctx = {}) {
     <div class="shr-foot"><button type="button" class="btn main shr-go" id="shrgo"></button></div>
     <p class="shr-note" id="shrnote"></p>
     <div id="shrone"></div>
+    <div class="shr-vid" id="shrvid" hidden><div id="shrvpk"></div><p class="shr-note" id="shrvnote" hidden></p><button type="button" class="btn main" id="shrvgo"></button></div>
   </div>
-  <div class="wkp" id="shrwkv" hidden></div>`;
+  <div class="wkp" id="shrwkv" hidden></div>
+  <div class="pk-ov" id="shrpkv" hidden><div class="pk-card"><div class="pk-h"><b>${MT.pickTitle}</b><button type="button" class="pk-x" id="shrpkx" aria-label="關閉">×</button></div><div id="shrpkb"></div><button type="button" class="btn main" id="shrpkgo">${MT.use}</button></div></div>`;
   const $q = s => root.querySelector(s);
   const wkBtn = $q('#shrwk'), topBox = document.getElementById('shrtop'); if (topBox) topBox.appendChild(wkBtn);
   let wkN = 0, wkBack = false;
@@ -879,7 +884,8 @@ export function mountShare(root, ctx = {}) {
   function drawPhotos() {
     { const ns = selItems().length, c = $q('#shrcnt'); if (c) { c.textContent = `照片　已選 ${ns}／${MAXSEL}${ns >= MAXSEL ? '　已滿，點縮圖上的 × 刪掉一張才能再加' : ''}`; c.classList.toggle('full', ns >= MAXSEL); } }
     $q('#shrph').innerHTML = S.items.map(it => `<button type="button" class="shr-th${it.sel ? ' on' : ''}${it.sel > usedCount() ? ' dim' : ''}" data-id="${esc(it.id)}" aria-label="${it.sel ? '取消選這張' : '選這張照片'}" aria-pressed="${it.sel ? 'true' : 'false'}"><img src="${it.url}" alt="">${it.sel ? `<em>${it.sel}</em>` : ''}<span class="shr-rm" data-rm="${esc(it.id)}" role="button" aria-label="刪掉這張照片">×</span></button>`).join('')
-      + `<label class="shr-th add" aria-label="從相簿加照片"><span>＋</span><small>相簿</small><input type="file" accept="image/*" multiple hidden></label>`;
+      + `<label class="shr-th add" aria-label="從相簿加照片"><span>＋</span><small>相簿</small><input type="file" accept="image/*" multiple hidden></label>`
+      + `<button type="button" class="shr-th add pk" id="shrpk" aria-label="從記錄挑照片"><span>▤</span><small>${MT.fromRec}</small></button>`;
   }
   function drawHint() {
     const n = selItems().length; let t;
@@ -1480,7 +1486,7 @@ export function mountShare(root, ctx = {}) {
   function draftSoon() { if (!dReady || dead) return; clearTimeout(dTmr); dTmr = setTimeout(draftSave, 1200); }
   const onHide = () => { if (document.visibilityState === 'hidden') draftSave(); };
   document.addEventListener('visibilitychange', onHide);
-  const touch = e => { if (e.target.closest && e.target.closest('#shrdrs,#shrnew')) return; dDirty = true; draftSoon(); };
+  const touch = e => { if (e.target.closest && e.target.closest('#shrdrs,#shrnew,#shrmode')) return; dDirty = true; draftSoon(); };
   root.addEventListener('input', touch); root.addEventListener('change', touch); root.addEventListener('click', touch);
   async function draftLoad() {
     await dChain; let d = null; try { d = await draftGet(); } catch (e) { d = null; }
@@ -1500,6 +1506,50 @@ export function mountShare(root, ctx = {}) {
   $q('#shrdrs').addEventListener('click', () => { newWork(); });
 
   draftLoad();
+
+  // ----- v0.65.0 做圖／做短片、從記錄挑（來源與範圍的畫面在 pick.js）-----
+  let pkImg = null, pkVid = null, pkVidSel = null;
+  const goTo = h => { if (ctx.go) ctx.go(h); else location.hash = h; };
+  function drawVid() {
+    const s = pkVidSel || {}, note = $q('#shrvnote'); let lab = MT.vToImg, nt = MT.vSoon;
+    if (s.src === 'trip') { lab = MT.vTrip; nt = ''; } else if (s.src === 'rt') { lab = MT.vRt; nt = MT.vRtNote; }
+    $q('#shrvgo').textContent = lab; note.textContent = nt; note.hidden = !nt;
+  }
+  function modeSet(m) {
+    $q('.shr').classList.toggle('vmode', m === 'vid'); $q('#shrvid').hidden = m !== 'vid';
+    root.querySelectorAll('#shrmode [data-md]').forEach(b => b.classList.toggle('on', b.dataset.md === m));
+    if (m === 'vid' && !pkVid) pkVid = mountPicker($q('#shrvpk'), { mode: 'vid', onChange: s => { pkVidSel = s; drawVid(); } });
+    if (m === 'vid') drawVid();
+    window.scrollTo?.(0, 0);
+  }
+  async function useSel(s) {
+    const r = await collectPick(s);
+    if (!r.photos.length) { toast(MT.none); return 0; }
+    const had = selItems().length, have = new Set(S.items.map(i => i.id)); let added = 0, n = had;
+    r.photos.forEach(p => {
+      if (have.has(p.id)) return; have.add(p.id);
+      const it = { id: p.id, blob: p.blob, url: mkUrl(p.thumb || p.blob), sel: 0, cache: {}, fx: .5, fy: .5, zm: 1 };
+      if (n < MAXSEL) it.sel = ++n; S.items.push(it); added++;
+    });
+    if (!added) { toast(MT.none); return 0; }
+    if (!had) { S.ts = r.ts; drawDate(); }
+    if (!S.capIn && r.place) { S.capIn = r.place; pl.value = r.place; capSync(); }
+    S.pick = null; S.cx = .5; S.cy = .5; S.zoom = 1; drawPhotos(); drawHint(); drawOpts(); drawGo(); schedule(); toast(MT.added(added));
+    return added;
+  }
+  root.addEventListener('click', async e => {
+    const t = e.target, md = t.closest('#shrmode [data-md]');
+    if (md) { modeSet(md.dataset.md); return; }
+    if (t.closest('#shrpk')) { $q('#shrpkv').hidden = false; if (!pkImg) pkImg = mountPicker($q('#shrpkb'), { mode: 'img' }); return; }
+    if (t.closest('#shrpkx') || t.id === 'shrpkv') { $q('#shrpkv').hidden = true; return; }
+    if (t.closest('#shrpkgo')) { if (pkImg && await useSel(pkImg.sel())) $q('#shrpkv').hidden = true; return; }
+    if (t.closest('#shrvgo')) {
+      const s = pkVidSel || (pkVid && pkVid.sel()) || {};
+      if (s.src === 'trip' && s.tripId) { goTo('video/' + s.tripId); return; }
+      if (s.src === 'rt' && s.rtId) { goTo('rt/' + s.rtId); return; }
+      if (await useSel(s)) modeSet('img');
+    }
+  });
 
   // ----- 長按縮圖拖動排順序（兩張互換） -----
   const ph = $q('#shrph'); let dr = null, lp = null;
@@ -1532,7 +1582,7 @@ export function mountShare(root, ctx = {}) {
 
   const api = {
     S,
-    destroy() { draftSave(); dead = true; document.removeEventListener('visibilitychange', onHide); clearTimeout(dTmr); clearTimeout(tmr); tok++; urls.forEach(u => URL.revokeObjectURL(u)); wkUrls.forEach(u => URL.revokeObjectURL(u)); S.items.forEach(i => { i.cache = {}; }); S.gimg = null; }
+    destroy() { if (pkImg) pkImg.destroy(); if (pkVid) pkVid.destroy(); draftSave(); dead = true; document.removeEventListener('visibilitychange', onHide); clearTimeout(dTmr); clearTimeout(tmr); tok++; urls.forEach(u => URL.revokeObjectURL(u)); wkUrls.forEach(u => URL.revokeObjectURL(u)); S.items.forEach(i => { i.cache = {}; }); S.gimg = null; }
   };
   cur = api; return api;
 }

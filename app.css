@@ -2178,3 +2178,33 @@ html:has(body.adult){overflow-x:hidden;max-width:100%}
 .wk-side{flex:1;min-width:0;display:flex;justify-content:flex-end;align-self:flex-start;padding:0}
 .wk-arr{width:auto;height:auto;border:0;border-radius:0;background:none;box-shadow:none;padding:6px 8px;font-size:20px;color:var(--ink-soft);line-height:1}
 .wk-oh{margin:0 0 8px}
+
+/* v0.65.0 做圖／做短片切換、從記錄挑 */
+.shr-mode{padding:14px 50px 8px 0}
+.shr-mode .shr-seg button{font-size:14px;padding:8px 0}
+.shr.vmode > :not(.shr-mode):not(.shr-vid){display:none !important}
+.shr-vid{display:flex;flex-direction:column;gap:8px}
+.shr-vid[hidden],.pk-ov[hidden]{display:none}
+.shr-vid .btn{margin-top:10px;min-height:48px;font-size:16px}
+.shr-th.add.pk{background:var(--bg-accent,#fff6dc);border-color:var(--honey);color:var(--honey-deep);cursor:pointer;font-family:inherit}
+.shr-th.add.pk span{font-size:18px}
+.pk-ov{position:fixed;inset:0;z-index:62;background:rgba(30,18,4,.55);display:flex;align-items:flex-end;justify-content:center}
+.pk-card{width:100%;max-width:520px;max-height:88vh;overflow:auto;background:var(--card);border-radius:20px 20px 0 0;padding:14px 16px calc(16px + env(safe-area-inset-bottom));display:flex;flex-direction:column;gap:6px}
+.pk-h{display:flex;align-items:center;justify-content:space-between}
+.pk-h b{font-size:16px}
+.pk-x{width:36px;height:36px;border-radius:50%;border:0;background:var(--honey-soft);font-size:22px;line-height:1;color:var(--ink);cursor:pointer}
+.pk-list{display:flex;flex-direction:column;gap:6px}
+.pk-card .pk-list{max-height:34vh;overflow:auto}
+.pk-list .pk-it{display:flex;width:auto;max-width:none;max-height:none;overflow:visible;border-radius:12px;padding:10px 12px;flex-direction:row;align-items:center;justify-content:space-between;gap:8px;border:1px solid var(--line);background:var(--card);cursor:pointer;color:var(--ink);text-align:left}
+.pk-list .pk-it.on{border:1.5px solid var(--honey);background:var(--honey-soft)}
+.pk-list .pk-it span{display:flex;flex-direction:column;gap:2px}
+.pk-list .pk-it small{font-size:12px;color:var(--ink-soft)}
+.pk-list .pk-it i{font-style:normal;color:var(--honey-deep);font-weight:800}
+.pk-chips{display:flex;flex-wrap:wrap;gap:6px}
+.pk-chips .shr-chip.on{background:var(--honey-soft);border-color:var(--honey);font-weight:800}
+.pk-dt{display:flex;align-items:center;gap:8px;margin-top:2px}
+.pk-dt input{flex:1;min-width:0;padding:8px;border:1px solid var(--line);border-radius:10px;background:var(--card);color:var(--ink);font:inherit;font-size:14px}
+.pk-sum{margin:6px 0 2px;font-size:13px;color:var(--ink-soft);min-height:18px;text-align:center}
+#shrpkgo{margin-top:6px;min-height:48px}
+.shr-vid .shr-lab,.pk-card .shr-lab{margin:8px 0 2px}
+.shr-vid .shr-seg,.pk-card .shr-seg{margin:0}
