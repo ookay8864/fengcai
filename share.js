@@ -1,9 +1,9 @@
-// 蜂采 發朋友圈（share.js，v0.60.0）
+// 蜂采 發朋友圈（share.js，v0.61.0）
 // 選照片 → 選文案類型 → 選配圖樣式（分鏡拼貼／明信片／卡通可愛／九宮格切圖）→ 複製文案並存圖。
 // 圖都在手機上用 canvas 畫，照片不會上傳；文案是內建的句子庫，不連網。
 // 這個檔案獨立：打卡、地圖、孩子頁都不用它。入口在 adult.js（底部分頁、打卡內頁、旅行頁、明信片頁）。
 import { esc, toast, uid } from './ui.js';
-import { workPut, workGet, workDel, workList } from './works.js?v=0.60.0';
+import { workPut, workGet, workDel, workList } from './works.js?v=0.61.0';
 
 const W = 1080, H = 1440;
 const STYLES = [['collage', '分鏡拼貼'], ['postcard', '明信片'], ['cartoon', '卡通可愛'], ['grid', '九宮格'], ['shape', '造型卡']];
@@ -543,26 +543,24 @@ function toneFill(x, rx, ry, rw, rh, night, seed) {
   } else { x.fillStyle = 'rgba(255,206,120,.2)'; x.fillRect(rx, ry, rw, rh); x.fillStyle = 'rgba(255,255,235,.08)'; x.fillRect(rx, ry, rw, rh); }
   x.restore();
 }
-function pcDual(S, imgs, fs) { // 雙版卡：兩張卡片，每張左白天、右夜晚
+function pcDual(S, imgs, fs) { // 雙版卡（v0.61.0）：一張大卡，左白天、右夜晚
   const c = newCanvas(W, H), x = c.getContext('2d'); x.textBaseline = 'alphabetic';
   x.fillStyle = '#EFE8DC'; x.fillRect(0, 0, W, H); speck(x, '#8a7a60', 1500, 5, .16);
-  const n = imgs.length, CW = 840, CH = 560, ins = 20, hw = (CW - 2 * ins) / 2, hh = CH - 2 * ins, cards = [[60, 150], [180, 770]];
-  const rects = [[], []]; // 每張照片出現的位置
-  cards.forEach(([cx, cy], k) => {
-    x.save(); softShadow(x, .26, 30, 12); x.fillStyle = '#fff'; x.fillRect(cx, cy, CW, CH); x.restore();
-    for (let col = 0; col < 2; col++) {
-      const pi = n > 1 ? (k + col) % 2 : 0, hx = cx + ins + col * hw, hy = cy + ins, night = k === 0 ? col === 1 : col === 0;
-      x.save(); x.beginPath(); x.rect(hx, hy, hw, hh); x.clip(); cover(x, imgs[pi], hx, hy, hw, hh, 0, fs && fs[pi]); x.restore();
-      toneFill(x, hx, hy, hw, hh, night, 3 + k * 2 + col);
-      x.save(); x.fillStyle = '#fff'; x.shadowColor = 'rgba(0,0,0,.4)'; x.shadowBlur = 4; x.font = `600 22px ${FONT}`; x.textAlign = 'left'; spaced(x, night ? 'NIGHT' : 'DAY', hx + 18, hy + hh - 18, 4); x.restore();
-      rects[pi].push([hx, hy, hw, hh]);
-    }
-    x.fillStyle = '#fff'; x.fillRect(cx + CW / 2 - 2, cy + ins, 4, hh);
-  });
+  const n = imgs.length, CW = 900, CH = 980, cx = 90, cy = 170, ins = 22, hw = (CW - 2 * ins) / 2, hh = CH - 2 * ins, rects = [[], []];
+  x.save(); softShadow(x, .26, 34, 14); x.fillStyle = '#fff'; x.fillRect(cx, cy, CW, CH); x.restore();
+  for (let col = 0; col < 2; col++) {
+    const pi = n > 1 ? col : 0, hx = cx + ins + col * hw, hy = cy + ins, night = col === 1;
+    x.save(); x.beginPath(); x.rect(hx, hy, hw, hh); x.clip(); cover(x, imgs[pi], hx, hy, hw, hh, 0, fs && fs[pi]); x.restore();
+    toneFill(x, hx, hy, hw, hh, night, 3 + col);
+    x.save(); x.fillStyle = '#fff'; x.shadowColor = 'rgba(0,0,0,.4)'; x.shadowBlur = 4; x.font = `600 24px ${FONT}`; x.textAlign = 'left'; spaced(x, night ? 'NIGHT' : 'DAY', hx + 20, hy + hh - 22, 4); x.restore();
+    rects[pi].push([hx, hy, hw, hh]);
+  }
+  x.fillStyle = '#fff'; x.fillRect(cx + CW / 2 - 2, cy + ins, 4, hh);
   S.shapes = rects.slice(0, n).map(rs => ({ bb: rs[0], path: c2 => { c2.beginPath(); rs.forEach(r => c2.rect(r[0], r[1], r[2], r[3])); } }));
-  x.fillStyle = '#8A7A60'; x.textAlign = 'left'; x.font = `600 24px ${FONT}`; spaced(x, 'DAY & NIGHT', 70, 112, 5);
-  const dt = ds(S); if (dt) { x.textAlign = 'right'; x.font = `500 26px ${FONT}`; x.fillText(dt, 900, 112); }
-  x.textAlign = 'center'; x.fillStyle = '#4A3B28'; x.fillText(fitFont(x, capOr(S, '今天的好時光'), 760, 46, 30, 700, SERIF), 540, 1372);
+  x.fillStyle = '#8A7A60'; x.textAlign = 'left'; x.font = `600 26px ${FONT}`; spaced(x, 'DAY & NIGHT', cx + 6, 124, 5);
+  const dt = ds(S); if (dt) { x.textAlign = 'right'; x.font = `500 28px ${FONT}`; x.fillText(dt, cx + CW - 6, 124); }
+  x.textAlign = 'center'; x.fillStyle = '#4A3B28'; x.fillText(fitFont(x, capOr(S, '今天的好時光'), 800, 58, 34, 700, SERIF), 540, 1256);
+  x.fillStyle = '#C9B48A'; x.fillRect(540 - 60, 1300, 120, 3);
   brand(x, '#9A8B76', false, 1418); return c;
 }
 
@@ -802,11 +800,11 @@ export function mountShare(root, ctx = {}) {
 
   root.innerHTML = `<div class="shr">
     <div class="shr-stick" id="shrstick">
-      <div class="shr-rec"><button type="button" class="btn main sm" id="shrrecgo">✨ 幫我排一個</button><button type="button" class="shr-chip" id="shrfavadd">♡ 收藏</button><button type="button" class="shr-chip" id="shrpvz" aria-pressed="false">🔍 放大</button></div>
-      <div class="shr-pv" id="shrpv"></div>
+      <div class="shr-rec"><button type="button" class="btn main sm" id="shrrecgo">✨ 幫我排</button><button type="button" class="shr-chip" id="shrrecbk" aria-label="回到上一個排法" hidden>↶</button><button type="button" class="shr-chip" id="shrfavadd">♡ 收藏</button><button type="button" class="shr-chip shr-wkb" id="shrwk">作品集</button></div>
+      <div class="shr-pvw"><div class="shr-pv" id="shrpv"></div><button type="button" class="shr-zb" id="shrpvz" aria-pressed="false">放大</button></div>
     </div>
     <div class="shr-favs" id="shrfavs" hidden></div>
-    <div class="shr-bar" id="shrbar"><button type="button" class="shr-chip" id="shrnew" hidden>＋新作品</button><button type="button" class="shr-chip shr-wkb" id="shrwk">作品集</button></div>
+    <div class="shr-bar" id="shrbar"><button type="button" class="shr-chip" id="shrnew" hidden>＋新作品</button></div>
     <div class="shr-photos" id="shrph"></div>
     <p class="shr-hint" id="shrhint"></p>
     <p class="shr-note" id="shrpvn" hidden></p>
@@ -825,7 +823,7 @@ export function mountShare(root, ctx = {}) {
     <textarea class="inp shr-tx" id="shrtx" rows="3" aria-label="朋友圈文案，可以直接修改"></textarea>
     <div class="shr-sub"><button type="button" class="shr-link" id="shrpr">‹ 上一句</button><button type="button" class="shr-link" id="shrnx">換一句 ›</button></div>
     <div class="shr-two"><label class="shr-chk"><input type="checkbox" id="shrtxcp" checked> 複製到朋友圈</label><label class="shr-chk"><input type="checkbox" id="shrtxon"> 這句也印在圖上</label></div>
-    <button type="button" class="btn main shr-go" id="shrgo"></button>
+    <div class="shr-foot"><button type="button" class="btn main shr-go" id="shrgo"></button></div>
     <p class="shr-note" id="shrnote"></p>
     <div id="shrone"></div>
   </div>
@@ -833,7 +831,7 @@ export function mountShare(root, ctx = {}) {
   const $q = s => root.querySelector(s);
   const wkBtn = $q('#shrwk'), topBox = document.getElementById('shrtop'); if (topBox) topBox.appendChild(wkBtn);
   let wkN = 0, wkBack = false;
-  const drawWkBtn = () => { wkBtn.className = 'shr-chip shr-wkb' + (wkBack ? ' back' : ''); wkBtn.textContent = wkBack ? '‹ 回作品集' : '作品集' + (wkN ? ' ' + wkN : ''); };
+  const drawWkBtn = () => { wkBtn.className = 'shr-chip shr-wkb' + (wkBack ? ' back' : ''); wkBtn.textContent = wkBack ? '‹ 作品集' : '作品集' + (wkN ? ' ' + wkN : ''); };
   const setBack = v => { wkBack = v; drawWkBtn(); };
   const tx = $q('#shrtx'), pl = $q('#shrpl'), pv = $q('#shrpv');
   pl.value = S.capIn;
@@ -915,7 +913,8 @@ export function mountShare(root, ctx = {}) {
     else if (!S.fxUser) { if (S.style === 'cartoon' && S.fx === 'none') S.fx = 'comic'; else if (old === 'cartoon' && S.style !== 'cartoon' && S.fx === 'comic') S.fx = 'none'; }
     refreshAll(); schedule();
   };
-  let recBag = [], recN = -1, recLast = '';
+  let recBag = [], recN = -1, recLast = '', recHist = [];
+  const recSnap = () => ({ style: S.style, pcs: S.pcs, cbg: S.cbg, shp: S.shp, wo: S.wo, layout: S.layout });
   function recNext() {
     const n = Math.max(1, Math.min(selItems().length, 9));
     if (recN !== n || !recBag.length) { recN = n; recBag = shuffle(RECS(n)); if (recBag.length > 1 && recLast && JSON.stringify(recBag[recBag.length - 1]) === recLast) recBag.reverse(); }
@@ -923,8 +922,9 @@ export function mountShare(root, ctx = {}) {
     const key = JSON.stringify(p); if (key === recLast && recBag.length) { const q = recBag.pop(); recBag.unshift(p); p = q; }
     recLast = JSON.stringify(p);
     const full = { pcs: S.pcs, shp: S.shp, cbg: S.cbg, layout: S.layout, ...p };
+    recHist.push(recSnap()); if (recHist.length > 30) recHist.shift(); $q('#shrrecbk').hidden = false;
     applyPreset(p);
-    $q('#shrrecgo').textContent = '✨ 再換一個';
+    $q('#shrrecgo').textContent = '✨ 換一個';
     toast(`${n} 張照片：${nameOf(full)}`);
     try { $q('#shrpv').scrollIntoView({ block: 'nearest', behavior: 'smooth' }); } catch (e) { /* 沒關係 */ }
   }
@@ -1034,10 +1034,10 @@ export function mountShare(root, ctx = {}) {
   const refreshAll = () => { drawFavs(); drawFx(); drawChips(); drawPhotos(); drawHint(); drawStyles(); drawOpts(); drawGo(); drawLineNav(); };
 
   // ----- 預覽 -----
-  function showEmpty() { pv.innerHTML = `<p class="shr-empty">選好照片後，這裡會出現預覽</p>`; }
+  function showEmpty() { pv.classList.remove('busy'); pv.innerHTML = `<p class="shr-empty">選好照片後，這裡會出現預覽</p>`; }
   const multi = () => S.style === 'collage' || S.style === 'postcard' || S.style === 'cartoon' || S.style === 'shape';
   function paint(c) {
-    S.lastC = c;
+    S.lastC = c; pv.classList.remove('busy');
     let cv = pv.querySelector('canvas');
     if (!cv) { pv.innerHTML = '<canvas></canvas>'; cv = pv.querySelector('canvas'); bindDrag(cv); }
     cv.width = c.width; cv.height = c.height; const g = cv.getContext('2d'); g.drawImage(c, 0, 0);
@@ -1187,7 +1187,7 @@ export function mountShare(root, ctx = {}) {
     it.cache[key] = t; return t;
   }
   async function getImg(it, max) { if (it.cache[max]) return it.cache[max]; const c = await decode(it.blob, max); it.cache[max] = c; return c; }
-  function schedule(delay = 40) { S.ready = false; clearTimeout(tmr); tmr = setTimeout(prepare, delay); }
+  function schedule(delay = 40) { S.ready = false; if (pv.querySelector('canvas')) pv.classList.add('busy'); clearTimeout(tmr); tmr = setTimeout(prepare, delay); }
   async function prepare() {
     if (dead) return;
     const my = ++tok, used = usedItems();
@@ -1211,7 +1211,7 @@ export function mountShare(root, ctx = {}) {
       }
       if (my !== tok) return;
       S.blobs = blobs; S.ready = true;
-    } catch (e) { console.error(e); toast('做圖時出錯：' + e.message); }
+    } catch (e) { console.error(e); pv.classList.remove('busy'); toast('做圖時出錯：' + e.message); }
   }
 
   // ----- 存圖與複製 -----
@@ -1240,7 +1240,7 @@ export function mountShare(root, ctx = {}) {
   const WKF = [['all', '全部'], ['collage', '拼貼'], ['postcard', '明信片'], ['cartoon', '卡通'], ['grid', '九宮格'], ['shape', '造型卡']];
   const WKN = { collage: '分鏡拼貼', postcard: '明信片', cartoon: '卡通可愛', grid: '九宮格', shape: '造型卡' };
   const WD = '日一二三四五六';
-  let wkF = 'all', wkUrls = [], wkAct = null, wkDel = false;
+  let wkF = 'all', wkUrls = [], wkAct = null, wkDel = false, wkShown = [];
   const edEl = () => $q('.shr'), wkEl = () => $q('#shrwkv');
   async function countWorks() {
     try { const n = (await workList()).length; wkN = n; drawWkBtn(); } catch (e) { /* 沒關係 */ }
@@ -1273,7 +1273,7 @@ export function mountShare(root, ctx = {}) {
     let list = []; try { list = await workList(); } catch (e) { toast('作品集讀不出來'); }
     wkUrls.forEach(u => URL.revokeObjectURL(u)); wkUrls = [];
     list.sort((a, b) => b.created - a.created);
-    const shown = wkF === 'all' ? list : list.filter(w => w.style === wkF);
+    const shown = wkF === 'all' ? list : list.filter(w => w.style === wkF); wkShown = shown.map(w => w.id);
     const months = new Map();
     shown.forEach(w => { const d = new Date(w.created), mk = `${d.getFullYear()} 年 ${d.getMonth() + 1} 月`, dk = `${pad2(d.getMonth() + 1)}.${pad2(d.getDate())}　週${WD[d.getDay()]}`; if (!months.has(mk)) months.set(mk, new Map()); const m = months.get(mk); if (!m.has(dk)) m.set(dk, []); m.get(dk).push(w); });
     const card = w => { const u = URL.createObjectURL(w.thumb); wkUrls.push(u); return `<button type="button" class="wk-c" data-wid="${esc(w.id)}"><img src="${u}" alt="${esc(WKN[w.style] || '')}${w.cap ? ' ' + esc(w.cap) : ''}"><small>${esc(WKN[w.style] || '')}${w.cap ? ' · ' + esc(w.cap) : ''}</small></button>`; };
@@ -1284,9 +1284,24 @@ export function mountShare(root, ctx = {}) {
       h += `<h3 class="wk-mo">${mk}</h3>`;
       days.forEach((ws, dk) => { h += `<div class="wk-day"><div class="wk-dh">${dk}</div><div class="wk-g">${ws.map(card).join('')}</div></div>`; });
     });
-    if (wkAct) { const su = URL.createObjectURL(wkAct.rec.thumb); wkUrls.push(su); h += `<div class="wk-sheet" data-wk="x"><div class="wk-sp"><img src="${su}" alt=""><div class="wk-sb"><button type="button" class="btn main" data-wk="edit">編輯</button><button type="button" class="btn" data-wk="dl">再下載</button><button type="button" class="btn wk-del${wkDel ? ' sure' : ''}" data-wk="del">${wkDel ? '再按一次，確定刪除' : '刪除'}</button><button type="button" class="shr-link" data-wk="close">關閉</button></div></div></div>`; }
+    if (wkAct) {
+      const r = wkAct.rec, big = r.style !== 'grid' && r.files && r.files[0] ? r.files[0] : r.thumb, su = URL.createObjectURL(big); wkUrls.push(su);
+      const d = new Date(r.created), n = wkShown.length, ix = wkAct.idx;
+      h += `<div class="wk-view" data-wk="x"><div class="wk-vc"><button type="button" class="wk-x" data-wk="close" aria-label="關閉">×</button>`
+        + `<div class="wk-stage"><button type="button" class="wk-nav l" data-wk="prev" aria-label="上一件"${ix > 0 ? '' : ' hidden'}>‹</button><img class="wk-vi${r.style === 'shape' && r.white === false ? ' alpha' : ''}" src="${su}" alt="" draggable="false"><button type="button" class="wk-nav r" data-wk="next" aria-label="下一件"${ix >= 0 && ix < n - 1 ? '' : ' hidden'}>›</button></div>`
+        + `<p class="wk-meta">${ix >= 0 ? ix + 1 : 1} / ${n || 1}　${esc(WKN[r.style] || '')}　${d.getFullYear()}.${pad2(d.getMonth() + 1)}.${pad2(d.getDate())}</p>`
+        + `<div class="wk-btns"><button type="button" class="btn main" data-wk="edit">再編輯</button><button type="button" class="btn" data-wk="dl">再下載</button><button type="button" class="btn wk-del${wkDel ? ' sure' : ''}" data-wk="del">${wkDel ? '再按一次刪除' : '刪除'}</button></div></div></div>`;
+    }
     wkEl().innerHTML = h;
   }
+  async function wkNav(d) {
+    if (!wkAct) return; const ni = wkAct.idx + d, id = wkShown[ni]; if (id == null) return;
+    let r = null; try { r = await workGet(id); } catch (e) { /* 下面處理 */ }
+    if (!r) return; wkAct = { rec: r, idx: ni }; wkDel = false; await drawWorks();
+  }
+  let wkSw = null;
+  wkEl().addEventListener('pointerdown', e => { wkSw = e.target.closest('.wk-vi') ? { x: e.clientX, y: e.clientY } : null; });
+  wkEl().addEventListener('pointerup', e => { if (!wkSw) return; const dx = e.clientX - wkSw.x, dy = e.clientY - wkSw.y; wkSw = null; if (Math.abs(dx) > 50 && Math.abs(dx) > Math.abs(dy) * 1.5) wkNav(dx < 0 ? 1 : -1); });
   wkBtn.addEventListener('click', openWorks);
   $q('#shrnew').addEventListener('click', newWork);
   wkEl().addEventListener('click', async e => {
@@ -1296,7 +1311,7 @@ export function mountShare(root, ctx = {}) {
     if (c) {
       let w = null; try { w = await workGet(c.dataset.wid); } catch (er) { /* 下面處理 */ }
       if (!w) { toast('這個作品讀不出來'); return; }
-      wkAct = { rec: w }; wkDel = false; await drawWorks(); return;
+      wkAct = { rec: w, idx: wkShown.indexOf(w.id) }; wkDel = false; await drawWorks(); return;
     }
     const a = t.closest('[data-wk]'); if (!a) return;
     const k = a.dataset.wk;
@@ -1304,6 +1319,7 @@ export function mountShare(root, ctx = {}) {
     if (k === 'new') { newWork(); return; }
     if (k === 'x' || k === 'close') { if (k === 'close' || t === a) { wkAct = null; wkDel = false; await drawWorks(); } return; }
     if (!wkAct) return;
+    if (k === 'prev' || k === 'next') { await wkNav(k === 'next' ? 1 : -1); return; }
     const w = wkAct.rec;
     if (k === 'edit') { loadWork(w); return; }
     if (k === 'dl') {
@@ -1344,6 +1360,7 @@ export function mountShare(root, ctx = {}) {
     }
     const st = t.closest('[data-st]');
     if (t.closest('#shrrecgo')) { recNext(); return; }
+    if (t.closest('#shrrecbk')) { const sn = recHist.pop(); if (sn) { applyPreset(sn); toast(`回到：${nameOf(sn)}`); } $q('#shrrecbk').hidden = !recHist.length; return; }
     if (t.closest('#shrfavadd')) { favAdd(); return; }
     const fvx = t.closest('[data-favx]');
     if (fvx) { favSet(favGet().filter(f => f.id !== fvx.dataset.favx)); drawFavs(); return; }
@@ -1388,7 +1405,7 @@ export function mountShare(root, ctx = {}) {
   $q('#shrcapon').addEventListener('change', e => { S.capOn = e.target.checked; capSync(); });
   $q('#shrtxon').addEventListener('change', e => { S.txOn = e.target.checked; capSync(); });
   $q('#shrtxcp').addEventListener('change', e => { S.txCp = e.target.checked; });
-  const pvz = $q('#shrpvz'); pvz.addEventListener('click', () => { const big = !$q('#shrstick').classList.contains('big'); $q('#shrstick').classList.toggle('big', big); pvz.textContent = big ? '🔍 縮小' : '🔍 放大'; pvz.setAttribute('aria-pressed', big ? 'true' : 'false'); });
+  const pvz = $q('#shrpvz'); pvz.addEventListener('click', () => { const big = !$q('#shrstick').classList.contains('big'); $q('#shrstick').classList.toggle('big', big); pvz.textContent = big ? '縮小' : '放大'; pvz.setAttribute('aria-pressed', big ? 'true' : 'false'); });
 
   tx.value = newLine(); capSync(false); $q('#shrcapon').checked = true; refreshAll(); showEmpty(); schedule(10);
 
