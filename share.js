@@ -1,9 +1,9 @@
-// 蜂采 發朋友圈（share.js，v0.62.0）
+// 蜂采 發朋友圈（share.js，v0.63.0）
 // 選照片 → 選文案類型 → 選配圖樣式（分鏡拼貼／明信片／卡通可愛／九宮格切圖）→ 複製文案並存圖。
 // 圖都在手機上用 canvas 畫，照片不會上傳；文案是內建的句子庫，不連網。
 // 這個檔案獨立：打卡、地圖、孩子頁都不用它。入口在 adult.js（底部分頁、打卡內頁、旅行頁、明信片頁）。
 import { esc, toast, uid } from './ui.js';
-import { workPut, workGet, workDel, workList } from './works.js?v=0.62.0';
+import { workPut, workGet, workDel, workList, draftPut, draftGet, draftDel } from './works.js?v=0.63.0';
 
 const W = 1080, H = 1440;
 const STYLES = [['collage', '分鏡拼貼'], ['postcard', '明信片'], ['cartoon', '卡通可愛'], ['grid', '九宮格'], ['shape', '造型卡']];
@@ -779,7 +779,7 @@ function tileSize(S, img) {
 }
 
 // ---------- 主畫面 ----------
-let cur = null;
+let cur = null, dChain = Promise.resolve();
 export function destroyShare() { if (cur) { cur.destroy(); cur = null; } }
 
 // ctx：{ photos:[{id, blob, thumb?}], place, ts, pre }。沒給 photos＝只能從相簿選（底部分頁用）。
@@ -788,6 +788,7 @@ export function mountShare(root, ctx = {}) {
   const base = () => ({ items: [], type: 'daily', style: 'collage', cut: 9, fit: 'fill', zoom: 1, cx: .5, cy: .5, place: ctx.place || '', cap: ctx.place || '', ts: ctx.ts || Date.now(), blobs: [], ready: false, gimg: null, q: {}, showOnes: false, done: new Set(), layout: 'grid', fx: 'none', fxs: {}, lum: 0, capIn: ctx.place || '', capOn: true, txOn: false, txCp: true, nocap: false, fxUser: false, white: true, pcs: 'classic', cbg: 'pink', dateOn: true, shp: 'arch', wo: 'v', cutc: '旅', cgs: 1, cgr: 0, cgx: 0, cgy: 0, off: null, hit: null, pick: null, hist: [], hp: -1, lastC: null, shapes: null, noClick: false, imgs: null, ov: null, workId: null, workAt: 0 });
   const S = base();
   let tok = 0, tmr = null, dead = false;
+  let dReady = false, dTmr = null, dSig = '', dDirty = false; // 草稿狀態（要放在 schedule 之前）
   const urls = [];
   const mkUrl = b => { const u = URL.createObjectURL(b); urls.push(u); return u; };
 
@@ -805,6 +806,7 @@ export function mountShare(root, ctx = {}) {
     </div>
     <div class="shr-favs" id="shrfavs" hidden></div>
     <div class="shr-bar" id="shrbar"><button type="button" class="shr-chip" id="shrnew" hidden>＋新作品</button></div>
+    <p class="shr-draft" id="shrdraft" hidden><span id="shrdrt"></span><button type="button" class="shr-link" id="shrdrs">重新開始</button></p>
     <p class="shr-lab shr-cnt" id="shrcnt"></p>
     <div class="shr-photos" id="shrph"></div>
     <p class="shr-hint" id="shrhint"></p>
@@ -1189,7 +1191,7 @@ export function mountShare(root, ctx = {}) {
     it.cache[key] = t; return t;
   }
   async function getImg(it, max) { if (it.cache[max]) return it.cache[max]; const c = await decode(it.blob, max); it.cache[max] = c; return c; }
-  function schedule(delay = 40) { S.ready = false; if (pv.querySelector('canvas')) pv.classList.add('busy'); clearTimeout(tmr); tmr = setTimeout(prepare, delay); }
+  function schedule(delay = 40) { draftSoon(); S.ready = false; if (pv.querySelector('canvas')) pv.classList.add('busy'); clearTimeout(tmr); tmr = setTimeout(prepare, delay); }
   async function prepare() {
     if (dead) return;
     const my = ++tok, used = usedItems();
@@ -1242,7 +1244,7 @@ export function mountShare(root, ctx = {}) {
   const WKF = [['all', '全部'], ['collage', '拼貼'], ['postcard', '明信片'], ['cartoon', '卡通'], ['grid', '九宮格'], ['shape', '造型卡']];
   const WKN = { collage: '分鏡拼貼', postcard: '明信片', cartoon: '卡通可愛', grid: '九宮格', shape: '造型卡' };
   const WD = '日一二三四五六';
-  let wkF = 'all', wkUrls = [], wkAct = null, wkDel = false, wkShown = [], wkOpen = new Set(), wkMulti = [];
+  let wkF = 'all', wkUrls = [], wkAct = null, wkDel = false, wkShown = [], wkOpen = new Set(), wkMulti = [], wkCur = new Map(), wkNoClick = false;
   const edEl = () => $q('.shr'), wkEl = () => $q('#shrwkv');
   async function countWorks() {
     try { const n = (await workList()).length; wkN = n; drawWkBtn(); } catch (e) { /* 沒關係 */ }
@@ -1254,11 +1256,11 @@ export function mountShare(root, ctx = {}) {
     const tw = 360, th = Math.round(tw * S.lastC.height / S.lastC.width), t = newCanvas(tw, th), tg = t.getContext('2d'); tg.fillStyle = '#fff'; tg.fillRect(0, 0, tw, th); tg.drawImage(S.lastC, 0, 0, tw, th);
     if (!S.workId) { S.workId = uid(); S.workAt = Date.now(); }
     await workPut({ id: S.workId, created: S.workAt, saved: Date.now(), style: S.style, layout: S.layout, fx: S.fx, fxs: S.fxs, lum: S.lum, white: S.white, pcs: S.pcs, cbg: S.cbg, shp: S.shp, wo: S.wo, cutc: S.cutc, cgs: S.cgs, cgr: S.cgr, cgx: S.cgx, cgy: S.cgy, cut: S.cut, fit: S.fit, zoom: S.zoom, cx: S.cx, cy: S.cy, cap: S.cap, capIn: S.capIn, capOn: S.capOn, txOn: S.txOn, txCp: S.txCp, ts: S.ts, dateOn: S.dateOn, type: S.type, text, items, files: files.map(f => f.slice(0, f.size, f.type || 'image/jpeg')), thumb: await toBlob(t, .82) });
-    $q('#shrnew').hidden = false; countWorks(); return true;
+    draftClear(); $q('#shrnew').hidden = false; countWorks(); return true;
   }
   function resetWorkUi() { pl.value = S.capIn; $q('#shrcapon').checked = S.capOn !== false; $q('#shrtxon').checked = !!S.txOn; $q('#shrtxcp').checked = S.txCp !== false; capSync(false); drawDate(); refreshAll(); showEmpty(); window.scrollTo?.(0, 0); }
   function newWork() {
-    tok++; urls.forEach(u => URL.revokeObjectURL(u)); urls.length = 0;
+    tok++; urls.forEach(u => URL.revokeObjectURL(u)); urls.length = 0; draftClear();
     Object.assign(S, base()); seedItems(); tx.value = newLine(); resetWorkUi(); schedule(10);
     $q('#shrnew').hidden = true; setBack(false); closeWorks();
   }
@@ -1271,6 +1273,12 @@ export function mountShare(root, ctx = {}) {
   }
   function closeWorks() { wkBtn.hidden = false; wkEl().hidden = true; edEl().hidden = false; wkUrls.forEach(u => URL.revokeObjectURL(u)); wkUrls = []; wkAct = null; wkDel = false; }
   async function openWorks() { wkBtn.hidden = true; edEl().hidden = true; wkEl().hidden = false; window.scrollTo?.(0, 0); await drawWorks(); }
+  const wkDots = (n, c) => n <= 8 ? Array.from({ length: n }, (_, i) => `<i${i === c ? ' class="on"' : ''}></i>`).join('') : `<small>${c + 1} / ${n}</small>`;
+  function wkSet(st) {
+    const k = st.dataset.k, cs = [...st.querySelectorAll('.wk-sl')], n = cs.length, cu = wkCur.get(k) || 0;
+    cs.forEach((c, i) => { c.className = 'wk-c wk-sl r' + Math.min((i - cu + n) % n, 3); });
+    const dt = st.parentNode.querySelector('.wk-dots'); if (dt) dt.innerHTML = wkDots(n, cu);
+  }
   async function drawWorks() {
     let list = []; try { list = await workList(); } catch (e) { toast('作品集讀不出來'); }
     wkUrls.forEach(u => URL.revokeObjectURL(u)); wkUrls = [];
@@ -1280,11 +1288,11 @@ export function mountShare(root, ctx = {}) {
     shown.forEach(w => { const d = new Date(w.created), mk = `${d.getFullYear()} 年 ${d.getMonth() + 1} 月`, dk = `${pad2(d.getMonth() + 1)}.${pad2(d.getDate())}　週${WD[d.getDay()]}`; if (!months.has(mk)) months.set(mk, new Map()); const m = months.get(mk); if (!m.has(dk)) m.set(dk, []); m.get(dk).push(w); });
     const mkWkUrl = b => { const u = URL.createObjectURL(b); wkUrls.push(u); return u; };
     const strip = w => { const d = new Date(w.created); return `<button type="button" class="wk-s" data-wid="${esc(w.id)}"><img src="${mkWkUrl(w.thumb)}" alt=""><span><b>${esc(WKN[w.style] || '')}</b><small>${pad2(d.getHours())}:${pad2(d.getMinutes())}${w.cap ? '　' + esc(w.cap) : ''}</small></span></button>`; };
-    const card = w => { const u = URL.createObjectURL(w.thumb); wkUrls.push(u); return `<button type="button" class="wk-c" data-wid="${esc(w.id)}"><img src="${u}" alt="${esc(WKN[w.style] || '')}${w.cap ? ' ' + esc(w.cap) : ''}"><small>${esc(WKN[w.style] || '')}${w.cap ? ' · ' + esc(w.cap) : ''}</small></button>`; };
+    const card = (w, cl = '') => { const u = URL.createObjectURL(w.thumb); wkUrls.push(u); return `<button type="button" class="wk-c${cl ? ' ' + cl : ''}" data-wid="${esc(w.id)}"><img draggable="false" src="${u}" alt="${esc(WKN[w.style] || '')}${w.cap ? ' ' + esc(w.cap) : ''}"><small>${esc(WKN[w.style] || '')}${w.cap ? ' · ' + esc(w.cap) : ''}</small></button>`; };
     let h = `<div class="wk-top"><button type="button" class="shr-link" data-wk="back">‹ 返回</button><b>作品集 · ${list.length} 件</b><button type="button" class="shr-chip" data-wk="new">＋新作品</button></div>`
       + `<div class="shr-seg wk-f" role="group" aria-label="款式">${WKF.map(([k, n]) => `<button type="button" class="${wkF === k ? 'on' : ''}" data-wf="${k}">${n}</button>`).join('')}</div>`;
     const multi = []; months.forEach((days, mk) => days.forEach((ws, dk) => { if (ws.length > 1) multi.push(mk + dk); }));
-    if (multi.length) { const allOpen = multi.every(k => wkOpen.has(k)); h += `<div class="wk-all"><button type="button" class="shr-chip" data-wk="all">${allOpen ? '全部收起 ▴' : '全部展開 ▾'}</button></div>`; wkMulti = multi; }
+    if (multi.length) { const allOpen = multi.every(k => wkOpen.has(k)); h += `<div class="wk-all"><button type="button" class="shr-chip" data-wk="all">${allOpen ? '全部 ▴' : '全部 ▾'}</button></div>`; wkMulti = multi; }
     if (!shown.length) h += `<p class="shr-empty">${list.length ? '這個款式還沒有作品' : '還沒有作品。做好圖、按「複製文案並存圖」，就會自動收進來。'}</p>`;
     months.forEach((days, mk) => {
       h += `<h3 class="wk-mo">${mk}</h3>`;
@@ -1294,8 +1302,8 @@ export function mountShare(root, ctx = {}) {
         const date = `<div class="wk-dt"><b>${dd.getDate()}</b><span>週${WD[dd.getDay()]}</span></div>`;
         let body;
         if (nn === 1) body = `<div class="wk-body"><div class="wk-one">${card(ws[0])}</div></div>`;
-        else if (!open) body = `<div class="wk-body wk-fold"><div class="wk-st">${card(ws[0])}${ws.slice(1, 3).map((w, i) => `<img class="wk-bk b${i + 1}" src="${mkWkUrl(w.thumb)}" alt="">`).join('')}</div><div class="wk-side"><b>${nn} 件</b><button type="button" class="shr-chip" data-wday="${esc(key)}">展開 ▾</button></div></div>`;
-        else body = `<div class="wk-body"><div class="wk-oh"><b>${nn} 件</b><button type="button" class="shr-chip" data-wday="${esc(key)}">收起 ▴</button></div>${ws.map(strip).join('')}</div>`;
+        else if (!open) { const cu = Math.min(wkCur.get(key) || 0, nn - 1); body = `<div class="wk-body wk-fold"><div class="wk-stw"><div class="wk-st" data-k="${esc(key)}">${ws.map((w, i) => card(w, 'wk-sl r' + Math.min((i - cu + nn) % nn, 3))).join('')}</div><div class="wk-dots">${wkDots(nn, cu)}</div></div><div class="wk-side"><button type="button" class="wk-arr" data-wday="${esc(key)}" aria-label="展開這一天">▾</button></div></div>`; }
+        else body = `<div class="wk-body"><div class="wk-oh"><b>${nn} 件</b><button type="button" class="wk-arr" data-wday="${esc(key)}" aria-label="收起">▴</button></div>${ws.map(strip).join('')}</div>`;
         h += `<div class="wk-row">${date}${body}</div>`;
       });
       h += '</div>';
@@ -1316,11 +1324,34 @@ export function mountShare(root, ctx = {}) {
     if (!r) return; wkAct = { rec: r, idx: ni }; wkDel = false; await drawWorks();
   }
   let wkSw = null;
-  wkEl().addEventListener('pointerdown', e => { wkSw = e.target.closest('.wk-vi') ? { x: e.clientX, y: e.clientY } : null; });
-  wkEl().addEventListener('pointerup', e => { if (!wkSw) return; const dx = e.clientX - wkSw.x, dy = e.clientY - wkSw.y; wkSw = null; if (Math.abs(dx) > 50 && Math.abs(dx) > Math.abs(dy) * 1.5) wkNav(dx < 0 ? 1 : -1); });
+  wkEl().addEventListener('pointerdown', e => {
+    const vi = e.target.closest('.wk-vi'), st = !vi && e.target.closest('.wk-st');
+    wkSw = vi ? { k: 'v', el: vi, x: e.clientX, y: e.clientY, on: false } : st ? { k: 's', el: st, x: e.clientX, y: e.clientY, on: false } : null;
+  });
+  wkEl().addEventListener('pointermove', e => {
+    if (!wkSw) return; const dx = e.clientX - wkSw.x, dy = e.clientY - wkSw.y;
+    if (!wkSw.on) { if (Math.abs(dx) > 8 && Math.abs(dx) > Math.abs(dy)) wkSw.on = true; else return; }
+    const el = wkSw.k === 'v' ? wkSw.el : wkSw.el.querySelector('.r0'); if (!el) return;
+    el.style.transition = 'none';
+    if (wkSw.k === 'v') { el.style.transform = `translateX(${dx}px)`; el.style.opacity = String(1 - Math.min(Math.abs(dx) / 320, .5)); }
+    else el.style.transform = `translateX(${dx}px) rotate(${dx / 18}deg)`;
+  });
+  const wkEnd = (e, cancel) => {
+    if (!wkSw) return; const w = wkSw, dx = e.clientX - w.x, dy = e.clientY - w.y; wkSw = null;
+    if (w.on) { wkNoClick = true; setTimeout(() => { wkNoClick = false; }, 120); }
+    const el = w.k === 'v' ? w.el : w.el.querySelector('.r0');
+    if (el) { el.style.transition = ''; el.style.transform = ''; el.style.opacity = ''; }
+    if (cancel || !w.on || Math.abs(dx) < (w.k === 'v' ? 50 : 40) || Math.abs(dx) < Math.abs(dy) * 1.2) return;
+    if (w.k === 'v') { wkNav(dx < 0 ? 1 : -1); return; }
+    const k = w.el.dataset.k, n = w.el.querySelectorAll('.wk-sl').length, c = wkCur.get(k) || 0;
+    wkCur.set(k, (c + (dx < 0 ? 1 : n - 1)) % n); wkSet(w.el);
+  };
+  wkEl().addEventListener('pointerup', e => wkEnd(e, false));
+  wkEl().addEventListener('pointercancel', e => wkEnd(e, true));
   wkBtn.addEventListener('click', openWorks);
   $q('#shrnew').addEventListener('click', newWork);
   wkEl().addEventListener('click', async e => {
+    if (wkNoClick) return;
     const t = e.target, wf = t.closest('[data-wf]');
     if (wf) { wkF = wf.dataset.wf; wkAct = null; await drawWorks(); return; }
     const wd = t.closest('[data-wday]');
@@ -1435,6 +1466,42 @@ export function mountShare(root, ctx = {}) {
 
   tx.value = newLine(); capSync(false); $q('#shrcapon').checked = true; refreshAll(); showEmpty(); schedule(10);
 
+  // ----- 草稿：離開再回來會恢復（只存一份，沒動過保留 2 天）-----
+  const DKEYS = ['type', 'style', 'cut', 'fit', 'zoom', 'cx', 'cy', 'place', 'cap', 'ts', 'layout', 'fx', 'fxs', 'lum', 'capIn', 'capOn', 'txOn', 'txCp', 'nocap', 'fxUser', 'white', 'pcs', 'cbg', 'shp', 'wo', 'cutc', 'cgs', 'cgr', 'cgx', 'cgy', 'dateOn', 'workId', 'workAt'];
+  const draftNote = $q('#shrdraft');
+  function draftClear() { clearTimeout(dTmr); dSig = ''; dDirty = false; if (draftNote) draftNote.hidden = true; dChain = dChain.then(() => draftDel()).catch(() => {}); }
+  function draftSave() {
+    clearTimeout(dTmr); if (!dReady || !dDirty) return;
+    if (!S.items.length) { dSig = ''; dChain = dChain.then(() => draftDel()).catch(() => {}); return; }
+    const sig = S.items.map(i => i.id).join('|'), ph = sig !== dSig ? { items: S.items.map(i => ({ id: i.id, blob: i.blob })) } : null;
+    const m = { saved: Date.now(), text: tx.value, ctx: (ctx.photos || []).map(p => p.id), items: S.items.map(i => ({ id: i.id, sel: i.sel, fx: i.fx, fy: i.fy, zm: i.zm, mask: i.mask ? { bs: i.mask.bs, strokes: i.mask.strokes } : null })) };
+    DKEYS.forEach(k => { m[k] = S[k]; }); dSig = sig;
+    dChain = dChain.then(async () => { if (ph) await draftPut('photos', ph); await draftPut('meta', m); }).catch(() => { dSig = ''; });
+  }
+  function draftSoon() { if (!dReady || dead) return; clearTimeout(dTmr); dTmr = setTimeout(draftSave, 1200); }
+  const onHide = () => { if (document.visibilityState === 'hidden') draftSave(); };
+  document.addEventListener('visibilitychange', onHide);
+  const touch = e => { if (e.target.closest && e.target.closest('#shrdrs,#shrnew')) return; dDirty = true; draftSoon(); };
+  root.addEventListener('input', touch); root.addEventListener('change', touch); root.addEventListener('click', touch);
+  async function draftLoad() {
+    await dChain; let d = null; try { d = await draftGet(); } catch (e) { d = null; }
+    if (dead) return;
+    const m = d && d.meta, bl = d && new Map((d.photos.items || []).map(p => [p.id, p.blob]));
+    const items = m && m.items && Date.now() - m.saved < 2 * 86400000 ? m.items.filter(i => bl.get(i.id)).map(i => ({ id: i.id, blob: bl.get(i.id), url: mkUrl(bl.get(i.id)), sel: i.sel, cache: {}, fx: i.fx, fy: i.fy, zm: i.zm, mask: i.mask || null })) : [];
+    if (!items.length) { if (d) dChain = dChain.then(() => draftDel()).catch(() => {}); dReady = true; return; }
+    const have = new Set(items.map(i => i.id)), old = new Set(m.ctx || []);
+    (ctx.photos || []).forEach(p => { if (p.id != null && !have.has(p.id) && !old.has(p.id)) items.push({ id: p.id, blob: p.blob, url: mkUrl(p.thumb || p.blob), sel: 0, cache: {}, fx: p.focus ? p.focus.x : .5, fy: p.focus ? p.focus.y : .5, zm: 1 }); });
+    tok++;
+    const o = {}; DKEYS.forEach(k => { if (m[k] !== undefined) o[k] = m[k]; });
+    Object.assign(S, base(), o, { items });
+    S.hist = [m.text || '']; S.hp = 0; tx.value = m.text || ''; dSig = items.map(i => i.id).join('|');
+    resetWorkUi(); $q('#shrnew').hidden = !S.workId; schedule(10);
+    $q('#shrdrt').textContent = `已恢復上次沒做完的（${selItems().length} 張）`; draftNote.hidden = false; dReady = true; dDirty = true;
+  }
+  $q('#shrdrs').addEventListener('click', () => { newWork(); });
+
+  draftLoad();
+
   // ----- 長按縮圖拖動排順序（兩張互換） -----
   const ph = $q('#shrph'); let dr = null, lp = null;
   const endDrag = () => { clearTimeout(lp); if (dr && dr.on) { dr.th.classList.remove('lift'); dr.th.style.transform = ''; root.querySelectorAll('.shr-th.tgt').forEach(n => n.classList.remove('tgt')); } dr = null; };
@@ -1466,7 +1533,7 @@ export function mountShare(root, ctx = {}) {
 
   const api = {
     S,
-    destroy() { dead = true; clearTimeout(tmr); tok++; urls.forEach(u => URL.revokeObjectURL(u)); wkUrls.forEach(u => URL.revokeObjectURL(u)); S.items.forEach(i => { i.cache = {}; }); S.gimg = null; }
+    destroy() { draftSave(); dead = true; document.removeEventListener('visibilitychange', onHide); clearTimeout(dTmr); clearTimeout(tmr); tok++; urls.forEach(u => URL.revokeObjectURL(u)); wkUrls.forEach(u => URL.revokeObjectURL(u)); S.items.forEach(i => { i.cache = {}; }); S.gimg = null; }
   };
   cur = api; return api;
 }

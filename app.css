@@ -1935,7 +1935,7 @@ span.calym{cursor:default}
 .shr-ones button.done{background:var(--honey-soft);border-color:var(--honey);color:var(--honey-deep)}
 
 /* ---------- v0.49.0 發朋友圈：上一句、換版型、長按排序、卡通風格 ---------- */
-.shr-sub{justify-content:space-between;align-items:center}
+.shr-sub{justify-content:flex-end;align-items:center;gap:6px}
 .shr-link:disabled{opacity:.35;cursor:default}
 .shr-photos{-webkit-touch-callout:none;-webkit-user-select:none;user-select:none}
 .shr-th.lift{z-index:5;box-shadow:0 8px 18px rgba(60,30,0,.3);pointer-events:none;transition:none}
@@ -2128,15 +2128,6 @@ html:has(body.adult){overflow-x:hidden;max-width:100%}
 .wk-dt span{font-size:11.5px;color:var(--ink-soft)}
 .wk-body{flex:1;min-width:0}
 .wk-one{width:52%}
-.wk-one .wk-c,.wk-st .wk-c{width:100%}
-.wk-fold{display:flex;align-items:center;gap:6px}
-.wk-st{position:relative;width:52%;flex:0 0 52%}
-.wk-st .wk-c{position:relative;z-index:3;box-shadow:0 2px 8px rgba(60,30,0,.18)}
-.wk-bk{position:absolute;left:0;top:0;width:100%;aspect-ratio:3/4;object-fit:cover;border-radius:12px;border:1px solid var(--line);background:var(--card);transform-origin:bottom left;pointer-events:none}
-.wk-bk.b1{z-index:2;transform:translate(9px,-4px) rotate(5deg)}
-.wk-bk.b2{z-index:1;transform:translate(17px,-8px) rotate(10deg)}
-.wk-side{flex:1;min-width:0;display:flex;flex-direction:column;align-items:flex-start;gap:8px;padding-left:22px}
-.wk-side b,.wk-oh b{font-size:14px}
 .wk-oh{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:2px 0 8px}
 .wk-s{display:flex;align-items:center;gap:10px;width:100%;margin:0 0 8px;padding:6px;border:1px solid var(--line);border-radius:12px;background:var(--card);color:var(--ink);text-align:left;cursor:pointer}
 .wk-s img{flex:0 0 64px;width:64px;aspect-ratio:3/4;object-fit:cover;border-radius:8px;display:block}
@@ -2144,3 +2135,32 @@ html:has(body.adult){overflow-x:hidden;max-width:100%}
 .wk-s b{font-size:14px}
 .wk-s small{font-size:12px;color:var(--ink-soft);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .wk-top{padding-right:50px}
+
+/* v0.63.0 疊牌滑動、小箭頭、× 靠右、上一句換一句靠右、草稿提示 */
+.shr-sub .shr-link{padding:8px 10px;font-size:14px}
+.shr-rm{left:auto;right:2px;top:2px;width:18px;height:18px;border-radius:50%;font:700 13px/17px system-ui,sans-serif;background:rgba(40,28,10,.62)}
+.shr-rm::before{content:"";position:absolute;inset:-8px -6px -8px -6px}
+.shr-th em{right:22px;top:2px;min-width:18px;height:18px;border-radius:9px;font:800 10.5px/18px system-ui,sans-serif;pointer-events:none}
+.shr-draft{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:0;padding:6px 10px;border-radius:12px;background:var(--honey-soft);font-size:12.5px;color:var(--ink)}
+.shr-draft .shr-link{padding:4px 2px;flex:0 0 auto}
+.wk-one{width:52%}
+.wk-one .wk-c{width:100%}
+.wk-fold{display:flex;align-items:flex-start;gap:6px}
+.wk-stw{flex:0 0 52%;width:52%;min-width:0}
+.wk-st{position:relative;width:100%;touch-action:pan-y;-webkit-user-select:none;user-select:none}
+.wk-st::before{content:"";display:block;padding-bottom:calc(133.333% + 26px)}
+.wk-sl{position:absolute;left:0;top:0;width:100%;transition:transform .28s ease,opacity .28s ease;transform-origin:bottom left;background:var(--card);-webkit-touch-callout:none}
+.wk-sl small{height:26px;box-sizing:border-box}
+.wk-sl.r0{z-index:4;box-shadow:0 2px 8px rgba(60,30,0,.18)}
+.wk-sl.r1{z-index:3;transform:translate(9px,-4px) rotate(5deg);pointer-events:none}
+.wk-sl.r2{z-index:2;transform:translate(17px,-8px) rotate(10deg);pointer-events:none}
+.wk-sl.r3{z-index:1;transform:translate(17px,-8px) rotate(10deg);opacity:0;pointer-events:none}
+.wk-dots{display:flex;justify-content:center;gap:5px;margin-top:8px;min-height:8px}
+.wk-dots i{width:6px;height:6px;border-radius:50%;background:var(--honey-soft)}
+.wk-dots i.on{background:var(--honey)}
+.wk-dots small{font-size:11.5px;color:var(--ink-soft)}
+.wk-side{flex:1;min-width:0;display:flex;justify-content:flex-start;padding:140px 0 0 30px}
+.wk-arr{width:36px;height:36px;border-radius:50%;border:1.5px solid var(--line);background:var(--card);color:var(--ink);font-size:16px;line-height:1;cursor:pointer;display:flex;align-items:center;justify-content:center;padding:0}
+.wk-oh b{font-size:14px}
+.wk-vi{transition:transform .2s ease,opacity .2s ease}
+.wk-sl img{-webkit-user-drag:none;pointer-events:none}
