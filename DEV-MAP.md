@@ -76,3 +76,9 @@ Playwright chromium，390×844，`python3 -m http.server` 開資料夾；種資�
 ## v0.73.0
 - pick.js：新增來源 `all`（預設，合併所有打卡）、`recentDays(sel)`、旅行捷徑 `quickTrips`、旅行期間 `.trp`。`pickMedia(m, c)` 多帶打卡參數。「只看」用 `<select data-pflt>`。
 - 下一步（v0.74.0）：選好日子且有 3 個以上不同位置時，出現「加地圖」，一段日子也能做地圖短片（video.js 要能吃日期範圍）。
+
+
+## v0.74.0
+- share.js：`#shrvid` 變成「挑照片」畫面（mode 名稱仍是 vid）；`#shrpb` 底部兩顆按鈕；手機相簿照片先存在 `albFiles`，按「做成圖」才進做圖、按「做成短片」才進短片面板。做圖的 `modeSet('img')`。
+- pick.js：列表為主（`recentHTML`）、旅行列 `data-prt`（sel.tripSel）、月曆收在 `<details class=pk-caldet>`、`count()` 的 info 多了 places、tripSel。
+- 下一步：加地圖（3 個以上不同位置）。

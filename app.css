@@ -2306,3 +2306,25 @@ html:has(body.adult){overflow-x:hidden;max-width:100%}
 .pk-dt small{font-size:12px;color:var(--ink-soft);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .pk-list .pk-it .pk-th{flex-direction:row;gap:2px}
 .pk-list .pk-it .pk-dt{flex:1;min-width:0}
+
+/* v0.74.0 先挑照片，再決定做什麼 */
+.shr-vid .pk-sum{display:none}
+.shr-vid .shr-hint,.shr-vid .pk-hint{font-size:12.5px;color:var(--ink-soft)}
+.pk-hint{font-size:12.5px;color:var(--ink-soft);font-weight:600}
+.pk-flt{flex-wrap:nowrap}
+.pk-flt select{flex:0 0 auto}
+.pk-trow{background:#E8F0FB;border-color:#B9D0F1}
+.pk-trow.on{background:var(--honey-soft);border:1.5px solid var(--honey)}
+.pk-trow .pk-th img{width:34px;height:34px}
+.pk-caldet{margin:8px 0}
+.pk-caldet summary{cursor:pointer;list-style:none;padding:9px 12px;border:1px dashed var(--line);border-radius:12px;font-size:13px;color:var(--ink-soft);font-weight:700}
+.pk-caldet summary::-webkit-details-marker{display:none}
+.pk-caldet summary::after{content:"▾";float:right}
+.pk-caldet[open] summary::after{content:"▴"}
+.pk-albh{display:flex;align-items:center;justify-content:space-between;margin:6px 0}
+.pk-albth{display:flex;flex-wrap:wrap;gap:4px;margin-bottom:8px}
+.pk-albth img{width:52px;height:52px;border-radius:8px;object-fit:cover}
+.shr-pickbar{position:sticky;bottom:76px;z-index:6;margin-top:12px;padding:8px 0 4px;background:var(--bg,#fffdf7);box-shadow:0 0 0 6px var(--bg,#fffdf7)}
+.shr-pbn{margin:0 0 6px;text-align:center;font-size:13px;font-weight:700;color:var(--ink-soft)}
+.shr-pbb{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.shr-pbb .btn{width:100%;height:46px}

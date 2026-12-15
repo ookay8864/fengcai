@@ -17,8 +17,8 @@ import { ROUTINE_ICONS, rIcon, ROUTINE_KINDS, ROUTINE_R, getRoutines, addRoutine
 import { themeOfKid, buddyList, buddySVG, buddyName, BUDDY_THEMES } from './buddies.js';
 import { kidHead, planMerge, applyMerge, findStrays, moveStrays, kidData, myStopsOn, copyToMine, addBees } from './kidsync.js';
 import { initCapsule, hiveView, createView, checkDue, capsuleDays, memHTML, fillMemThumbs, viewCapsule, openedCapsules, anniversaryToday, dismissAnniversary, yearWord } from './capsule.js';
-import { mountShare, destroyShare } from './share.js?v=0.73.0';
-import { collectPick, vlogAdd, TXT as PKT } from './pick.js?v=0.73.0'; // v0.48.0 發朋友圈
+import { mountShare, destroyShare } from './share.js?v=0.74.0';
+import { collectPick, vlogAdd, TXT as PKT } from './pick.js?v=0.74.0'; // v0.48.0 發朋友圈
 import { applySkin, mountSkinSettings } from './skin.js?v=0.50.0'; // v0.50.0 背景與質感
 applySkin();
 
@@ -905,7 +905,7 @@ function kidBuddies(cs, t0, t1) {
 function growthSheet(r, cs, ph, y, m, prev, full) {
   const N = ph.length, inMo = x => { const d = new Date(x.ts); return d.getFullYear() === y && d.getMonth() === m; };
   let a = ph.findIndex(inMo), b = N - 1 - ph.slice().reverse().findIndex(inMo), mode = 'month';
-  const ex = new Set(); // v0.73.0 點掉不想放的照片
+  const ex = new Set(); // v0.74.0 點掉不想放的照片
   let introT1 = '', introT2 = '', outroM = 'def', outroT = '', showDate = true;
   const kept = () => ph.slice(a, b + 1).filter(x => !ex.has(x));
   const isAlb = r.key === 'range-album' || r.key === 'range-all', isKidV = r.key === 'range-kid';
@@ -3067,7 +3067,7 @@ async function shareView() {
   view.innerHTML = `<h1 class="h1 shr-h1">發朋友圈</h1><div id="shr"></div>`;
   mountShare($('#shr'), { go: h => { location.hash = h; }, rangeVideo: s => rangeVideo(s), albumVideo: f => albumVideo(f) });
 }
-// v0.73.0 發朋友圈「做短片」：日常、小孩、例行選好哪幾天後，用現有的紀錄短片面板（範圍、音樂、長度）
+// v0.74.0 發朋友圈「做短片」：日常、小孩、例行選好哪幾天後，用現有的紀錄短片面板（範圍、音樂、長度）
 // 手機相簿：選幾張照片，照拍攝時間排好，進同一個短片面板
 async function albumVideo(files) {
   const ph = files.map((f, i) => ({ id: 'alb' + i, blob: f, thumb: f, ts: f.lastModified || Date.now() })).sort((a, b) => a.ts - b.ts);
