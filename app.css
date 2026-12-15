@@ -2289,3 +2289,20 @@ html:has(body.adult){overflow-x:hidden;max-width:100%}
 
 /* v0.72.0 彈窗不讓背景跟著滑 */
 .sheet,.sheet-card{overscroll-behavior:contain}
+
+/* v0.73.0 從記錄：一個月曆合在一起、只看篩選、旅行捷徑、最近有記錄的日子 */
+.pk-flt{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin:4px 0 6px}
+.pk-flt label{display:flex;align-items:center;gap:6px;font-size:13px;color:var(--ink-soft);font-weight:700}
+.pk-flt select{font:inherit;font-size:13.5px;font-weight:700;color:var(--ink);padding:6px 12px;border:1px solid var(--line);border-radius:999px;background:var(--card)}
+.pk-qt{display:inline-flex;align-items:center;gap:6px;font-size:13px;color:var(--ink-soft);font-weight:700}
+.pk-qt .shr-chip{max-width:120px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pk-cal .cd2.trp:not(.in){background:#E8F0FB}
+.pk-recent{margin-top:6px}
+.pk-day{gap:10px}
+.pk-th{display:flex;gap:2px;flex:0 0 auto}
+.pk-th img{width:34px;height:34px;border-radius:7px;object-fit:cover}
+.pk-dt{flex:1;min-width:0;display:flex;flex-direction:column}
+.pk-dt b{font-size:14px}
+.pk-dt small{font-size:12px;color:var(--ink-soft);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pk-list .pk-it .pk-th{flex-direction:row;gap:2px}
+.pk-list .pk-it .pk-dt{flex:1;min-width:0}

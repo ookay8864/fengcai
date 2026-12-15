@@ -1,4 +1,4 @@
-// 蜂采 從記錄挑（pick.js，v0.72.0）
+// 蜂采 從記錄挑（pick.js，v0.73.0）
 // 發朋友圈用：先選來源（旅行／日常／小孩／例行），再選範圍（哪一趟，或哪幾天），拿到要用的照片。
 // 「做圖」和「做短片」共用這一份，畫面只有一套。
 // 所有畫面上的字都集中在下面的 TXT，之後做英文版只要換這一張表。
@@ -8,7 +8,7 @@ import { getRoutines, routineOf } from './routines.js';
 import { esc } from './ui.js';
 
 export const TXT = {
-  from: '從哪裡挑', trip: '旅行', album: '相簿', daily: '日常', kid: '小孩', rt: '例行',
+  from: '從哪裡挑', only: '只看', all: '全部', recent: '最近有記錄的日子', moreDays: '更多', tripQuick: '旅行', trip: '旅行', album: '相簿', daily: '日常', kid: '小孩', rt: '例行',
   whichTrip: '哪一趟', whichRt: '哪個例行', whichKid: '哪個孩子', whichDays: '哪幾天', allKids: '全部',
   today: '今天', last7: '最近 7 天', month: '這個月', wk: ['日', '一', '二', '三', '四', '五', '六'], prev: '上個月', next: '下個月',
   noTrip: '還沒有旅行。', noRt: '還沒有例行地點。', noKid: '還沒有加入孩子。',
@@ -45,7 +45,7 @@ export function quickRange(k) {
 
 // 有哪些來源可以選
 export function sourcesOn() {
-  return [['trip', TXT.trip], ['daily', TXT.daily], ...(getKids().length ? [['kid', TXT.kid]] : []), ...(getRoutines().length ? [['rt', TXT.rt]] : [])];
+  return [['all', TXT.all], ['trip', TXT.trip], ['daily', TXT.daily], ...(getKids().length ? [['kid', TXT.kid]] : []), ...(getRoutines().length ? [['rt', TXT.rt]] : [])];
 }
 
 async function allTrips() { return await store.listTrips(); }
@@ -66,7 +66,11 @@ async function scan(sel) {
   const trips = await allTrips(), boxes = store.listKidBoxes ? await store.listKidBoxes() : [];
   const lo = sel.from ? sod(sel.from) : 0, hi = sel.to ? eod(sel.to) : Infinity, inR = c => c.ts >= lo && c.ts <= hi;
   let cs = [], place = '', pickMedia = m => m.by !== 'kid';
-  if (sel.src === 'trip') {
+  if (sel.src === 'all') {
+    const seen = new Set();
+    for (const t of [...trips, ...boxes]) for (const c of await store.listCheckins(t.id)) { if (seen.has(c.id) || !inR(c)) continue; seen.add(c.id); c._tr = t; cs.push(c); }
+    pickMedia = (m, c) => (c && isKid(c)) || m.by !== 'kid';
+  } else if (sel.src === 'trip') {
     const t = trips.find(x => x.id === sel.tripId); if (t) { cs = await store.listCheckins(t.id); place = t.name || ''; }
   } else if (sel.src === 'daily') {
     for (const t of trips.filter(isDaily)) cs = cs.concat((await store.listCheckins(t.id)).filter(c => isAdult(c) && !routineOf(c) && inR(c)));
@@ -86,7 +90,7 @@ export async function dayCounts(sel, y, m) {
   const o = {};
   for (const c of cs) {
     const k = dkey(new Date(c.ts));
-    for (const x of await store.listMedia(c.id)) if (x.kind === 'photo' && pickMedia(x)) { const e = o[k] || (o[k] = { n: 0, thumb: null }); e.n++; if (!e.thumb) e.thumb = x.thumb || x.blob; }
+    for (const x of await store.listMedia(c.id)) if (x.kind === 'photo' && pickMedia(x, c)) { const e = o[k] || (o[k] = { n: 0, thumb: null }); e.n++; if (!e.thumb) e.thumb = x.thumb || x.blob; }
   }
   return o;
 }
@@ -96,7 +100,7 @@ export async function collectPick(sel, all = false) {
   const { cs, place, pickMedia } = await scan(sel);
   const photos = []; let videos = 0;
   for (const c of cs) for (const m of await store.listMedia(c.id)) {
-    if (!pickMedia(m)) continue;
+    if (!pickMedia(m, c)) continue;
     if (m.kind === 'photo') photos.push({ id: m.id, blob: m.blob, thumb: m.thumb, star: m.star, focus: m.focus, ts: m.ts || c.ts, cid: c.id });
     else if (m.kind === 'video') videos++;
   }
@@ -104,14 +108,32 @@ export async function collectPick(sel, all = false) {
   return { photos: all ? photos : photos.slice(0, 30), videos, total: photos.length, place, ts: cs.length ? cs[0].ts : Date.now(), cs: cs.length, csList: cs };
 }
 
+// 最近有記錄的日子（依目前「只看」的來源）：每天一列 { key, n, thumbs, tags, places }
+export async function recentDays(sel) {
+  const to = dkey(new Date()), from = dkey(new Date(Date.now() - 120 * DAY));
+  const { cs, pickMedia } = await scan({ ...sel, from, to });
+  const o = {};
+  for (const c of cs) {
+    const k = dkey(new Date(c.ts)); let ph = 0;
+    const e = o[k] || (o[k] = { key: k, n: 0, thumbs: [], tags: new Set(), places: new Set() });
+    for (const x of await store.listMedia(c.id)) if (x.kind === 'photo' && pickMedia(x, c)) { e.n++; ph++; if (e.thumbs.length < 3) e.thumbs.push(x.thumb || x.blob); }
+    if (!ph) continue;
+    const r = routineOf(c);
+    e.tags.add(isKid(c) ? TXT.kid : r ? r.name : c._tr && !isDaily(c._tr) ? (c._tr.name || TXT.trip) : TXT.daily);
+    if (c.lat != null && c.lng != null) e.places.add(c.placeName || `${c.lat.toFixed(3)},${c.lng.toFixed(3)}`);
+  }
+  return Object.values(o).filter(e => e.n).sort((a, b) => (a.key < b.key ? 1 : -1));
+}
+
 // 畫出選擇畫面。opts：{ mode:'img'|'vid', onChange(sel, info) }，回傳 { sel(), destroy() }
 export function mountPicker(box, opts = {}) {
-  const srcs = sourcesOn(), sel = { src: 'trip', tripId: null, rtId: null, kidId: '', rk: 'last7', pend: false, more: false, ...quickRange('last7') }, cal = { y: 0, m: 0 }, cache = {}, yOpen = new Set();
+  const srcs = sourcesOn(), sel = { src: 'all', tripId: null, rtId: null, kidId: '', rk: 'last7', pend: false, more: false, ...quickRange('last7') }, cal = { y: 0, m: 0 }, cache = {}, yOpen = new Set();
+  let recent = null, recentN = 10, rtok = 0;
   { const e = new Date(); cal.y = e.getFullYear(); cal.m = e.getMonth(); }
   let trips = [], token = 0, dead = false, urls = [], urls2 = [];
   const ckey = () => [sel.src, sel.kidId, sel.rtId, cal.y, cal.m].join('|');
   const days = () => Math.round((sod(sel.to) - sod(sel.from)) / DAY) + 1;
-  const needRange = () => sel.src === 'daily' || sel.src === 'kid' || sel.src === 'rt';
+  const needRange = () => sel.src === 'all' || sel.src === 'daily' || sel.src === 'kid' || sel.src === 'rt';
   async function count() {
     const my = ++token, el = box.querySelector('.pk-sum'); if (el) el.textContent = TXT.loading;
     let info = { ok: false, total: 0, videos: 0 };
@@ -137,14 +159,33 @@ export function mountPicker(box, opts = {}) {
     }
     return h;
   }
+  // 旅行捷徑：點一下選整趟旅行的日期
+  const quickTrips = () => trips.length ? `<span class="pk-qt">${TXT.tripQuick}：${trips.slice(0, 2).map(t => `<button type="button" class="shr-chip" data-pqt="${esc(t.id)}">${esc(t.name)} ›</button>`).join('')}</span>` : '';
+  const tripDays = () => { const s = new Set(); for (const t of trips) for (let d = sod(dkey(new Date(t.a))); d <= eod(dkey(new Date(t.b))); d += DAY) s.add(dkey(new Date(d))); return s; };
+  function recentHTML() {
+    if (!recent) return `<p class="shr-lab">${TXT.recent}</p><p class="shr-hint">${TXT.loading}</p>`;
+    if (!recent.length) return '';
+    const sh = recent.slice(0, recentN), tk = dkey(new Date()), yk = dkey(new Date(Date.now() - DAY));
+    return `<p class="shr-lab">${TXT.recent}</p><div class="pk-list">` + sh.map(e => {
+      const ths = e.thumbs.map(b => { const u = URL.createObjectURL(b); urls2.push(u); return `<img src="${u}" alt="">`; }).join('');
+      const tg = [...e.tags].slice(0, 2).join('・') + (e.tags.size > 2 ? '…' : '');
+      const on = e.key >= sel.from && e.key <= sel.to;
+      return `<button type="button" class="pk-it pk-day${on ? ' on' : ''}" data-prd="${e.key}"><span class="pk-th">${ths}</span><span class="pk-dt"><b>${md(sod(e.key))}${e.key === tk ? ' 今天' : e.key === yk ? ' 昨天' : ''}</b><small>${esc(tg)}　${e.n} 張${e.places.size ? '・' + e.places.size + ' 個地點' : ''}</small></span><i>${on ? '✓' : ''}</i></button>`;
+    }).join('') + '</div>' + (recent.length > recentN ? `<button type="button" class="pk-more" data-prmore>${TXT.moreDays} ▾</button>` : '');
+  }
+  function loadRecent() {
+    if (!needRange() || recent) return;
+    const snap = sel.src, tk = ++rtok;
+    recentDays({ ...sel, from: '', to: '' }).then(l => { if (dead || tk !== rtok || sel.src !== snap) return; recent = l; const el = box.querySelector('.pk-recent'); if (el) el.innerHTML = recentHTML(); }).catch(e => console.error('recent', e));
+  }
   function calHTML() {
     urls.forEach(u => URL.revokeObjectURL(u)); urls = [];
     const cn = cache[ckey()] || {}, first = new Date(cal.y, cal.m, 1).getDay(), n = new Date(cal.y, cal.m + 1, 0).getDate(), today = dkey(new Date());
-    let g = '<span></span>'.repeat(first);
+    let g = '<span></span>'.repeat(first); const td = sel.src === 'all' ? tripDays() : null;
     for (let d = 1; d <= n; d++) {
       const k = `${cal.y}-${pad(cal.m + 1)}-${pad(d)}`, e = cn[k], inr = k >= sel.from && k <= sel.to;
       let img = ''; if (e && e.thumb) { const u = URL.createObjectURL(e.thumb); urls.push(u); img = `<img src="${u}" alt="">`; }
-      g += `<button type="button" class="cd2 rtd on${e ? ' rph' : ''}${inr ? ' in' : ''}${k === sel.from || k === sel.to ? ' edge' : ''}${k === today ? ' today' : ''}" data-pd="${k}" aria-label="${cal.m + 1}月${d}日${e ? '，' + e.n + ' 張' : ''}">${img}<span class="cn">${d}</span></button>`;
+      g += `<button type="button" class="cd2 rtd on${e ? ' rph' : ''}${inr ? ' in' : ''}${k === sel.from || k === sel.to ? ' edge' : ''}${k === today ? ' today' : ''}${td && td.has(k) ? ' trp' : ''}" data-pd="${k}" aria-label="${cal.m + 1}月${d}日${e ? '，' + e.n + ' 張' : ''}">${img}<span class="cn">${d}</span></button>`;
     }
     return `<div class="pk-cal"><div class="pk-ch"><button type="button" data-pm="-1" aria-label="${TXT.prev}">‹</button><b>${cal.y} 年 ${cal.m + 1} 月</b><button type="button" data-pm="1" aria-label="${TXT.next}">›</button></div><div class="calgrid wk">${TXT.wk.map(w => `<span>${w}</span>`).join('')}</div><div class="calgrid c2">${g}</div></div>`;
   }
@@ -155,7 +196,7 @@ export function mountPicker(box, opts = {}) {
   }
   function draw() {
     const kids = getKids(), rts = getRoutines();
-    let h = `<p class="shr-lab">${TXT.from}</p><div class="shr-seg pk-src" role="group">${srcs.map(([k, n]) => `<button type="button" data-ps="${k}" class="${sel.src === k ? 'on' : ''}">${esc(n)}</button>`).join('')}</div>`;
+    let h = `<div class="pk-flt"><label>${TXT.only}<select data-pflt aria-label="${TXT.only}">${srcs.map(([k, n]) => `<option value="${k}"${sel.src === k ? ' selected' : ''}>${esc(n)}</option>`).join('')}</select></label>${sel.src === 'all' ? quickTrips() : ''}</div>`;
     if (sel.src === 'trip') h += `<p class="shr-lab">${TXT.whichTrip}</p>` + tripHTML();
     if (sel.src === 'rt') {
       h += `<p class="shr-lab">${TXT.whichRt}</p>` + (rts.length ? `<div class="pk-rts">${rts.map(r => `<button type="button" class="pk-r${sel.rtId === r.id ? ' on' : ''}" data-pr="${esc(r.id)}">${esc((r.e && r.e !== '🔁' ? r.e + ' ' : '') + r.name)}</button>`).join('')}</div>` : `<p class="shr-hint">${TXT.noRt}</p>`);
@@ -167,11 +208,16 @@ export function mountPicker(box, opts = {}) {
       h += `<p class="shr-lab">${TXT.whichDays}</p><div class="pk-chips">${[['today', TXT.today], ['last7', TXT.last7], ['month', TXT.month]].map(([k, n]) => `<button type="button" class="shr-chip${sel.rk === k ? ' on' : ''}" data-pq="${k}">${n}</button>`).join('')}</div>` + calHTML();
     }
     h += `<p class="pk-sum" aria-live="polite"></p>`;
+    if (needRange()) h += `<div class="pk-recent">${recentHTML()}</div>`;
     box.innerHTML = h;
-    loadCal();
+    loadCal(); loadRecent();
   }
   box.addEventListener('click', e => {
     const t = e.target, s = t.closest('[data-ps]'), tp = t.closest('[data-pt]'), pr = t.closest('[data-pr]'), pk = t.closest('[data-pk]'), pq = t.closest('[data-pq]'), pd = t.closest('[data-pd]'), pm = t.closest('[data-pm]'), pmore = t.closest('[data-pmore]'), py = t.closest('[data-py]');
+    const qt = t.closest('[data-pqt]'), prd = t.closest('[data-prd]'), prm = t.closest('[data-prmore]');
+    if (prm) { recentN += 10; const el = box.querySelector('.pk-recent'); if (el) el.innerHTML = recentHTML(); return; }
+    if (qt) { const tr = trips.find(x => x.id === qt.dataset.pqt); if (tr) { sel.from = dkey(new Date(tr.a)); sel.to = dkey(new Date(tr.b)); sel.rk = 'custom'; sel.pend = false; const d = new Date(tr.a); cal.y = d.getFullYear(); cal.m = d.getMonth(); draw(); count(); } return; }
+    if (prd) { sel.from = sel.to = prd.dataset.prd; sel.pend = false; sel.rk = 'custom'; const d = new Date(sod(sel.from)); cal.y = d.getFullYear(); cal.m = d.getMonth(); draw(); count(); return; }
     if (s) { sel.src = s.dataset.ps; draw(); count(); return; }
     if (pmore) { sel.more = !sel.more; draw(); return; }
     if (py) { const y = Number(py.dataset.py); if (yOpen.has(y)) yOpen.delete(y); else yOpen.add(y); draw(); return; }
@@ -186,12 +232,14 @@ export function mountPicker(box, opts = {}) {
       sel.rk = 'custom'; box.querySelectorAll('.pk-chips [data-pq]').forEach(b => b.classList.remove('on')); const el = box.querySelector('.pk-cal'); if (el) el.outerHTML = calHTML(); count();
     }
   });
+  box.addEventListener('change', e => { const f = e.target.closest('[data-pflt]'); if (f) { sel.src = f.value; recent = null; recentN = 10; if (sel.src === 'trip' && !sel.tripId && trips.length) sel.tripId = trips[0].id; draw(); count(); } });
   draw();
   tripList().then(l => { if (dead) return; trips = l; if (l.length > 3) yOpen.add(new Date(l[3].a).getFullYear()); if (!sel.tripId && l.length) sel.tripId = l[0].id; if (!sel.rtId && getRoutines().length) sel.rtId = getRoutines()[0].id; draw(); count(); }).catch(() => { draw(); });
   return {
     sel: () => ({ ...sel }),
     // 把一筆「做過的短片」的來源和範圍重新選好
     set(e) {
+      if (sel.src !== e.src) { recent = null; recentN = 10; }
       sel.src = e.src; sel.pend = false;
       if (e.src === 'trip') { sel.tripId = e.tripId || sel.tripId; const i = trips.findIndex(t => t.id === sel.tripId); if (i >= 3) { sel.more = true; yOpen.add(new Date(trips[i].a).getFullYear()); } }
       if (e.src === 'rt') sel.rtId = e.rtId || sel.rtId;

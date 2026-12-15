@@ -71,3 +71,8 @@ Playwright chromium，390×844，`python3 -m http.server` 開資料夾；種資�
 
 ## v0.72.0
 - 彈窗鎖背景：adult.js `sheet` 的 touchmove 攔截＋css overscroll-behavior。發朋友圈↔地圖短片：`#video/<id>?from=share`、sessionStorage `fc-sharevid`（30 分鐘內回來自動回到做短片並 `pkVid.set`）。
+
+
+## v0.73.0
+- pick.js：新增來源 `all`（預設，合併所有打卡）、`recentDays(sel)`、旅行捷徑 `quickTrips`、旅行期間 `.trp`。`pickMedia(m, c)` 多帶打卡參數。「只看」用 `<select data-pflt>`。
+- 下一步（v0.74.0）：選好日子且有 3 個以上不同位置時，出現「加地圖」，一段日子也能做地圖短片（video.js 要能吃日期範圍）。
