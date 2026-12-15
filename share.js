@@ -1,10 +1,10 @@
-// 蜂采 發朋友圈（share.js，v0.74.0）
+// 蜂采 發朋友圈（share.js，v0.75.0）
 // 選照片 → 選文案類型 → 選配圖樣式（分鏡拼貼／明信片／卡通可愛／九宮格切圖）→ 複製文案並存圖。
 // 圖都在手機上用 canvas 畫，照片不會上傳；文案是內建的句子庫，不連網。
 // 這個檔案獨立：打卡、地圖、孩子頁都不用它。入口在 adult.js（底部分頁、打卡內頁、旅行頁、明信片頁）。
 import { esc, toast, uid } from './ui.js';
-import { mountPicker, collectPick, vlogGet, vlogText, TXT as PKT } from './pick.js?v=0.74.0';
-import { workPut, workGet, workDel, workList, draftPut, draftGet, draftDel } from './works.js?v=0.74.0';
+import { mountPicker, collectPick, vlogGet, vlogText, TXT as PKT } from './pick.js?v=0.75.0';
+import { workPut, workGet, workDel, workList, draftPut, draftGet, draftDel } from './works.js?v=0.75.0';
 
 const W = 1080, H = 1440;
 const MT = { mkImg:'做成圖', mkVid:'做成短片', albN:n=>`手機相簿・${n} 張`, recN:(d,n,p)=>`${d} 天・${n} 張${p?`・${p} 個地點`:''}`, tripNote:'旅行：會做成有地圖的短片', pickNone:'還沒有挑照片', albClear:'清除', src:'照片來源', album:'手機相簿', mapHi:'✨ 旅行有打卡，才做得出「地圖短片」', mapLo:'手機相簿的照片會做成照片加音樂的短片', albumRe:'相簿的照片要重新選。', img: '做圖', vid: '挑照片', fromRec: '從記錄', pickTitle: '從記錄挑', use: '用這些照片', vTrip: '做這趟的短片', vRange: '做短片', vRangeNote: '選好日子後，下一步可以挑範圍、音樂和長度。', none: '這段時間沒有照片', added: n => `加入 ${n} 張` }; // 新增畫面的字集中在這裡，之後做英文版換這張表
@@ -802,7 +802,8 @@ export function mountShare(root, ctx = {}) {
   seedItems();
 
   root.innerHTML = `<div class="shr">
-    <div class="shr-mode" id="shrmode"><div class="shr-seg" role="group" aria-label="做什麼"><button type="button" data-md="vid">${MT.vid}</button><button type="button" data-md="img" class="on">${MT.img}</button></div></div>
+    <div class="shr-top" id="shrtopb"><button type="button" class="shr-chip shr-wkb" id="shrwk2">🖼 作品集</button></div>
+    <div class="shr-ed" id="shred"><div class="ed-top"><button type="button" class="ed-x" id="shredx" aria-label="關閉">×</button><b>做成圖</b><button type="button" class="ed-sv" id="shredsv">存起來</button></div>
     <div class="shr-stick" id="shrstick">
       <div class="shr-rec"><button type="button" class="btn main sm" id="shrnew" hidden>＋新作品</button><button type="button" class="btn main sm" id="shrrecgo">✨ 幫我排</button><button type="button" class="shr-chip" id="shrrecbk" aria-label="回到上一個排法" hidden>↶</button><button type="button" class="shr-chip" id="shrfavadd" aria-label="收藏這個樣式">♡ 收藏</button><button type="button" class="shr-chip shr-wkb" id="shrwk">作品集</button></div>
       <div class="shr-pvw"><div class="shr-pv" id="shrpv"></div><button type="button" class="shr-zb" id="shrpvz" aria-pressed="false" aria-label="放大預覽"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5L21 21M10.5 8v5M8 10.5h5"/></svg></button></div>
@@ -830,7 +831,7 @@ export function mountShare(root, ctx = {}) {
     <div class="shr-two"><label class="shr-chk"><input type="checkbox" id="shrtxcp" checked> 複製到朋友圈</label><label class="shr-chk"><input type="checkbox" id="shrtxon"> 這句也印在圖上</label></div>
     <div class="shr-foot"><button type="button" class="btn main shr-go" id="shrgo"></button></div>
     <p class="shr-note" id="shrnote"></p>
-    <div id="shrone"></div>
+    <div id="shrone"></div></div>
     <div class="shr-vid" id="shrvid" hidden><div class="shr-srcrow"><span class="shr-lab">${MT.src}</span><div class="shr-src"><label class="shr-srcb" id="shrsalb"><span>📱</span>${MT.album}<input type="file" accept="image/*" multiple hidden id="shrvalb"></label><button type="button" class="shr-srcb on" id="shrsrec"><span>🗓</span>${MT.fromRec}</button></div></div><div class="pk-albbox" id="shrvalbbox" hidden></div><div id="shrvpk"></div><div class="vl" id="shrvlog" hidden></div><div class="shr-pickbar" id="shrpb"><p class="shr-pbn" id="shrpbn"></p><div class="shr-pbb"><button type="button" class="btn" id="shrmkimg">${MT.mkImg}</button><button type="button" class="btn main" id="shrmkvid">${MT.mkVid}</button></div></div></div>
   </div>
   <div class="wkp" id="shrwkv" hidden></div>
@@ -838,7 +839,7 @@ export function mountShare(root, ctx = {}) {
   const $q = s => root.querySelector(s);
   const wkBtn = $q('#shrwk'), topBox = document.getElementById('shrtop'); if (topBox) topBox.appendChild(wkBtn);
   let wkN = 0, wkBack = false;
-  const drawWkBtn = () => { wkBtn.className = 'shr-chip shr-wkb' + (wkBack ? ' back' : ''); wkBtn.innerHTML = wkBack ? '‹ 作品集' : '🖼 作品集' + (wkN ? ` <span class="n">${wkN}</span>` : ''); };
+  const wk2 = $q('#shrwk2'); const drawWkBtn = () => { wk2.innerHTML = '🖼 作品集' + (wkN ? ` <span class="n">${wkN}</span>` : ''); wkBtn.className = 'shr-chip shr-wkb' + (wkBack ? ' back' : ''); wkBtn.innerHTML = wkBack ? '‹ 作品集' : '🖼 作品集' + (wkN ? ` <span class="n">${wkN}</span>` : ''); };
   const setBack = v => { wkBack = v; drawWkBtn(); };
   const tx = $q('#shrtx'), pl = $q('#shrpl'), pv = $q('#shrpv');
   pl.value = S.capIn;
@@ -1276,8 +1277,8 @@ export function mountShare(root, ctx = {}) {
     S.hist = [w.text || '']; S.hp = 0; tx.value = w.text || ''; resetWorkUi(); schedule(10);
     $q('#shrnew').hidden = false; setBack(true); closeWorks();
   }
-  function closeWorks() { wkBtn.hidden = false; wkEl().hidden = true; edEl().hidden = false; wkUrls.forEach(u => URL.revokeObjectURL(u)); wkUrls = []; wkAct = null; wkDel = false; }
-  async function openWorks() { wkBtn.hidden = true; edEl().hidden = true; wkEl().hidden = false; window.scrollTo?.(0, 0); await drawWorks(); }
+  function closeWorks() { wkBtn.hidden = false; wkEl().hidden = true; edEl().hidden = false; lockSync(); wkUrls.forEach(u => URL.revokeObjectURL(u)); wkUrls = []; wkAct = null; wkDel = false; }
+  async function openWorks() { wkBtn.hidden = true; edEl().hidden = true; wkEl().hidden = false; lockSync(); window.scrollTo?.(0, 0); await drawWorks(); }
   const wkDots = (n, c) => n <= 8 ? Array.from({ length: n }, (_, i) => `<i${i === c ? ' class="on"' : ''}></i>`).join('') : `<small>${c + 1} / ${n}</small>`;
   function wkSet(st) {
     const k = st.dataset.k, cs = [...st.querySelectorAll('.wk-sl')], n = cs.length, cu = wkCur.get(k) || 0;
@@ -1353,7 +1354,7 @@ export function mountShare(root, ctx = {}) {
   };
   wkEl().addEventListener('pointerup', e => wkEnd(e, false));
   wkEl().addEventListener('pointercancel', e => wkEnd(e, true));
-  wkBtn.addEventListener('click', openWorks);
+  wkBtn.addEventListener('click', openWorks); wk2.addEventListener('click', openWorks);
   $q('#shrnew').addEventListener('click', newWork);
   wkEl().addEventListener('click', async e => {
     if (wkNoClick) return;
@@ -1492,7 +1493,7 @@ export function mountShare(root, ctx = {}) {
   function draftSoon() { if (!dReady || dead) return; clearTimeout(dTmr); dTmr = setTimeout(draftSave, 1200); }
   const onHide = () => { if (document.visibilityState === 'hidden') draftSave(); };
   document.addEventListener('visibilitychange', onHide);
-  const touch = e => { if (e.target.closest && e.target.closest('#shrdrs,#shrnew,#shrmode')) return; dDirty = true; draftSoon(); };
+  const touch = e => { if (e.target.closest && e.target.closest('#shrdrs,#shrnew,#shredx,#shrtopb')) return; dDirty = true; draftSoon(); };
   root.addEventListener('input', touch); root.addEventListener('change', touch); root.addEventListener('click', touch);
   async function draftLoad() {
     await dChain; let d = null; try { d = await draftGet(); } catch (e) { d = null; }
@@ -1513,7 +1514,7 @@ export function mountShare(root, ctx = {}) {
 
   draftLoad();
 
-  // ----- v0.74.0 做圖／做短片、從記錄挑（來源與範圍的畫面在 pick.js）-----
+  // ----- v0.75.0 做圖／做短片、從記錄挑（來源與範圍的畫面在 pick.js）-----
   let pkImg = null, pkVid = null, pkVidSel = null;
   const goTo = h => { if (ctx.go) ctx.go(h); else location.hash = h; };
   const vidMemo = s => { try { sessionStorage.setItem('fc-sharevid', JSON.stringify({ ...s, at: Date.now() })); } catch (e) { /* 沒關係 */ } };
@@ -1543,17 +1544,20 @@ export function mountShare(root, ctx = {}) {
     const show = vlAll ? l : l.slice(0, 3);
     el.innerHTML = `<h4>${PKT.vlogTitle}</h4>` + show.map((e, i) => `<button type="button" class="vl-row" data-vl="${i}">${esc(vlogText(e))}</button>`).join('') + (l.length > 3 ? `<button type="button" class="vl-more" data-vlm>${vlAll ? PKT.vlogLess + ' ▴' : PKT.vlogMore + '（' + l.length + '）▾'}</button>` : '');
   }
+  const SHEET = !!root.closest('.sheet'), inSheet = () => SHEET;
+  function lockSync() { if (inSheet()) return; const sh = $q('.shr'); document.body.classList.toggle('noscroll', !!sh && !sh.classList.contains('vmode') && !sh.hidden); }
   function modeSet(m) {
-    $q('.shr').classList.toggle('vmode', m === 'vid'); $q('#shrvid').hidden = m !== 'vid';
-    root.querySelectorAll('#shrmode [data-md]').forEach(b => b.classList.toggle('on', b.dataset.md === m));
+    $q('.shr').classList.toggle('vmode', m === 'vid');
     if (m === 'vid' && !pkVid) pkVid = mountPicker($q('#shrvpk'), { mode: 'vid', onChange: (s, info) => { pkVidSel = s; pkInfo = info; drawVid(); } });
+    $q('#shrvid').hidden = !(m === 'vid' || pkVid);
     if (m === 'vid') { drawVid(); vlogDraw(); }
-    window.scrollTo?.(0, 0);
+    lockSync(); window.scrollTo?.(0, 0);
+    if (m === 'img') { const ed = $q('#shred'); if (ed) ed.scrollTop = 0; }
   }
   // 從地圖短片頁按返回回來：回到做短片，並選好剛剛那一趟
   let restoredBk = false;
   try { const bk = JSON.parse(sessionStorage.getItem('fc-sharevid') || 'null'); sessionStorage.removeItem('fc-sharevid'); if (bk && bk.src && Date.now() - (bk.at || 0) < 30 * 60 * 1000) { restoredBk = true; modeSet('vid'); if (pkVid) pkVid.set(bk); } } catch (e) { /* 沒關係 */ }
-  if (!restoredBk && !(ctx.photos || []).length) modeSet('vid'); // 沒有帶照片進來：先挑照片
+  if (!restoredBk) modeSet((ctx.photos || []).length ? 'img' : 'vid'); // 沒有帶照片進來：先挑照片；有帶（旅行頁）：直接做圖
   async function useSel(s) {
     const r = await collectPick(s);
     if (!r.photos.length) { toast(MT.none); return 0; }
@@ -1570,8 +1574,9 @@ export function mountShare(root, ctx = {}) {
     return added;
   }
   root.addEventListener('click', async e => {
-    const t = e.target, md = t.closest('#shrmode [data-md]');
-    if (md) { modeSet(md.dataset.md); return; }
+    const t = e.target;
+    if (t.closest('#shredx')) { if (ctx.close) ctx.close(); else modeSet('vid'); return; }
+    if (t.closest('#shredsv')) { $q('#shrgo').click(); return; }
     const vm = t.closest('[data-vlm]'); if (vm) { vlAll = !vlAll; vlogDraw(); return; }
     const vr = t.closest('[data-vl]'); if (vr) { const e = vlogGet()[+vr.dataset.vl]; if (e && e.src === 'album') toast(MT.albumRe); else if (e && pkVid) { pkVid.set(e); window.scrollTo?.(0, 0); } return; }
     if (t.closest('#shrpk')) { $q('#shrpkv').hidden = false; if (!pkImg) pkImg = mountPicker($q('#shrpkb'), { mode: 'img' }); return; }
@@ -1626,7 +1631,7 @@ export function mountShare(root, ctx = {}) {
 
   const api = {
     S,
-    destroy() { if (pkImg) pkImg.destroy(); if (pkVid) pkVid.destroy(); draftSave(); dead = true; document.removeEventListener('visibilitychange', onHide); clearTimeout(dTmr); clearTimeout(tmr); tok++; urls.forEach(u => URL.revokeObjectURL(u)); wkUrls.forEach(u => URL.revokeObjectURL(u)); S.items.forEach(i => { i.cache = {}; }); S.gimg = null; }
+    destroy() { if (!SHEET && !document.querySelector('.sheet:not([hidden])')) document.body.classList.remove('noscroll'); if (pkImg) pkImg.destroy(); if (pkVid) pkVid.destroy(); draftSave(); dead = true; document.removeEventListener('visibilitychange', onHide); clearTimeout(dTmr); clearTimeout(tmr); tok++; urls.forEach(u => URL.revokeObjectURL(u)); wkUrls.forEach(u => URL.revokeObjectURL(u)); S.items.forEach(i => { i.cache = {}; }); S.gimg = null; }
   };
   cur = api; return api;
 }

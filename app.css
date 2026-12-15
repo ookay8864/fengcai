@@ -2182,7 +2182,7 @@ html:has(body.adult){overflow-x:hidden;max-width:100%}
 /* v0.65.0 做圖／做短片切換、從記錄挑 */
 .shr-mode{padding:14px 50px 8px 0}
 .shr-mode .shr-seg button{font-size:14px;padding:8px 0}
-.shr.vmode > :not(.shr-mode):not(.shr-vid){display:none !important}
+.shr.vmode > .shr-ed{display:none !important}
 .shr-vid{display:flex;flex-direction:column;gap:8px}
 .shr-vid[hidden],.pk-ov[hidden]{display:none}
 .shr-vid .btn{margin-top:10px;min-height:48px;font-size:16px}
@@ -2328,3 +2328,24 @@ html:has(body.adult){overflow-x:hidden;max-width:100%}
 .shr-pbn{margin:0 0 6px;text-align:center;font-size:13px;font-weight:700;color:var(--ink-soft)}
 .shr-pbb{display:grid;grid-template-columns:1fr 1fr;gap:8px}
 .shr-pbb .btn{width:100%;height:46px}
+
+/* v0.75.0 發朋友圈：只剩挑照片；做成圖是往上滑出的滿版視窗（左 ×、右 存起來） */
+.shr-top{display:flex;justify-content:flex-end;align-items:center;padding:12px 50px 6px 0}
+.shr:not(.vmode) > .shr-top{display:none}
+.shr-h1 + #shr .shr-top{position:sticky;top:0;z-index:9;margin-top:-46px;height:46px;padding:0;box-sizing:border-box}
+.shr-top .shr-chip{height:34px;padding:0 14px;display:inline-flex;align-items:center;gap:4px}
+.shr-ed{display:block}
+.shr:not(.vmode) > .shr-ed{position:fixed;left:0;right:0;top:0;bottom:0;z-index:61;background:var(--bg,#fffdf7);overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;padding:0 14px calc(env(safe-area-inset-bottom) + 10px);animation:edUp .3s cubic-bezier(.2,.8,.2,1)}
+@keyframes edUp{from{transform:translateY(100%)}to{transform:none}}
+.ed-top{position:sticky;top:0;z-index:12;height:46px;display:flex;align-items:center;justify-content:space-between;background:var(--bg,#fffdf7);margin:0 -14px;padding:0 10px;border-bottom:.5px solid rgba(60,40,10,.12)}
+.ed-top b{font-size:16px;font-weight:600}
+.ed-x{width:38px;height:38px;border:0;background:none;font-size:28px;line-height:1;color:var(--ink,#2b1b0a);padding:0}
+.ed-sv{border:1px solid var(--honey,#e9a825);background:var(--honey-soft,#fff4dc);color:var(--honey-deep,#7a4b00);border-radius:999px;padding:0 16px;height:34px;font-size:14px;font-weight:600}
+.shr-ed .shr-stick{top:46px}
+.shr-ed .shr-foot{bottom:0}
+/* v0.75.0 做成短片：和做成圖同一個外框（滿版、左 ×、右 開始製作） */
+.sheet.gsheet:has(.gs-top) .sheet-card{height:100vh;height:100dvh;max-height:none;max-width:none;border-radius:0;padding:0 16px calc(env(safe-area-inset-bottom) + 10px);animation:edUp .3s cubic-bezier(.2,.8,.2,1)}
+.sheet.gsheet:has(.gs-top) > .sheet-card > .x{display:none}
+.gs-top{position:sticky;top:0;z-index:12;height:46px;display:flex;align-items:center;justify-content:space-between;background:#FFF4DC;margin:0 -16px;padding:0 10px;border-bottom:.5px solid rgba(60,40,10,.12)}
+.gs-top b{font-size:16px;font-weight:600}
+.sheet.gsheet:has(.gs-top) .gs .gs-go{bottom:0}

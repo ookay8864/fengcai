@@ -82,3 +82,8 @@ Playwright chromium，390×844，`python3 -m http.server` 開資料夾；種資�
 - share.js：`#shrvid` 變成「挑照片」畫面（mode 名稱仍是 vid）；`#shrpb` 底部兩顆按鈕；手機相簿照片先存在 `albFiles`，按「做成圖」才進做圖、按「做成短片」才進短片面板。做圖的 `modeSet('img')`。
 - pick.js：列表為主（`recentHTML`）、旅行列 `data-prt`（sel.tripSel）、月曆收在 `<details class=pk-caldet>`、`count()` 的 info 多了 places、tripSel。
 - 下一步：加地圖（3 個以上不同位置）。
+
+
+## v0.75.0 發朋友圈外框
+- share.js：`.shr` 內 `#shrtopb`（作品集 `#shrwk2`）、`#shred`（編輯區，含 `.ed-top`：`#shredx` ×、`#shredsv` 存起來＝點 `#shrgo`）、`#shrvid`（挑照片）。`modeSet('vid'|'img')`：img 時 `#shred` 是 fixed 滿版；`lockSync()` 管 body.noscroll；`ctx.close` 有給就關面板，否則回挑照片。
+- adult.js：`openShareFor` 傳 `close`；`growthSheet` 與結果畫面開頭 `.gs-top`（`#gsx`、`#gsgo2`）；app.css 末段 v0.75.0 區塊（`.sheet.gsheet:has(.gs-top)` 滿版）。
