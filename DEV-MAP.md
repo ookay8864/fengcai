@@ -87,3 +87,11 @@ Playwright chromium，390×844，`python3 -m http.server` 開資料夾；種資�
 ## v0.75.0 發朋友圈外框
 - share.js：`.shr` 內 `#shrtopb`（作品集 `#shrwk2`）、`#shred`（編輯區，含 `.ed-top`：`#shredx` ×、`#shredsv` 存起來＝點 `#shrgo`）、`#shrvid`（挑照片）。`modeSet('vid'|'img')`：img 時 `#shred` 是 fixed 滿版；`lockSync()` 管 body.noscroll；`ctx.close` 有給就關面板，否則回挑照片。
 - adult.js：`openShareFor` 傳 `close`；`growthSheet` 與結果畫面開頭 `.gs-top`（`#gsx`、`#gsgo2`）；app.css 末段 v0.75.0 區塊（`.sheet.gsheet:has(.gs-top)` 滿版）。
+
+
+## v0.76.0 做成圖視窗細節
+- share.js：`modeSet(m, pop)` 在頁面模式（非面板）進 img 時 `history.pushState({fcEd:1})`，返回手勢走 `onPop` → `modeSet('vid', true)`；× 在有 fcEd 時 `history.back()`。
+- 選取記憶：`sessionStorage 'fc-pksel'`（pkVid onChange 寫入，進頁時 30 分鐘內且沒帶照片就 `pkVid.set`）。
+- 預覽縮小：`#shred` scroll 事件，停 140ms 後加 `.mini` 到 `#shrstick`（`--pvh:11vh`），並用加 class 之前的 scrollTop 扣掉高度差；scrollTop≤4 或點 `#shrpv` 恢復。
+- 收藏：`#shrfavdd` ▾ 開 `#shrfavl`（在 `.shr-stick` 裡，absolute）；`#shrfavs` 舊的一排永遠 hidden。
+- 存好後 `#shrafter`（`data-af` = vid/pick/stay），只在頁面模式且 pkVid 存在時出現。
