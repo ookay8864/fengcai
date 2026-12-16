@@ -146,3 +146,6 @@ Playwright chromium，390×844，`python3 -m http.server` 開資料夾；種資�
 
 ## v0.86.0
 - adult.js growthSheet：ph 項目 fresh 旗標→openClip(i, after) 佇列自動開；#ggo 開始時建 .gs-pgo 進度彈窗（pgSet），完成後 .gs-rvo 預覽彈窗（不再 openSheet 取代設定頁）；app.css 檔尾 v0.86.0 區塊（.gs-filmw sticky top:46px）
+
+## v0.86.1
+- openClip 按鈕字樣；fq 自動開 600ms 延遲＋try/catch；overlay 剛開 800ms 內忽略 backdrop click
