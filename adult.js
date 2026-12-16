@@ -9,17 +9,17 @@ import { kidIdsOf, getKids, kidById, newKid, upsertKid, removeKid, kidUrl, color
 import { collect, renderPostcard, DEFAULT_PC, PALETTES, TEMPLATES, SIZES, MAX_PC_PHOTOS } from './postcard.js';
 import { makeVideo, estimate, canMakeVideo, selectVisuals, layoutItems, stopDuration, voiceLen, isLand, PER_STOP } from './video.js';
 import { TRACKS, renderMusic } from './music.js';
-import { themeLines, THEME_CHIPS } from './lines.js?v=0.84.0';
+import { themeLines, THEME_CHIPS } from './lines.js?v=0.85.0';
 import { $, esc, toast, confirmDlg, inputDlg, fmtTime, fmtDate, dayKey, uid, icon } from './ui.js';
 import { safetyIcon, helpStickerUrl, normalizeHelpPhone, helpPageHTML, installSafetyActions } from './safety.js?v=0.47.0';
 import { loadBee, beeSVG } from './bee.js';
-import { makeGrowthVideo, videoInfo, primeClip } from './growth.js?v=0.84.0'; // 加版本號：避免手機用到快取的舊版（只有這裡引用 growth.js；改了 growth.js 要一起改這個）
+import { makeGrowthVideo, videoInfo, primeClip } from './growth.js?v=0.85.0'; // 加版本號：避免手機用到快取的舊版（只有這裡引用 growth.js；改了 growth.js 要一起改這個）
 import { ROUTINE_ICONS, rIcon, ROUTINE_KINDS, ROUTINE_R, getRoutines, addRoutine, updateRoutine, removeRoutine, matchRoutine, routineOf, nearRoutine } from './routines.js';
 import { themeOfKid, buddyList, buddySVG, buddyName, BUDDY_THEMES } from './buddies.js';
 import { kidHead, planMerge, applyMerge, findStrays, moveStrays, kidData, myStopsOn, copyToMine, addBees } from './kidsync.js';
 import { initCapsule, hiveView, createView, checkDue, capsuleDays, memHTML, fillMemThumbs, viewCapsule, openedCapsules, anniversaryToday, dismissAnniversary, yearWord } from './capsule.js';
-import { mountShare, destroyShare, fxPhoto } from './share.js?v=0.84.0';
-import { collectPick, vlogAdd, TXT as PKT } from './pick.js?v=0.84.0'; // v0.48.0 發朋友圈
+import { mountShare, destroyShare, fxPhoto } from './share.js?v=0.85.0';
+import { collectPick, vlogAdd, TXT as PKT } from './pick.js?v=0.85.0'; // v0.48.0 發朋友圈
 import { applySkin, mountSkinSettings } from './skin.js?v=0.50.0'; // v0.50.0 背景與質感
 applySkin();
 
@@ -906,7 +906,7 @@ function kidBuddies(cs, t0, t1) {
 function growthSheet(r, cs, ph, y, m, prev, full) {
   const N = ph.length, inMo = x => { const d = new Date(x.ts); return d.getFullYear() === y && d.getMonth() === m; };
   let a = ph.findIndex(inMo), b = N - 1 - ph.slice().reverse().findIndex(inMo), mode = 'month';
-  const ex = new Set(); // v0.84.0 點掉不想放的照片
+  const ex = new Set(); // v0.85.0 點掉不想放的照片
   let introT1 = '', introT2 = '', outroM = 'def', outroT = '', showDate = true;
   const kept = () => ph.slice(a, b + 1).filter(x => !ex.has(x));
   // 超過上限時：影片一定留著，其餘照片平均挑；每張照片 per 秒、每支影片用你選的長度
@@ -1024,13 +1024,13 @@ function growthSheet(r, cs, ph, y, m, prev, full) {
   const idxAt = cx => { const rc = film.getBoundingClientRect(); return Math.max(0, Math.min(N - 1, Math.floor((cx - rc.left) / rc.width * N))); };
   const edgeAt = cx => { const rc = film.getBoundingClientRect(), w = rc.width / N, xa = rc.left + a * w, xb = rc.left + (b + 1) * w; return Math.abs(cx - xa) < 28 ? 'a' : Math.abs(cx - xb) < 28 ? 'b' : null; };
   let drag = null, sx0 = 0, sl0 = 0;
-  // v0.84.0 影片片段：點照片條上的影片，選從哪裡開始、取幾秒（2～6）、原聲音量
+  // v0.85.0 影片片段：點照片條上的影片，選從哪裡開始、取幾秒（2～6）、原聲音量
   const fmtT = s => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
   const openClip = i => {
     const x = ph[i], dur = Math.max(2, x.dur || 4); let st = x.start, ln = x.len, vol = x.vol, tm = 0;
     const url = URL.createObjectURL(x.blob);
     const ov = overlay(`<div class="gs-clip"><h3>取哪一段</h3><video id="cpv" playsinline preload="auto" src="${url}"></video>
-      <div class="cp-row"><span>從</span><input type="range" id="cps" min="0" max="${Math.max(0, dur - 2).toFixed(1)}" step="0.1"><b id="cpst"></b></div>
+      <div class="cp-row"><span>從</span><div class="cp-trk" id="cps"><i class="cp-blk" id="cpb"></i></div><b id="cpst"></b></div>
       <div class="cp-row"><span>長度</span><div class="gs-chips" id="cpl">${[2, 3, 4, 5, 6].map(n => `<button type="button" data-cl="${n}">${n} 秒</button>`).join('')}</div></div>
       <div class="cp-row"><span>原聲</span><input type="range" id="cpvol" min="0" max="100" step="5"><b id="cpvt"></b></div>
       <p class="muted sm" id="cpnote"></p>
@@ -1039,14 +1039,21 @@ function growthSheet(r, cs, ph, y, m, prev, full) {
     const q = s => ov.querySelector(s), v = q('#cpv');
     const draw = () => {
       ln = Math.min(ln, Math.max(2, Math.min(6, Math.floor(dur)))); st = Math.max(0, Math.min(st, dur - ln));
-      q('#cps').max = Math.max(0, dur - ln).toFixed(1); q('#cps').value = st; q('#cpst').textContent = `${fmtT(st)} – ${fmtT(st + ln)}`;
+      { const b = q('#cpb'); b.style.left = (st / dur * 100) + '%'; b.style.width = (ln / dur * 100) + '%'; } q('#cpst').textContent = `${fmtT(st)} 起・${ln} 秒`;
       ov.querySelectorAll('[data-cl]').forEach(b => { b.classList.toggle('on', +b.dataset.cl === ln); b.disabled = +b.dataset.cl > dur + 0.01; });
       q('#cpvol').value = vol; q('#cpvt').textContent = vol ? `${vol}%` : '靜音';
       q('#cpnote').textContent = vol ? '有原聲的這一段，背景音樂會自動變小' : '';
     };
     const stopTry = () => { clearTimeout(tm); try { v.pause(); } catch (e) { /* 沒關係 */ } };
     const close = () => { stopTry(); v.removeAttribute('src'); URL.revokeObjectURL(url); ov.remove(); };
-    q('#cps').oninput = e => { st = +e.target.value; stopTry(); try { v.currentTime = st; } catch (er) { /* 沒關係 */ } draw(); };
+    { // 軌道上的淡色方塊＝放進短片的那一段；拖方塊或點軌道，方塊跟著手移動（沒有會被誤會的填色線）
+      const trk = q('#cps'); let off = 0, dragging = false;
+      const at = e => { const r = trk.getBoundingClientRect(); return (e.clientX - r.left) / r.width * dur; };
+      const mv = e => { st = Math.round(Math.max(0, Math.min(dur - ln, at(e) - off)) * 10) / 10; stopTry(); try { v.currentTime = st; } catch (er) { /* 沒關係 */ } draw(); };
+      trk.onpointerdown = e => { dragging = true; try { trk.setPointerCapture(e.pointerId); } catch (er) { /* 沒關係 */ } const p = at(e); off = (p >= st && p <= st + ln) ? p - st : ln / 2; mv(e); e.preventDefault(); };
+      trk.onpointermove = e => { if (dragging) mv(e); };
+      trk.onpointerup = trk.onpointercancel = () => { dragging = false; };
+    }
     ov.querySelectorAll('[data-cl]').forEach(b => b.onclick = () => { ln = +b.dataset.cl; stopTry(); draw(); });
     q('#cpvol').oninput = e => { vol = +e.target.value; try { v.volume = vol / 100; } catch (er) { /* 沒關係 */ } draw(); };
     q('#cptry').onclick = () => { stopTry(); try { v.volume = vol / 100; v.currentTime = st; v.play().catch(() => {}); } catch (e) { /* 沒關係 */ } tm = setTimeout(stopTry, ln * 1000); };
@@ -3152,7 +3159,7 @@ async function shareView() {
   view.innerHTML = `<h1 class="h1 shr-h1">發朋友圈</h1><div id="shr"></div>`;
   mountShare($('#shr'), { go: h => { location.hash = h; }, rangeVideo: s => rangeVideo(s), albumVideo: (f, o) => albumVideo(f, o) });
 }
-// v0.84.0 發朋友圈「做短片」：日常、小孩、例行選好哪幾天後，用現有的紀錄短片面板（範圍、音樂、長度）
+// v0.85.0 發朋友圈「做短片」：日常、小孩、例行選好哪幾天後，用現有的紀錄短片面板（範圍、音樂、長度）
 // 手機相簿：選幾張照片，照拍攝時間排好，進同一個短片面板
 const isVidFile = f => /^video\//.test(f.type || '') || /\.(mp4|mov|m4v|webm)$/i.test(f.name || '');
 async function albumVideo(files, opt) {

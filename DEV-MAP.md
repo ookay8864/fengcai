@@ -140,3 +140,6 @@ Playwright chromium，390×844，`python3 -m http.server` 開資料夾；種資�
 - growth.js: videoInfo(blob), primeClip(blob); makeGrowthVideo 支援 kind:'video' 項目（start/len/vol/el），音訊 createMediaElementSource→gain→dest，音樂 duck 到 0.25
 - adult.js: albumVideo 為 async；openClip(i) 片段面板；growth.js import 帶 ?v=0.84.0（growth.js 改動時要同步改）
 - share.js normFiles 複製 f.__clip；app.css 檔尾 v0.84.0 區塊（.gwov .gs-clip .cp-row）
+
+## v0.85.0
+- adult.js openClip：#cps 改為 .cp-trk 軌道＋#cpb 方塊（pointer 拖曳）；growth.js：影片交叉淡化(FD=0.5)、vgs 每支影片原聲增益 0.3 秒淡入淡出；growth.js import 版本同步 0.85.0

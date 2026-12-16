@@ -114,7 +114,15 @@ export async function makeGrowthVideo(photos, info, onProgress = () => {}, opt =
       else if (vcur >= 0) vStop();
       const ok = cache[k] instanceof Image || (typeof HTMLVideoElement !== 'undefined' && cache[k] instanceof HTMLVideoElement);
       const im = ok ? cache[k] : lastImg;
-      if (im) { try { cover(g, im, (ok ? photos[k] : {}).focus); } catch (e) { /* 影片還沒有畫面就先不畫 */ } if (!isV(k)) lastImg = im; }
+      if (im) {
+        // v0.85.0 影片前後 0.5 秒交叉淡化（和前一張疊一下），不要突然切
+        const u = t - introS - starts[k], FD = 0.5, pv = k > 0 ? cache[k - 1] : null;
+        const fade = (isV(k) || isV(k - 1)) && u < FD && pv && (pv instanceof Image || (typeof HTMLVideoElement !== 'undefined' && pv instanceof HTMLVideoElement));
+        if (fade) { try { cover(g, pv, photos[k - 1].focus); } catch (e) { /* 沒關係 */ } g.globalAlpha = Math.max(0, u / FD); }
+        try { cover(g, im, (ok ? photos[k] : {}).focus); } catch (e) { /* 影片還沒有畫面就先不畫 */ }
+        g.globalAlpha = 1;
+        if (!isV(k)) lastImg = im;
+      }
       // 下方日期＋第幾次
       const grd = g.createLinearGradient(0, H - 420, 0, H); grd.addColorStop(0, 'rgba(0,0,0,0)'); grd.addColorStop(1, 'rgba(0,0,0,.7)');
       g.fillStyle = grd; g.fillRect(0, H - 420, W, 420);
@@ -152,7 +160,7 @@ export async function makeGrowthVideo(photos, info, onProgress = () => {}, opt =
   };
   draw(0);
   const stream = cv.captureStream(FPS), tracks = [...stream.getVideoTracks()];
-  let ac = null, src = null, fadeGain = null, duck = null;
+  let ac = null, src = null, fadeGain = null, duck = null; const vgs = {};
   const hasMusic = !!(opt.music && opt.music !== 'none'), hasVid = photos.some((p, i) => isV(i));
   if (hasMusic || hasVid) {
     ac = opt.ac || new (window.AudioContext || window.webkitAudioContext)();
@@ -165,7 +173,7 @@ export async function makeGrowthVideo(photos, info, onProgress = () => {}, opt =
       src = ac.createBufferSource(); src.buffer = buf; src.connect(gain);
     }
     // v0.84.0 影片原聲：只接到錄影用的出口（不會從喇叭播出來），每支各自一個音量
-    photos.forEach((p, i) => { if (!isV(i)) return; try { const vs = ac.createMediaElementSource(vel(i)), vg = ac.createGain(); vg.gain.value = Math.max(0, Math.min(1, (p.vol == null ? 100 : p.vol) / 100)); vs.connect(vg); vg.connect(dest); } catch (e) { /* 這支手機接不起來就沒有原聲 */ } });
+    photos.forEach((p, i) => { if (!isV(i)) return; try { const vs = ac.createMediaElementSource(vel(i)), vg = ac.createGain(); vg.gain.value = Math.max(0, Math.min(1, (p.vol == null ? 100 : p.vol) / 100)); vs.connect(vg); vg.connect(dest); vgs[i] = vg; } catch (e) { /* 這支手機接不起來就沒有原聲 */ } });
     tracks.push(...dest.stream.getAudioTracks());
   }
   const rec = new MediaRecorder(new MediaStream(tracks), mime ? { mimeType: mime, videoBitsPerSecond: 6000000, audioBitsPerSecond: 128000 } : undefined);
@@ -173,6 +181,7 @@ export async function makeGrowthVideo(photos, info, onProgress = () => {}, opt =
   rec.ondataavailable = e => { if (e.data && e.data.size) chunks.push(e.data); };
   const done = new Promise(res => { rec.onstop = res; });
   rec.start(250);
+  if (ac) { const n2 = ac.currentTime; Object.keys(vgs).forEach(i => { const p = photos[i], vol = Math.max(0, Math.min(1, (p.vol == null ? 100 : p.vol) / 100)), s0 = n2 + introS + starts[i], d = durs[i], G = vgs[i].gain; G.cancelScheduledValues(n2); G.setValueAtTime(0, n2); G.setValueAtTime(0, s0); G.linearRampToValueAtTime(vol, s0 + 0.3); G.setValueAtTime(vol, s0 + d - 0.3); G.linearRampToValueAtTime(0, s0 + d); }); } // v0.85.0 影片原聲前後各 0.3 秒淡入淡出
   if (src) {
     if (fadeGain) { const G = fadeGain.gain.gain, n0 = fadeGain.ac.currentTime, fi = introS, fo = outroS; G.setValueAtTime(0.0001, n0); G.linearRampToValueAtTime(1, n0 + fi); G.setValueAtTime(1, n0 + Math.max(fi, total - fo)); G.linearRampToValueAtTime(0.0001, n0 + total); }
     if (duck) { // 影片有聲音的那一段，背景音樂自動降到 25%，前後各半秒漸變

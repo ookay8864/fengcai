@@ -2476,3 +2476,8 @@ html:has(body.adult){overflow-x:hidden;max-width:100%}
 .cp-row b{flex:0 0 78px;font-size:12px}
 .cp-row input[type=range]{width:100%}
 .cp-btns .btn{font-size:14px;white-space:nowrap}
+
+/* v0.85.0 取片段：淡色軌道＋方塊（方塊寬＝長度） */
+.cp-trk{position:relative;flex:1;min-width:0;height:34px;border-radius:10px;background:rgba(0,0,0,.08);touch-action:none;cursor:pointer}
+.cp-blk{position:absolute;top:0;bottom:0;border-radius:10px;background:rgba(245,180,0,.45);border:2px solid #f5b400;box-sizing:border-box;min-width:14px}
+.cp-row b{white-space:nowrap;flex-basis:84px}
