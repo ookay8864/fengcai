@@ -2379,3 +2379,36 @@ html:has(body.adult){overflow-x:hidden;max-width:100%}
 .wk-tabs{margin:10px 0 8px}
 .wk-vl{display:flex;flex-direction:column;gap:8px;margin:6px 0}
 .wk-vr{background:var(--card,#fff);border:1px solid var(--line,#eadfc6);border-radius:12px;padding:12px 14px;font-size:14px;line-height:1.5}
+
+/* v0.80.0 做成圖：三分頁、預覽角落按鈕、右下箭頭、完成 */
+.ed-pane{display:flex;flex-direction:column;gap:12px;padding:12px 0 6px;min-height:46vh}
+.ed-pane[hidden]{display:none}
+.ed-pane .shr-lab{margin:2px 0 -4px}
+.ed-pane .shr-draft,.ed-pane .shr-cnt{margin:0}
+.ed-tabs{margin:0}
+.ed-tabs button{padding:10px 2px;font-size:14px}
+.ed-tabs button.on{background:var(--honey-soft);color:var(--ink);font-weight:800;box-shadow:inset 0 -2px 0 var(--honey,#e9a825)}
+.shr-stick .shr-rec:not(:has(> :not([hidden]))){display:none}
+.shr-pvc{position:absolute;top:6px;left:6px;right:6px;z-index:3;display:flex;justify-content:space-between;gap:6px;pointer-events:none}
+.pvc-g{display:flex;gap:6px;pointer-events:none}
+.pvc-b{pointer-events:auto;height:32px;min-width:32px;padding:0 12px;border-radius:999px;border:1px solid rgba(60,40,10,.18);background:rgba(255,255,255,.92);color:var(--ink,#3a2a10);font-size:13px;font-weight:600;white-space:nowrap;box-shadow:0 2px 8px rgba(60,40,10,.18);display:inline-flex;align-items:center;justify-content:center;cursor:pointer}
+.pvc-b[hidden]{display:none}
+.pvc-b.hot{border-color:var(--honey,#e9a825);background:var(--honey-soft,#fff4dc);color:var(--honey-deep,#7a4b00)}
+.pvc-b.on{background:var(--honey-soft,#fff4dc);border-color:var(--honey,#e9a825);color:var(--honey-deep,#7a4b00)}
+#shrfavdd{padding:0;width:32px}
+.shr-stick:has(#shrnew:not([hidden])) #shrrecgo{display:none}
+.shr-stick.mini .shr-pvc{display:none}
+.shr-pvw .shr-favdd{top:44px}
+.shr-kws[hidden]{display:none}
+.ed-nav{position:sticky;bottom:0;z-index:5;display:flex;justify-content:flex-end;align-items:center;padding:6px 0 calc(8px + env(safe-area-inset-bottom));pointer-events:none}
+.ed-nav > *{pointer-events:auto}
+.ed-next{width:54px;height:54px;border-radius:50%;border:0;background:var(--honey,#e9a825);color:#3a2500;font-size:26px;line-height:1;box-shadow:0 6px 16px rgba(120,80,0,.35);display:flex;align-items:center;justify-content:center;padding:0}
+.ed-next[hidden]{display:none}
+.ed-nav .shr-foot{position:static;width:100%;padding:0;margin:0;background:none}
+.ed-nav:has(.shr-foot:not([hidden])){background:var(--bg,#fffdf7);pointer-events:auto;box-shadow:0 -8px 10px -9px rgba(60,40,10,.4)}
+.ed-sv{background:var(--honey,#e9a825);border-color:var(--honey,#e9a825);color:#3a2500;font-weight:700;animation:edPulse 1.4s ease-out .8s 2}
+@keyframes edPulse{0%{box-shadow:0 0 0 0 rgba(233,168,37,.55)}100%{box-shadow:0 0 0 12px rgba(233,168,37,0)}}
+.ed-top b{flex:1;text-align:left;padding-left:4px}
+.ed-top #shrwk{height:34px;padding:0 12px;font-size:13px;margin-right:8px;white-space:nowrap;display:inline-flex;align-items:center;gap:4px}
+.shr:not(.vmode) > .shr-ed{padding-bottom:0}
+#shrpvn{margin:12px 0 0}

@@ -110,3 +110,11 @@ Playwright chromium，390×844，`python3 -m http.server` 開資料夾；種資�
 
 ## v0.79.0 作品集改版
 - share.js：`wkTab`（img／vid）；`drawWorks()` 在 img 分頁把 `store.listTrips()` 裡有 `pcCache.buf` 的旅行當成 `style:'tripcard'`、`id:'pc:<tripId>'` 的項目併進 `list`（不進 `wkShown`，不能刪）；點 `pc:` 開 `goTo('card/<id>')`。vid 分頁用 `vlogGet()`＋`vlogText()` 列文字。
+
+
+## v0.80.0 做成圖三分頁
+- share.js：`#shred` 內容分成 `.ed-pane[data-pane=0|1|2]`（照片／樣式／文字），`setTab(n)`、`#shrtabs`（`data-tab`）在 `.shr-stick` 裡，預覽固定。`modeSet('img')` 會 `setTab(0)`。
+- `#shrnav.ed-nav` 在 `.shr-ed` 最底（sticky）：`#shrnext` 圓形箭頭（tab 0/1）、`#shrfoot` 內含 `#shrgo`（tab 2）。
+- `#shrrecgo/#shrrecbk/#shrfavadd/#shrfavdd` 在 `.shr-pvc`（預覽角落，`.pvc-b`），`#shrfavl` 下拉在 `.shr-pvw` 內；`.shr-stick.mini` 時角落按鈕隱藏。`#shrwk` 作品集移到 `.ed-top`。
+- `#shredsv` 文字改「✓ 完成」（實心）；`kwVis()` 控制 `#shrkws` 顯示（聚焦或已有主題）。
+- 下一步預定：樣式改成「版式｜背景｜外框」疊加（卡通可愛、造型卡併入）；內部 style key `cartoon`/`shape` 要保留讓舊作品能開。

@@ -1,12 +1,12 @@
-// 蜂采 發朋友圈（share.js，v0.79.0）
+// 蜂采 發朋友圈（share.js，v0.80.0）
 // 選照片 → 選文案類型 → 選配圖樣式（分鏡拼貼／明信片／卡通可愛／九宮格切圖）→ 複製文案並存圖。
 // 圖都在手機上用 canvas 畫，照片不會上傳；文案是內建的句子庫，不連網。
 // 這個檔案獨立：打卡、地圖、孩子頁都不用它。入口在 adult.js（底部分頁、打卡內頁、旅行頁、明信片頁）。
 import { esc, toast, uid } from './ui.js';
-import { mountPicker, collectPick, vlogGet, vlogText, TXT as PKT } from './pick.js?v=0.79.0';
-import { themeLines, THEME_CHIPS } from './lines.js?v=0.79.0';
+import { mountPicker, collectPick, vlogGet, vlogText, TXT as PKT } from './pick.js?v=0.80.0';
+import { themeLines, THEME_CHIPS } from './lines.js?v=0.80.0';
 import { store } from './store.js';
-import { workPut, workGet, workDel, workList, draftPut, draftGet, draftDel } from './works.js?v=0.79.0';
+import { workPut, workGet, workDel, workList, draftPut, draftGet, draftDel } from './works.js?v=0.80.0';
 
 const W = 1080, H = 1440;
 const MT = { mkImg:'做成圖', mkVid:'做成短片', albN:n=>`手機相簿・${n} 張`, recN:(d,n,p)=>`${d} 天・${n} 張${p?`・${p} 個地點`:''}`, tripNote:'旅行：會做成有地圖的短片', pickNone:'還沒有挑照片', albClear:'清除', src:'照片來源', album:'手機相簿', mapHi:'✨ 旅行有打卡，才做得出「地圖短片」', mapLo:'手機相簿的照片會做成照片加音樂的短片', albumRe:'相簿的照片要重新選。', img: '做圖', vid: '挑照片', fromRec: '從記錄', pickTitle: '從記錄挑', use: '用這些照片', vTrip: '做這趟的短片', vRange: '做短片', vRangeNote: '選好日子後，下一步可以挑範圍、音樂和長度。', none: '這段時間沒有照片', added: n => `加入 ${n} 張` }; // 新增畫面的字集中在這裡，之後做英文版換這張表
@@ -784,7 +784,7 @@ function tileSize(S, img) {
 
 // ---------- 主畫面 ----------
 let cur = null, dChain = Promise.resolve();
-// v0.79.0 給短片用：把一張照片套上「復古膠片」和亮度，回傳新的 JPEG（短片面板每張先處理再錄）
+// v0.80.0 給短片用：把一張照片套上「復古膠片」和亮度，回傳新的 JPEG（短片面板每張先處理再錄）
 export async function fxPhoto(blob, fx, lum, max = 1800) {
   const base = await decode(blob, max); let t = base;
   if (fx && fx !== 'none') t = toonize(base, base.width, base.height, fx, { fx: .5, fy: .5, zm: 1 }, 50);
@@ -812,38 +812,48 @@ export function mountShare(root, ctx = {}) {
 
   root.innerHTML = `<div class="shr">
     <div class="shr-top" id="shrtopb"><button type="button" class="shr-chip shr-wkb" id="shrwk2">🖼 作品集</button></div>
-    <div class="shr-ed" id="shred"><div class="ed-top"><button type="button" class="ed-x" id="shredx" aria-label="關閉">×</button><b>做成圖</b><button type="button" class="ed-sv" id="shredsv">存起來</button></div>
+    <div class="shr-ed" id="shred"><div class="ed-top"><button type="button" class="ed-x" id="shredx" aria-label="關閉">×</button><b>做成圖</b><button type="button" class="shr-chip shr-wkb" id="shrwk">作品集</button><button type="button" class="ed-sv" id="shredsv">✓ 完成</button></div>
     <div class="shr-stick" id="shrstick">
-      <div class="shr-rec"><button type="button" class="btn main sm" id="shrnew" hidden>＋新作品</button><button type="button" class="btn main sm" id="shrrecgo">✨ 幫我排</button><button type="button" class="shr-chip" id="shrrecbk" aria-label="回到上一個排法" hidden>↶</button><button type="button" class="shr-chip" id="shrfavadd" aria-label="收藏這個樣式">♡ 收藏</button><button type="button" class="shr-chip" id="shrfavdd" aria-label="看收藏的樣式" aria-expanded="false">▾</button><button type="button" class="shr-chip shr-wkb" id="shrwk">作品集</button></div>
-      <div class="shr-pvw"><div class="shr-pv" id="shrpv"></div><button type="button" class="shr-zb" id="shrpvz" aria-pressed="false" aria-label="放大預覽"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5L21 21M10.5 8v5M8 10.5h5"/></svg></button></div>
-      <div class="shr-favdd" id="shrfavl" hidden></div>
+      <div class="shr-rec"><button type="button" class="btn main sm" id="shrnew" hidden>＋新作品</button></div>
+      <div class="shr-pvw"><div class="shr-pv" id="shrpv"></div>
+        <div class="shr-pvc"><div class="pvc-g"><button type="button" class="pvc-b hot" id="shrrecgo">✨ 幫我排</button><button type="button" class="pvc-b" id="shrrecbk" aria-label="回到上一個排法" hidden>↶</button></div><div class="pvc-g"><button type="button" class="pvc-b" id="shrfavadd" aria-label="收藏這個樣式">♡ 收藏</button><button type="button" class="pvc-b" id="shrfavdd" aria-label="看收藏的樣式" aria-expanded="false">▾</button></div></div>
+        <button type="button" class="shr-zb" id="shrpvz" aria-pressed="false" aria-label="放大預覽"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5L21 21M10.5 8v5M8 10.5h5"/></svg></button>
+        <div class="shr-favdd" id="shrfavl" hidden></div></div>
+      <div class="shr-seg ed-tabs" id="shrtabs" role="tablist" aria-label="編輯步驟"><button type="button" role="tab" class="on" data-tab="0">照片</button><button type="button" role="tab" data-tab="1">樣式</button><button type="button" role="tab" data-tab="2">文字</button></div>
     </div>
     <div class="shr-favs" id="shrfavs" hidden></div>
+    <p class="shr-note" id="shrpvn" hidden></p>
+    <div class="ed-pane" data-pane="0">
     <p class="shr-draft" id="shrdraft" hidden><span id="shrdrt"></span><button type="button" class="shr-link" id="shrdrs">重新開始</button></p>
     <p class="shr-lab shr-cnt" id="shrcnt"></p>
     <div class="shr-photos" id="shrph"></div>
     <p class="shr-hint" id="shrhint"></p>
-    <p class="shr-note" id="shrpvn" hidden></p>
     <p class="shr-lab">照片效果</p>
     <div class="shr-seg" id="shrfx" role="group" aria-label="照片效果"></div>
     <div class="shr-fxs" id="shrfxs"></div>
+    </div>
+    <div class="ed-pane" data-pane="1" hidden>
     <p class="shr-lab">配圖樣式</p>
     <div class="shr-seg" id="shrst" role="group" aria-label="配圖樣式"></div>
     <div class="shr-opts" id="shropt"></div>
     <div class="shr-date"><label class="shr-chip" id="shrdl">📅 <b id="shrdt"></b> ▾<input type="date" id="shrdi" aria-label="選日期"></label><button type="button" class="shr-chip" id="shrdoff"></button><button type="button" class="shr-chip" id="shrmos">🔲 手指打碼</button></div>
+    </div>
+    <div class="ed-pane" data-pane="2" hidden>
     <p class="shr-lab">圖上的字</p>
     <label class="shr-chk"><input type="checkbox" id="shrcapon" checked> 印在圖上：地點或自己的字</label>
     <input class="inp shr-pl" id="shrpl" placeholder="地點、心情、一句話都可以" maxlength="40" autocomplete="off">
     <p class="shr-lab">文案</p>
     <input class="inp shr-kw" id="shrkw" placeholder="主題（選填）：聖誕、旅行、生日…" maxlength="7" autocomplete="off" aria-label="文案主題，七個字以內">
-    <div class="shr-kws" id="shrkws"></div>
+    <div class="shr-kws" id="shrkws" hidden></div>
     <div class="shr-chips" id="shrty"></div>
     <textarea class="inp shr-tx" id="shrtx" rows="3" aria-label="朋友圈文案，可以直接修改"></textarea>
     <div class="shr-sub"><button type="button" class="shr-link" id="shrpr">‹ 上一句</button><button type="button" class="shr-link" id="shrnx">換一句 ›</button></div>
     <div class="shr-two"><label class="shr-chk"><input type="checkbox" id="shrtxcp" checked> 複製到朋友圈</label><label class="shr-chk"><input type="checkbox" id="shrtxon"> 這句也印在圖上</label></div>
-    <div class="shr-foot"><button type="button" class="btn main shr-go" id="shrgo"></button></div>
     <p class="shr-note" id="shrnote"></p>
-    <div id="shrone"></div><div class="ed-after" id="shrafter" hidden><p>存好了</p><button type="button" class="btn main" data-af="vid">接著做成短片</button><button type="button" class="btn" data-af="pick">回去挑照片</button><button type="button" class="shr-link" data-af="stay">繼續編輯</button></div></div>
+    <div id="shrone"></div>
+    </div>
+    <div class="ed-nav" id="shrnav"><button type="button" class="ed-next" id="shrnext" aria-label="下一步">→</button><div class="shr-foot" id="shrfoot" hidden><button type="button" class="btn main shr-go" id="shrgo"></button></div></div>
+    <div class="ed-after" id="shrafter" hidden><p>存好了</p><button type="button" class="btn main" data-af="vid">接著做成短片</button><button type="button" class="btn" data-af="pick">回去挑照片</button><button type="button" class="shr-link" data-af="stay">繼續編輯</button></div></div>
     <div class="shr-vid" id="shrvid" hidden><div class="shr-srcrow"><span class="shr-lab">${MT.src}</span><div class="shr-src"><label class="shr-srcb" id="shrsalb"><span>📱</span>${MT.album}<input type="file" accept="image/*" multiple hidden id="shrvalb"></label><button type="button" class="shr-srcb on" id="shrsrec"><span>🗓</span>${MT.fromRec}</button></div></div><div class="pk-albbox" id="shrvalbbox" hidden></div><div id="shrvpk"></div><div class="vl" id="shrvlog" hidden></div><div class="shr-pickbar" id="shrpb"><p class="shr-pbn" id="shrpbn"></p><div class="shr-pbb"><button type="button" class="btn" id="shrmkimg">${MT.mkImg}</button><button type="button" class="btn main" id="shrmkvid">${MT.mkVid}</button></div></div></div>
   </div>
   <div class="wkp" id="shrwkv" hidden></div>
@@ -893,7 +903,16 @@ export function mountShare(root, ctx = {}) {
     pl.disabled = S.capOn === false; pl.classList.toggle('dim', S.capOn === false);
     if (go && old !== S.cap + '|' + S.nocap) schedule(200);
   }
-  function drawKws() { const b = $q('#shrkws'); if (b) b.innerHTML = THEME_CHIPS.map(([k, n]) => `<button type="button" class="shr-chip${S.kw === n ? ' on' : ''}" data-kw="${n}">${n}</button>`).join(''); }
+  let tab = 0;
+  function setTab(n, keep) {
+    tab = Math.max(0, Math.min(2, n));
+    root.querySelectorAll('.ed-pane').forEach(p => { p.hidden = +p.dataset.pane !== tab; });
+    root.querySelectorAll('#shrtabs button').forEach(b => { const on = +b.dataset.tab === tab; b.classList.toggle('on', on); b.setAttribute('aria-selected', String(on)); });
+    $q('#shrnext').hidden = tab === 2; $q('#shrfoot').hidden = tab !== 2;
+    const ed = $q('#shred'), st = $q('#shrstick'); if (st) st.classList.remove('mini'); if (ed && !keep) ed.scrollTop = 0;
+  }
+  const kwVis = () => { const b = $q('#shrkws'); if (b) b.hidden = !(S.kw || document.activeElement === $q('#shrkw')); };
+  function drawKws() { const b = $q('#shrkws'); if (b) b.innerHTML = THEME_CHIPS.map(([k, n]) => `<button type="button" class="shr-chip${S.kw === n ? ' on' : ''}" data-kw="${n}">${n}</button>`).join(''); kwVis(); }
   let kwT = 0;
   function kwGo() { clearTimeout(kwT); tx.value = newLine(); drawKws(); drawLineNav(); capSync(); }
   function drawLineNav() { const b = $q('#shrpr'); if (b) b.disabled = S.hp <= 0; }
@@ -1504,6 +1523,8 @@ export function mountShare(root, ctx = {}) {
   pl.addEventListener('input', () => { S.capIn = pl.value.trim(); capSync(); });
   tx.addEventListener('input', () => { if (S.txOn) capSync(); });
   $q('#shrkw').addEventListener('input', e => { if (e.isComposing) return; S.kw = e.target.value.trim(); clearTimeout(kwT); kwT = setTimeout(kwGo, 500); });
+  $q('#shrkw').addEventListener('focus', kwVis); $q('#shrkw').addEventListener('blur', () => setTimeout(kwVis, 0));
+  ['mousedown', 'pointerdown'].forEach(ev => $q('#shrkws').addEventListener(ev, e => { if (e.target.closest('[data-kw]')) e.preventDefault(); }));
   $q('#shrkw').addEventListener('compositionend', e => { S.kw = e.target.value.trim(); clearTimeout(kwT); kwT = setTimeout(kwGo, 300); });
   $q('#shrcapon').addEventListener('change', e => { S.capOn = e.target.checked; capSync(); });
   $q('#shrtxon').addEventListener('change', e => { S.txOn = e.target.checked; capSync(); });
@@ -1549,7 +1570,7 @@ export function mountShare(root, ctx = {}) {
 
   draftLoad();
 
-  // ----- v0.79.0 做圖／做短片、從記錄挑（來源與範圍的畫面在 pick.js）-----
+  // ----- v0.80.0 做圖／做短片、從記錄挑（來源與範圍的畫面在 pick.js）-----
   let pkImg = null, pkVid = null, pkVidSel = null;
   const goTo = h => { if (ctx.go) ctx.go(h); else location.hash = h; };
   const vidMemo = s => { try { sessionStorage.setItem('fc-sharevid', JSON.stringify({ ...s, at: Date.now() })); } catch (e) { /* 沒關係 */ } };
@@ -1587,7 +1608,7 @@ export function mountShare(root, ctx = {}) {
     $q('#shrvid').hidden = !(m === 'vid' || pkVid);
     if (m === 'vid') { drawVid(); vlogDraw(); }
     lockSync(); window.scrollTo?.(0, 0);
-    if (m === 'img') { const ed = $q('#shred'), st = $q('#shrstick'); if (ed) ed.scrollTop = 0; if (st) st.classList.remove('mini'); }
+    if (m === 'img') { const ed = $q('#shred'), st = $q('#shrstick'); if (ed) ed.scrollTop = 0; if (st) st.classList.remove('mini'); setTab(0); }
     if (!SHEET && !pop) { // 做成圖視窗在歷史裡有一格：手機的返回手勢先關視窗，不會直接離開發朋友圈
       if (m === 'img' && !(history.state && history.state.fcEd)) { try { history.pushState({ fcEd: 1 }, ''); } catch (e) { /* 沒關係 */ } }
       else if (m === 'vid' && history.state && history.state.fcEd) { try { history.back(); } catch (e) { /* 沒關係 */ } }
@@ -1626,6 +1647,8 @@ export function mountShare(root, ctx = {}) {
     const t = e.target;
     const kb = t.closest('[data-kw]');
     if (kb) { S.kw = S.kw === kb.dataset.kw ? '' : kb.dataset.kw; $q('#shrkw').value = S.kw; kwGo(); return; }
+    const tb = t.closest('[data-tab]'); if (tb) { setTab(+tb.dataset.tab); return; }
+    if (t.closest('#shrnext')) { setTab(tab + 1); return; }
     if (t.closest('#shredx')) { if (ctx.close) ctx.close(); else modeSet('vid'); return; }
     if (t.closest('#shrpv') && $q('#shrstick').classList.contains('mini')) { $q('#shrstick').classList.remove('mini'); $q('#shred').scrollTop = 0; return; }
     const af = t.closest('[data-af]');
