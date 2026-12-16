@@ -1,10 +1,11 @@
-// 蜂采 發朋友圈（share.js，v0.76.0）
+// 蜂采 發朋友圈（share.js，v0.77.0）
 // 選照片 → 選文案類型 → 選配圖樣式（分鏡拼貼／明信片／卡通可愛／九宮格切圖）→ 複製文案並存圖。
 // 圖都在手機上用 canvas 畫，照片不會上傳；文案是內建的句子庫，不連網。
 // 這個檔案獨立：打卡、地圖、孩子頁都不用它。入口在 adult.js（底部分頁、打卡內頁、旅行頁、明信片頁）。
 import { esc, toast, uid } from './ui.js';
-import { mountPicker, collectPick, vlogGet, vlogText, TXT as PKT } from './pick.js?v=0.76.0';
-import { workPut, workGet, workDel, workList, draftPut, draftGet, draftDel } from './works.js?v=0.76.0';
+import { mountPicker, collectPick, vlogGet, vlogText, TXT as PKT } from './pick.js?v=0.77.0';
+import { themeLines, THEME_CHIPS } from './lines.js?v=0.77.0';
+import { workPut, workGet, workDel, workList, draftPut, draftGet, draftDel } from './works.js?v=0.77.0';
 
 const W = 1080, H = 1440;
 const MT = { mkImg:'做成圖', mkVid:'做成短片', albN:n=>`手機相簿・${n} 張`, recN:(d,n,p)=>`${d} 天・${n} 張${p?`・${p} 個地點`:''}`, tripNote:'旅行：會做成有地圖的短片', pickNone:'還沒有挑照片', albClear:'清除', src:'照片來源', album:'手機相簿', mapHi:'✨ 旅行有打卡，才做得出「地圖短片」', mapLo:'手機相簿的照片會做成照片加音樂的短片', albumRe:'相簿的照片要重新選。', img: '做圖', vid: '挑照片', fromRec: '從記錄', pickTitle: '從記錄挑', use: '用這些照片', vTrip: '做這趟的短片', vRange: '做短片', vRangeNote: '選好日子後，下一步可以挑範圍、音樂和長度。', none: '這段時間沒有照片', added: n => `加入 ${n} 張` }; // 新增畫面的字集中在這裡，之後做英文版換這張表
@@ -787,7 +788,7 @@ export function destroyShare() { if (cur) { cur.destroy(); cur = null; } }
 // ctx：{ photos:[{id, blob, thumb?}], place, ts, pre }。沒給 photos＝只能從相簿選（底部分頁用）。
 export function mountShare(root, ctx = {}) {
   destroyShare();
-  const base = () => ({ items: [], type: 'daily', style: 'collage', cut: 9, fit: 'fill', zoom: 1, cx: .5, cy: .5, place: ctx.place || '', cap: ctx.place || '', ts: ctx.ts || Date.now(), blobs: [], ready: false, gimg: null, q: {}, showOnes: false, done: new Set(), layout: 'grid', fx: 'none', fxs: {}, lum: 0, capIn: ctx.place || '', capOn: true, txOn: false, txCp: true, nocap: false, fxUser: false, white: true, pcs: 'classic', cbg: 'pink', dateOn: true, shp: 'arch', wo: 'v', cutc: '旅', cgs: 1, cgr: 0, cgx: 0, cgy: 0, off: null, hit: null, pick: null, hist: [], hp: -1, lastC: null, shapes: null, noClick: false, imgs: null, ov: null, workId: null, workAt: 0 });
+  const base = () => ({ items: [], type: 'daily', kw: '', style: 'collage', cut: 9, fit: 'fill', zoom: 1, cx: .5, cy: .5, place: ctx.place || '', cap: ctx.place || '', ts: ctx.ts || Date.now(), blobs: [], ready: false, gimg: null, q: {}, showOnes: false, done: new Set(), layout: 'grid', fx: 'none', fxs: {}, lum: 0, capIn: ctx.place || '', capOn: true, txOn: false, txCp: true, nocap: false, fxUser: false, white: true, pcs: 'classic', cbg: 'pink', dateOn: true, shp: 'arch', wo: 'v', cutc: '旅', cgs: 1, cgr: 0, cgx: 0, cgy: 0, off: null, hit: null, pick: null, hist: [], hp: -1, lastC: null, shapes: null, noClick: false, imgs: null, ov: null, workId: null, workAt: 0 });
   const S = base();
   let tok = 0, tmr = null, dead = false;
   let dReady = false, dTmr = null, dSig = '', dDirty = false; // 草稿狀態（要放在 schedule 之前）
@@ -826,6 +827,8 @@ export function mountShare(root, ctx = {}) {
     <label class="shr-chk"><input type="checkbox" id="shrcapon" checked> 印在圖上：地點或自己的字</label>
     <input class="inp shr-pl" id="shrpl" placeholder="地點、心情、一句話都可以" maxlength="40" autocomplete="off">
     <p class="shr-lab">文案</p>
+    <input class="inp shr-kw" id="shrkw" placeholder="主題（選填）：聖誕、旅行、生日…" maxlength="7" autocomplete="off" aria-label="文案主題，七個字以內">
+    <div class="shr-kws" id="shrkws"></div>
     <div class="shr-chips" id="shrty"></div>
     <textarea class="inp shr-tx" id="shrtx" rows="3" aria-label="朋友圈文案，可以直接修改"></textarea>
     <div class="shr-sub"><button type="button" class="shr-link" id="shrpr">‹ 上一句</button><button type="button" class="shr-link" id="shrnx">換一句 ›</button></div>
@@ -862,6 +865,10 @@ export function mountShare(root, ctx = {}) {
   // ----- 文案 -----
   function nextLine() {
     const pn = ctx.place || '', key = S.type + (pn ? 'p' : 'n');
+    if (S.kw) { // 有輸入主題：先從主題句庫抽（對不到主題就用通用句型套上關鍵字）
+      const th = themeLines(S.kw, S.type), pool = th.lines.filter(l => pn || !l.includes('{p}')), qk = 'k:' + th.key + ':' + key;
+      if (pool.length) { if (!S.q[qk]) S.q[qk] = { a: shuffle(pool), i: 0 }; const o = S.q[qk]; return o.a[o.i++ % o.a.length].replace(/\{p\}/g, pn); }
+    }
     if (!S.q[key]) S.q[key] = { a: shuffle(LINES[S.type].filter(l => pn || !l.includes('{p}'))), i: 0 };
     const o = S.q[key], l = o.a[o.i++ % o.a.length];
     return l.replace(/\{p\}/g, pn);
@@ -878,6 +885,9 @@ export function mountShare(root, ctx = {}) {
     pl.disabled = S.capOn === false; pl.classList.toggle('dim', S.capOn === false);
     if (go && old !== S.cap + '|' + S.nocap) schedule(200);
   }
+  function drawKws() { const b = $q('#shrkws'); if (b) b.innerHTML = THEME_CHIPS.map(([k, n]) => `<button type="button" class="shr-chip${S.kw === n ? ' on' : ''}" data-kw="${n}">${n}</button>`).join(''); }
+  let kwT = 0;
+  function kwGo() { clearTimeout(kwT); tx.value = newLine(); drawKws(); drawLineNav(); capSync(); }
   function drawLineNav() { const b = $q('#shrpr'); if (b) b.disabled = S.hp <= 0; }
   function drawChips() {
     $q('#shrty').innerHTML = TYPES.map(([k, n]) => `<button type="button" class="shr-chip${S.type === k ? ' on' : ''}" data-ty="${k}">${n}</button>`).join('');
@@ -1042,7 +1052,7 @@ export function mountShare(root, ctx = {}) {
       one.innerHTML = `<div class="shr-sub"><button type="button" class="shr-link" id="shrlnk">順序亂了？一張一張存</button></div>` + (S.showOnes ? `<p class="shr-note">依序點，從 ${S.cut} 存到 1，每次選「儲存影像」</p><div class="shr-ones">${Array.from({ length: S.cut }, (_, i) => S.cut - i).map(n => `<button type="button" class="${S.done.has(n) ? 'done' : ''}" data-one="${n}">${n}</button>`).join('')}</div>` : '');
     } else one.innerHTML = '';
   }
-  const refreshAll = () => { drawFavs(); drawFx(); drawChips(); drawPhotos(); drawHint(); drawStyles(); drawOpts(); drawGo(); drawLineNav(); };
+  const refreshAll = () => { drawKws(); drawFavs(); drawFx(); drawChips(); drawPhotos(); drawHint(); drawStyles(); drawOpts(); drawGo(); drawLineNav(); };
 
   // ----- 預覽 -----
   function showEmpty() { pv.classList.remove('busy'); pv.innerHTML = `<p class="shr-empty">選好照片後，這裡會出現預覽</p>`; }
@@ -1473,6 +1483,8 @@ export function mountShare(root, ctx = {}) {
   }
   pl.addEventListener('input', () => { S.capIn = pl.value.trim(); capSync(); });
   tx.addEventListener('input', () => { if (S.txOn) capSync(); });
+  $q('#shrkw').addEventListener('input', e => { if (e.isComposing) return; S.kw = e.target.value.trim(); clearTimeout(kwT); kwT = setTimeout(kwGo, 500); });
+  $q('#shrkw').addEventListener('compositionend', e => { S.kw = e.target.value.trim(); clearTimeout(kwT); kwT = setTimeout(kwGo, 300); });
   $q('#shrcapon').addEventListener('change', e => { S.capOn = e.target.checked; capSync(); });
   $q('#shrtxon').addEventListener('change', e => { S.txOn = e.target.checked; capSync(); });
   $q('#shrtxcp').addEventListener('change', e => { S.txCp = e.target.checked; });
@@ -1517,7 +1529,7 @@ export function mountShare(root, ctx = {}) {
 
   draftLoad();
 
-  // ----- v0.76.0 做圖／做短片、從記錄挑（來源與範圍的畫面在 pick.js）-----
+  // ----- v0.77.0 做圖／做短片、從記錄挑（來源與範圍的畫面在 pick.js）-----
   let pkImg = null, pkVid = null, pkVidSel = null;
   const goTo = h => { if (ctx.go) ctx.go(h); else location.hash = h; };
   const vidMemo = s => { try { sessionStorage.setItem('fc-sharevid', JSON.stringify({ ...s, at: Date.now() })); } catch (e) { /* 沒關係 */ } };
@@ -1592,6 +1604,8 @@ export function mountShare(root, ctx = {}) {
   }
   root.addEventListener('click', async e => {
     const t = e.target;
+    const kb = t.closest('[data-kw]');
+    if (kb) { S.kw = S.kw === kb.dataset.kw ? '' : kb.dataset.kw; $q('#shrkw').value = S.kw; kwGo(); return; }
     if (t.closest('#shredx')) { if (ctx.close) ctx.close(); else modeSet('vid'); return; }
     if (t.closest('#shrpv') && $q('#shrstick').classList.contains('mini')) { $q('#shrstick').classList.remove('mini'); $q('#shred').scrollTop = 0; return; }
     const af = t.closest('[data-af]');
