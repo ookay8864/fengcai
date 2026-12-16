@@ -127,3 +127,8 @@ Playwright chromium，390×844，`python3 -m http.server` 開資料夾；種資�
 - 做短片頁（`#shrvid`）：`.shr-h1` 文字改「做成短片」，`#shrbk2` 回做成圖；歷史用 `{fcVid:1}`，返回手勢 `onPop` → `modeSet('img', true)`。album 可追加（`#shrvalb2`）。拿掉 `#shrmkimg`。
 - `#shrnew` 只剩內部用（CSS 隱藏）；`data-af='new'` → `newWork()`。草稿有 `workId`（存過）就丟掉不恢復。
 - `.shr-pvc`：右上 `.pvc-split`（`#shrfavadd`＋`#shrfavdd`），`.shr-pvc2` 右下（`#shrrecbk`＋`#shrrecgo`）；收藏清單第一列 `[data-favtoggle]`。
+
+## v0.82.0 短片直達、作品集標題
+- share.js：`openAlbVideo(fs)` 把照片包成 File（lastModified 依序，基準 `S.ts`），`ctx.albumVideo(files, {go, rec})`；`goVideo()` 有照片就直接開短片設定頁，沒照片才 `modeSet('vid')`。`vidBase`：短片頁「＋從記錄」時先記住原照片，開 `#shrpkv`，`pkClose()` / `#shrpkgo` 會回到短片頁。
+- adult.js：`albumVideo(files, opt)` → `r.addMore`；`.gs-add`（`#gaddf` 相簿、`#gaddr` 記錄）；`GROWTH_MAX=30`；`#ggo` 做片時 `navigator.wakeLock`。相簿短片標題「我的短片」。`.sheet.gsheet{z-index:90}` 蓋過做成圖（z 61）；`.toast` z 100。
+- `h1Set()`：作品集開著＝「作品集」，做短片頁＝「做成短片」，否則「發朋友圈」。× 用 `prevHash` 記錄上一頁，`history.back()`，否則回首頁。

@@ -1,14 +1,17 @@
-// 蜂采 發朋友圈（share.js，v0.81.0）
+// 蜂采 發朋友圈（share.js，v0.82.0）
 // 選照片 → 選文案類型 → 選配圖樣式（分鏡拼貼／明信片／卡通可愛／九宮格切圖）→ 複製文案並存圖。
 // 圖都在手機上用 canvas 畫，照片不會上傳；文案是內建的句子庫，不連網。
 // 這個檔案獨立：打卡、地圖、孩子頁都不用它。入口在 adult.js（底部分頁、打卡內頁、旅行頁、明信片頁）。
 import { esc, toast, uid } from './ui.js';
-import { mountPicker, collectPick, vlogGet, vlogText, TXT as PKT } from './pick.js?v=0.81.0';
-import { themeLines, THEME_CHIPS } from './lines.js?v=0.81.0';
+import { mountPicker, collectPick, vlogGet, vlogText, TXT as PKT } from './pick.js?v=0.82.0';
+import { themeLines, THEME_CHIPS } from './lines.js?v=0.82.0';
 import { store } from './store.js';
-import { workPut, workGet, workDel, workList, draftPut, draftGet, draftDel } from './works.js?v=0.81.0';
+import { workPut, workGet, workDel, workList, draftPut, draftGet, draftDel } from './works.js?v=0.82.0';
 
 const W = 1080, H = 1440;
+// × 要回到你從哪一頁來的（記著上一個網址）
+let prevHash = null, curHash = location.hash;
+window.addEventListener('hashchange', () => { prevHash = curHash; curHash = location.hash; });
 const MT = { mkImg:'做成圖', mkVid:'做成短片', albN:n=>`手機相簿・${n} 張`, recN:(d,n,p)=>`${d} 天・${n} 張${p?`・${p} 個地點`:''}`, tripNote:'旅行：會做成有地圖的短片', pickNone:'還沒有挑照片', albClear:'清除', src:'照片來源', album:'手機相簿', mapHi:'✨ 旅行有打卡，才做得出「地圖短片」', mapLo:'手機相簿的照片會做成照片加音樂的短片', albumRe:'相簿的照片要重新選。', img: '做圖', vid: '挑照片', fromRec: '從記錄', pickTitle: '從記錄挑', use: '用這些照片', vTrip: '做這趟的短片', vRange: '做短片', vRangeNote: '選好日子後，下一步可以挑範圍、音樂和長度。', none: '這段時間沒有照片', added: n => `加入 ${n} 張` }; // 新增畫面的字集中在這裡，之後做英文版換這張表
 const STYLES = [['collage', '分鏡拼貼'], ['postcard', '明信片'], ['cartoon', '卡通可愛'], ['grid', '九宮格'], ['shape', '造型卡']];
 const TYPES = [['daily', '日常'], ['poem', '詩句'], ['family', '親子'], ['funny', '俏皮']];
@@ -784,7 +787,7 @@ function tileSize(S, img) {
 
 // ---------- 主畫面 ----------
 let cur = null, dChain = Promise.resolve();
-// v0.81.0 給短片用：把一張照片套上「復古膠片」和亮度，回傳新的 JPEG（短片面板每張先處理再錄）
+// v0.82.0 給短片用：把一張照片套上「復古膠片」和亮度，回傳新的 JPEG（短片面板每張先處理再錄）
 export async function fxPhoto(blob, fx, lum, max = 1800) {
   const base = await decode(blob, max); let t = base;
   if (fx && fx !== 'none') t = toonize(base, base.width, base.height, fx, { fx: .5, fy: .5, zm: 1 }, 50);
@@ -1316,8 +1319,9 @@ export function mountShare(root, ctx = {}) {
     S.hist = [w.text || '']; S.hp = 0; tx.value = w.text || ''; resetWorkUi(); schedule(10);
     $q('#shrnew').hidden = false; setBack(true); closeWorks();
   }
-  function closeWorks() { wkBtn.hidden = false; wkEl().hidden = true; edEl().hidden = false; lockSync(); wkUrls.forEach(u => URL.revokeObjectURL(u)); wkUrls = []; wkAct = null; wkDel = false; }
-  async function openWorks() { wkBtn.hidden = true; edEl().hidden = true; wkEl().hidden = false; lockSync(); window.scrollTo?.(0, 0); await drawWorks(); }
+  function closeWorks() { wkBtn.hidden = false; wkEl().hidden = true; edEl().hidden = false; h1Set(); lockSync(); wkUrls.forEach(u => URL.revokeObjectURL(u)); wkUrls = []; wkAct = null; wkDel = false; }
+  const h1Set = () => { const h1 = document.querySelector('.shr-h1'); if (h1 && !SHEET) h1.textContent = !wkEl().hidden ? '作品集' : $q('.shr').classList.contains('vmode') ? '做成短片' : '發朋友圈'; };
+  async function openWorks() { wkBtn.hidden = true; edEl().hidden = true; wkEl().hidden = false; h1Set(); lockSync(); window.scrollTo?.(0, 0); await drawWorks(); }
   const wkDots = (n, c) => n <= 8 ? Array.from({ length: n }, (_, i) => `<i${i === c ? ' class="on"' : ''}></i>`).join('') : `<small>${c + 1} / ${n}</small>`;
   function wkSet(st) {
     const k = st.dataset.k, cs = [...st.querySelectorAll('.wk-sl')], n = cs.length, cu = wkCur.get(k) || 0;
@@ -1573,7 +1577,7 @@ export function mountShare(root, ctx = {}) {
 
   draftLoad();
 
-  // ----- v0.81.0 做圖／做短片、從記錄挑（來源與範圍的畫面在 pick.js）-----
+  // ----- v0.82.0 做圖／做短片、從記錄挑（來源與範圍的畫面在 pick.js）-----
   let pkImg = null, pkVid = null, pkVidSel = null;
   const goTo = h => { if (ctx.go) ctx.go(h); else location.hash = h; };
   const vidMemo = s => { try { sessionStorage.setItem('fc-sharevid', JSON.stringify({ ...s, at: Date.now() })); } catch (e) { /* 沒關係 */ } };
@@ -1593,7 +1597,7 @@ export function mountShare(root, ctx = {}) {
     const box = $q('#shrvalbbox'), on = albFiles.length > 0;
     box.hidden = !on; $q('#shrvpk').hidden = on;
     $q('#shrsalb').classList.toggle('on', on); $q('#shrsrec').classList.toggle('on', !on);
-    if (on) { albUrls = albFiles.slice(0, 12).map(f => URL.createObjectURL(f)); box.innerHTML = `<div class="pk-albh"><b>${albBrought ? `已帶入 ${albFiles.length} 張，可再加照片` : MT.albN(albFiles.length)}</b><span class="pk-albb"><label class="shr-chip" id="shralbadd">＋再加<input type="file" accept="image/*" multiple hidden id="shrvalb2"></label><button type="button" class="shr-chip" id="shralbx">${MT.albClear}</button></span></div><div class="pk-albth">${albUrls.map(u => `<img src="${u}" alt="">`).join('')}</div><p class="shr-note">最多 60 張，超過自動挑；也可從記錄、旅行挑</p>`; } else albBrought = false;
+    if (on) { albUrls = albFiles.slice(0, 12).map(f => URL.createObjectURL(f)); box.innerHTML = `<div class="pk-albh"><b>${albBrought ? `已帶入 ${albFiles.length} 張，可再加照片` : MT.albN(albFiles.length)}</b><span class="pk-albb"><label class="shr-chip" id="shralbadd">＋再加<input type="file" accept="image/*" multiple hidden id="shrvalb2"></label><button type="button" class="shr-chip" id="shralbx">${MT.albClear}</button></span></div><div class="pk-albth">${albUrls.map(u => `<img src="${u}" alt="">`).join('')}</div><p class="shr-note">最多 30 張，超過自動挑；也可從記錄、旅行挑</p>`; } else albBrought = false;
     drawVid();
   }
   let vlAll = false;
@@ -1605,12 +1609,18 @@ export function mountShare(root, ctx = {}) {
   }
   const SHEET = !!root.closest('.sheet'), inSheet = () => SHEET;
   function lockSync() { if (inSheet()) return; const sh = $q('.shr'); document.body.classList.toggle('noscroll', !!sh && !sh.classList.contains('vmode') && !sh.hidden); }
+  // 做短片：編輯裡的照片直接帶進短片設定頁（順序 = 照片順序，最多 30 張）；短片頁裡可以再加照片
+  let vidBase = null;
+  const normFiles = fs => { const t0 = S.ts || Date.now(); return fs.map((f, i) => new File([f], f.name || `e${i}.jpg`, { type: f.type || 'image/jpeg', lastModified: t0 + i * 1000 })); };
+  async function openAlbVideo(fs) {
+    if (!ctx.albumVideo) return;
+    await ctx.albumVideo(normFiles(fs.slice(0, 30)), { go: openAlbVideo, rec: SHEET ? null : base => { vidBase = base; $q('#shrpkv').hidden = false; if (!pkImg) pkImg = mountPicker($q('#shrpkb'), { mode: 'img' }); } });
+  }
+  function pkClose() { $q('#shrpkv').hidden = true; if (vidBase) { const b = vidBase; vidBase = null; openAlbVideo(b); } }
   async function goVideo() {
-    const list = [...selItems(), ...S.items.filter(i => !i.sel)].slice(0, 60);
+    const list = [...selItems(), ...S.items.filter(i => !i.sel)].slice(0, 30);
     if (!list.length) { if (SHEET) { toast(MT.pickNone); return; } modeSet('vid'); return; }
-    const t0 = Date.now() - 864e5, files = list.map((it, i) => new File([it.blob], `e${i}.jpg`, { type: it.blob.type || 'image/jpeg', lastModified: t0 + i * 1000 }));
-    if (SHEET) { if (ctx.albumVideo) await ctx.albumVideo(files); return; }
-    albFiles = files; albBrought = true; modeSet('vid'); albDraw();
+    await openAlbVideo(list.map(it => it.blob));
   }
   function modeSet(m, pop) {
     $q('.shr').classList.toggle('vmode', m === 'vid');
@@ -1621,7 +1631,7 @@ export function mountShare(root, ctx = {}) {
     if (m === 'vid') { drawVid(); vlogDraw(); }
     lockSync(); window.scrollTo?.(0, 0);
     if (m === 'img') { const ed = $q('#shred'), st = $q('#shrstick'); if (ed) ed.scrollTop = 0; if (st) st.classList.remove('mini'); setTab(0); }
-    { const h1 = document.querySelector('.shr-h1'); if (h1 && !SHEET) h1.textContent = m === 'vid' ? '做成短片' : '發朋友圈'; }
+    h1Set();
     if (!SHEET && !pop) { // 做短片頁在歷史裡有一格：手機的返回手勢先回到做成圖
       if (m === 'vid' && !(history.state && history.state.fcVid)) { try { history.pushState({ fcVid: 1 }, ''); } catch (e) { /* 沒關係 */ } }
       else if (m === 'img' && history.state && history.state.fcVid) { try { history.back(); } catch (e) { /* 沒關係 */ } }
@@ -1662,7 +1672,7 @@ export function mountShare(root, ctx = {}) {
     if (kb) { S.kw = S.kw === kb.dataset.kw ? '' : kb.dataset.kw; $q('#shrkw').value = S.kw; kwGo(); return; }
     const tb = t.closest('[data-tab]'); if (tb) { setTab(+tb.dataset.tab); return; }
     if (t.closest('#shrnext')) { setTab(tab + 1); return; }
-    if (t.closest('#shredx')) { if (ctx.close) ctx.close(); else if (ctx.go) ctx.go(''); return; }
+    if (t.closest('#shredx')) { if (ctx.close) ctx.close(); else if (prevHash !== null && !/^#share/.test(prevHash)) history.back(); else if (ctx.go) ctx.go(''); return; }
     if (t.closest('#shrpv') && $q('#shrstick').classList.contains('mini')) { $q('#shrstick').classList.remove('mini'); $q('#shred').scrollTop = 0; return; }
     const af = t.closest('[data-af]');
     if (t.id === 'shrafter') { t.hidden = true; return; }
@@ -1673,12 +1683,16 @@ export function mountShare(root, ctx = {}) {
     const vm = t.closest('[data-vlm]'); if (vm) { vlAll = !vlAll; vlogDraw(); return; }
     const vr = t.closest('[data-vl]'); if (vr) { const e = vlogGet()[+vr.dataset.vl]; if (e && e.src === 'album') toast(MT.albumRe); else if (e && pkVid) { pkVid.set(e); window.scrollTo?.(0, 0); } return; }
     if (t.closest('#shrpk') || t.closest('#shrpk2')) { $q('#shrpkv').hidden = false; if (!pkImg) pkImg = mountPicker($q('#shrpkb'), { mode: 'img' }); return; }
-    if (t.closest('#shrpkx') || t.id === 'shrpkv') { $q('#shrpkv').hidden = true; return; }
+    if (t.closest('#shrpkx') || t.id === 'shrpkv') { pkClose(); return; }
+    if (t.closest('#shrpkgo') && vidBase) {
+      const r = await collectPick(pkImg.sel()); if (!r.photos.length) { toast(MT.none); return; }
+      const nf = r.photos.map(p => p.blob instanceof File ? p.blob : new File([p.blob], 'r.jpg', { type: p.blob.type || 'image/jpeg' })), b = vidBase; vidBase = null; $q('#shrpkv').hidden = true; openAlbVideo(b.concat(nf)); return;
+    }
     if (t.closest('#shrpkgo')) { if (pkImg && await useSel(pkImg.sel())) $q('#shrpkv').hidden = true; return; }
     if (t.closest('#shralbx') || t.closest('#shrsrec')) { if (albFiles.length) { albFiles = []; albDraw(); } return; }
     if (t.closest('#shrmkvid')) {
       const s = pkVidSel || (pkVid && pkVid.sel()) || {};
-      if (albFiles.length) { if (ctx.albumVideo) await ctx.albumVideo(albFiles); return; }
+      if (albFiles.length) { await openAlbVideo(albFiles); return; }
       if (!pkInfo || !pkInfo.ok) { toast(MT.pickNone); return; }
       if (s.tripSel) { vidMemo(s); goTo('video/' + s.tripSel + '?from=share'); return; }
       if (ctx.rangeVideo) { vidMemo(s); await ctx.rangeVideo(s); }
