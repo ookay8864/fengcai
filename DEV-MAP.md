@@ -118,3 +118,5 @@ Playwright chromium，390×844，`python3 -m http.server` 開資料夾；種資�
 - `#shrrecgo/#shrrecbk/#shrfavadd/#shrfavdd` 在 `.shr-pvc`（預覽角落，`.pvc-b`），`#shrfavl` 下拉在 `.shr-pvw` 內；`.shr-stick.mini` 時角落按鈕隱藏。`#shrwk` 作品集移到 `.ed-top`。
 - `#shredsv` 文字改「✓ 完成」（實心）；`kwVis()` 控制 `#shrkws` 顯示（聚焦或已有主題）。
 - 下一步預定：樣式改成「版式｜背景｜外框」疊加（卡通可愛、造型卡併入）；內部 style key `cartoon`/`shape` 要保留讓舊作品能開。
+
+- v0.80.1：`#shrafter.ed-after` 改成全螢幕遮罩＋中間 `.ed-card`；點遮罩本身（`t.id==='shrafter'`）或 `.ed-cx` 關閉；`data-af` = vid / pick / wk（openWorks）/ stay。
