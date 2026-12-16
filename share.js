@@ -1,11 +1,12 @@
-// 蜂采 發朋友圈（share.js，v0.78.0）
+// 蜂采 發朋友圈（share.js，v0.79.0）
 // 選照片 → 選文案類型 → 選配圖樣式（分鏡拼貼／明信片／卡通可愛／九宮格切圖）→ 複製文案並存圖。
 // 圖都在手機上用 canvas 畫，照片不會上傳；文案是內建的句子庫，不連網。
 // 這個檔案獨立：打卡、地圖、孩子頁都不用它。入口在 adult.js（底部分頁、打卡內頁、旅行頁、明信片頁）。
 import { esc, toast, uid } from './ui.js';
-import { mountPicker, collectPick, vlogGet, vlogText, TXT as PKT } from './pick.js?v=0.78.0';
-import { themeLines, THEME_CHIPS } from './lines.js?v=0.78.0';
-import { workPut, workGet, workDel, workList, draftPut, draftGet, draftDel } from './works.js?v=0.78.0';
+import { mountPicker, collectPick, vlogGet, vlogText, TXT as PKT } from './pick.js?v=0.79.0';
+import { themeLines, THEME_CHIPS } from './lines.js?v=0.79.0';
+import { store } from './store.js';
+import { workPut, workGet, workDel, workList, draftPut, draftGet, draftDel } from './works.js?v=0.79.0';
 
 const W = 1080, H = 1440;
 const MT = { mkImg:'做成圖', mkVid:'做成短片', albN:n=>`手機相簿・${n} 張`, recN:(d,n,p)=>`${d} 天・${n} 張${p?`・${p} 個地點`:''}`, tripNote:'旅行：會做成有地圖的短片', pickNone:'還沒有挑照片', albClear:'清除', src:'照片來源', album:'手機相簿', mapHi:'✨ 旅行有打卡，才做得出「地圖短片」', mapLo:'手機相簿的照片會做成照片加音樂的短片', albumRe:'相簿的照片要重新選。', img: '做圖', vid: '挑照片', fromRec: '從記錄', pickTitle: '從記錄挑', use: '用這些照片', vTrip: '做這趟的短片', vRange: '做短片', vRangeNote: '選好日子後，下一步可以挑範圍、音樂和長度。', none: '這段時間沒有照片', added: n => `加入 ${n} 張` }; // 新增畫面的字集中在這裡，之後做英文版換這張表
@@ -783,7 +784,7 @@ function tileSize(S, img) {
 
 // ---------- 主畫面 ----------
 let cur = null, dChain = Promise.resolve();
-// v0.78.0 給短片用：把一張照片套上「復古膠片」和亮度，回傳新的 JPEG（短片面板每張先處理再錄）
+// v0.79.0 給短片用：把一張照片套上「復古膠片」和亮度，回傳新的 JPEG（短片面板每張先處理再錄）
 export async function fxPhoto(blob, fx, lum, max = 1800) {
   const base = await decode(blob, max); let t = base;
   if (fx && fx !== 'none') t = toonize(base, base.width, base.height, fx, { fx: .5, fy: .5, zm: 1 }, 50);
@@ -1265,10 +1266,10 @@ export function mountShare(root, ctx = {}) {
   }
 
   // ----- 作品集（v0.56.0） -----
-  const WKF = [['all', '全部'], ['collage', '拼貼'], ['postcard', '明信片'], ['cartoon', '卡通'], ['grid', '九宮格'], ['shape', '造型卡']];
-  const WKN = { collage: '分鏡拼貼', postcard: '明信片', cartoon: '卡通可愛', grid: '九宮格', shape: '造型卡' };
+  const WKF = [['all', '全部'], ['collage', '拼貼'], ['postcard', '明信片'], ['cartoon', '卡通'], ['grid', '九宮格'], ['shape', '造型卡'], ['tripcard', '旅行卡']];
+  const WKN = { collage: '分鏡拼貼', postcard: '明信片', cartoon: '卡通可愛', grid: '九宮格', shape: '造型卡', tripcard: '旅行明信片' };
   const WD = '日一二三四五六';
-  let wkF = 'all', wkUrls = [], wkAct = null, wkDel = false, wkShown = [], wkOpen = new Set(), wkMulti = [], wkCur = new Map(), wkNoClick = false;
+  let wkF = 'all', wkTab = 'img', wkUrls = [], wkAct = null, wkDel = false, wkShown = [], wkOpen = new Set(), wkMulti = [], wkCur = new Map(), wkNoClick = false;
   const edEl = () => $q('.shr'), wkEl = () => $q('#shrwkv');
   async function countWorks() {
     try { const n = (await workList()).length; wkN = n; drawWkBtn(); } catch (e) { /* 沒關係 */ }
@@ -1305,16 +1306,25 @@ export function mountShare(root, ctx = {}) {
   }
   async function drawWorks() {
     let list = []; try { list = await workList(); } catch (e) { toast('作品集讀不出來'); }
+    if (wkTab === 'img') { // 旅行裡的足跡明信片（看過旅行頁、已經畫好的）也排進來；點下去回到那趟旅行的明信片
+      try { for (const t of await store.listTrips()) { if (t.pcCache && t.pcCache.buf) { const cs = await store.listCheckins(t.id); list.push({ id: 'pc:' + t.id, tripId: t.id, style: 'tripcard', created: cs.length ? cs[0].ts : t.createdAt, thumb: new Blob([t.pcCache.buf], { type: 'image/jpeg' }), cap: t.name || '' }); } } } catch (e) { /* 沒關係 */ }
+    }
     wkUrls.forEach(u => URL.revokeObjectURL(u)); wkUrls = [];
     list.sort((a, b) => b.created - a.created);
-    const shown = wkF === 'all' ? list : list.filter(w => w.style === wkF); wkShown = shown.map(w => w.id);
+    const shown = wkF === 'all' ? list : list.filter(w => w.style === wkF); wkShown = shown.filter(w => !String(w.id).startsWith('pc:')).map(w => w.id);
     const months = new Map();
     shown.forEach(w => { const d = new Date(w.created), mk = `${d.getFullYear()} 年 ${d.getMonth() + 1} 月`, dk = `${pad2(d.getMonth() + 1)}.${pad2(d.getDate())}　週${WD[d.getDay()]}`; if (!months.has(mk)) months.set(mk, new Map()); const m = months.get(mk); if (!m.has(dk)) m.set(dk, []); m.get(dk).push(w); });
     const mkWkUrl = b => { const u = URL.createObjectURL(b); wkUrls.push(u); return u; };
     const strip = w => `<button type="button" class="wk-big" data-wid="${esc(w.id)}"><img draggable="false" src="${mkWkUrl(w.thumb)}" alt="${esc(WKN[w.style] || '')}"></button>`;
     const card = (w, cl = '') => { const u = URL.createObjectURL(w.thumb); wkUrls.push(u); return `<button type="button" class="wk-c${cl ? ' ' + cl : ''}" data-wid="${esc(w.id)}"><img draggable="false" src="${u}" alt="${esc(WKN[w.style] || '')}${w.cap ? ' ' + esc(w.cap) : ''}"><small>${esc(WKN[w.style] || '')}${w.cap ? ' · ' + esc(w.cap) : ''}</small></button>`; };
-    let h = `<div class="wk-top"><button type="button" class="shr-link" data-wk="back">‹ 返回</button><b>作品集 · ${list.length} 件</b><button type="button" class="shr-chip" data-wk="new">＋新作品</button></div>`
-      + `<div class="shr-seg wk-f" role="group" aria-label="款式">${WKF.map(([k, n]) => `<button type="button" class="${wkF === k ? 'on' : ''}" data-wf="${k}">${n}</button>`).join('')}</div>`;
+    let h = `<div class="wk-top"><button type="button" class="shr-link" data-wk="back">‹ 返回</button><b>作品集${wkTab === 'img' ? ` · ${list.length} 件` : ''}</b><button type="button" class="shr-chip" data-wk="new">＋新作品</button></div>`
+      + `<div class="shr-seg wk-tabs" role="group" aria-label="作品集分頁"><button type="button" class="${wkTab === 'img' ? 'on' : ''}" data-wt="img">圖</button><button type="button" class="${wkTab === 'vid' ? 'on' : ''}" data-wt="vid">短片紀錄</button></div>`
+      + (wkTab === 'vid' ? '' : `<div class="shr-seg wk-f" role="group" aria-label="款式">${WKF.map(([k, n]) => `<button type="button" class="${wkF === k ? 'on' : ''}" data-wf="${k}">${n}</button>`).join('')}</div>`);
+    if (wkTab === 'vid') { // 短片本身存在手機相簿，這裡只記「哪天做過什麼」
+      const vl = vlogGet();
+      h += vl.length ? `<div class="wk-vl">${vl.map(e => `<div class="wk-vr">${esc(vlogText(e))}</div>`).join('')}</div><p class="shr-empty">短片存在手機相簿裡，這裡只記做過什麼。</p>` : '<p class="shr-empty">還沒做過短片。做好的短片會存在手機相簿，這裡會記下日期和張數。</p>';
+      wkEl().innerHTML = h; return;
+    }
     const multi = []; months.forEach((days, mk) => days.forEach((ws, dk) => { if (ws.length > 1) multi.push(mk + dk); }));
     if (multi.length) { const allOpen = multi.every(k => wkOpen.has(k)); h += `<div class="wk-all"><button type="button" class="shr-chip" data-wk="all">${allOpen ? '全部 ▴' : '全部 ▾'}</button></div>`; wkMulti = multi; }
     if (!shown.length) h += `<p class="shr-empty">${list.length ? '這個款式還沒有作品' : '還沒有作品。做好圖、按「複製文案並存圖」，就會自動收進來。'}</p>`;
@@ -1376,12 +1386,15 @@ export function mountShare(root, ctx = {}) {
   $q('#shrnew').addEventListener('click', newWork);
   wkEl().addEventListener('click', async e => {
     if (wkNoClick) return;
-    const t = e.target, wf = t.closest('[data-wf]');
+    const t = e.target, wt = t.closest('[data-wt]');
+    if (wt) { wkTab = wt.dataset.wt; wkAct = null; await drawWorks(); return; }
+    const wf = t.closest('[data-wf]');
     if (wf) { wkF = wf.dataset.wf; wkAct = null; await drawWorks(); return; }
     const wd = t.closest('[data-wday]');
     if (wd) { const k = wd.dataset.wday; if (wkOpen.has(k)) wkOpen.delete(k); else wkOpen.add(k); await drawWorks(); return; }
     if (t.closest('[data-wk="all"]')) { if (wkMulti.every(k => wkOpen.has(k))) wkMulti.forEach(k => wkOpen.delete(k)); else wkMulti.forEach(k => wkOpen.add(k)); await drawWorks(); return; }
     const c = t.closest('[data-wid]');
+    if (c && String(c.dataset.wid).startsWith('pc:')) { goTo('card/' + c.dataset.wid.slice(3)); return; }
     if (c) {
       let w = null; try { w = await workGet(c.dataset.wid); } catch (er) { /* 下面處理 */ }
       if (!w) { toast('這個作品讀不出來'); return; }
@@ -1536,7 +1549,7 @@ export function mountShare(root, ctx = {}) {
 
   draftLoad();
 
-  // ----- v0.78.0 做圖／做短片、從記錄挑（來源與範圍的畫面在 pick.js）-----
+  // ----- v0.79.0 做圖／做短片、從記錄挑（來源與範圍的畫面在 pick.js）-----
   let pkImg = null, pkVid = null, pkVidSel = null;
   const goTo = h => { if (ctx.go) ctx.go(h); else location.hash = h; };
   const vidMemo = s => { try { sessionStorage.setItem('fc-sharevid', JSON.stringify({ ...s, at: Date.now() })); } catch (e) { /* 沒關係 */ } };

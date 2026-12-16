@@ -106,3 +106,7 @@ Playwright chromium，390×844，`python3 -m http.server` 開資料夾；種資�
 ## v0.78.0 短片的照片效果
 - share.js：`export fxPhoto(blob, fx, lum, max=1800)`（decode → toonize → lumAdj → JPEG blob），給短片用。
 - adult.js：`growthSheet` 的 `#gfx`（`data-gfx` none/film）、`#glum`；縮圖用 CSS 變數 `--gf` 先預覽；`#ggo` 在 `makeGrowthVideo` 前逐張 `fxPhoto` 換掉 blob（growth.js 沒改）。
+
+
+## v0.79.0 作品集改版
+- share.js：`wkTab`（img／vid）；`drawWorks()` 在 img 分頁把 `store.listTrips()` 裡有 `pcCache.buf` 的旅行當成 `style:'tripcard'`、`id:'pc:<tripId>'` 的項目併進 `list`（不進 `wkShown`，不能刪）；點 `pc:` 開 `goTo('card/<id>')`。vid 分頁用 `vlogGet()`＋`vlogText()` 列文字。
