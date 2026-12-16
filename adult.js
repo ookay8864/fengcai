@@ -9,7 +9,7 @@ import { kidIdsOf, getKids, kidById, newKid, upsertKid, removeKid, kidUrl, color
 import { collect, renderPostcard, DEFAULT_PC, PALETTES, TEMPLATES, SIZES, MAX_PC_PHOTOS } from './postcard.js';
 import { makeVideo, estimate, canMakeVideo, selectVisuals, layoutItems, stopDuration, voiceLen, isLand, PER_STOP } from './video.js';
 import { TRACKS, renderMusic } from './music.js';
-import { themeLines, THEME_CHIPS } from './lines.js?v=0.77.0';
+import { themeLines, THEME_CHIPS } from './lines.js?v=0.78.0';
 import { $, esc, toast, confirmDlg, inputDlg, fmtTime, fmtDate, dayKey, uid, icon } from './ui.js';
 import { safetyIcon, helpStickerUrl, normalizeHelpPhone, helpPageHTML, installSafetyActions } from './safety.js?v=0.47.0';
 import { loadBee, beeSVG } from './bee.js';
@@ -18,8 +18,8 @@ import { ROUTINE_ICONS, rIcon, ROUTINE_KINDS, ROUTINE_R, getRoutines, addRoutine
 import { themeOfKid, buddyList, buddySVG, buddyName, BUDDY_THEMES } from './buddies.js';
 import { kidHead, planMerge, applyMerge, findStrays, moveStrays, kidData, myStopsOn, copyToMine, addBees } from './kidsync.js';
 import { initCapsule, hiveView, createView, checkDue, capsuleDays, memHTML, fillMemThumbs, viewCapsule, openedCapsules, anniversaryToday, dismissAnniversary, yearWord } from './capsule.js';
-import { mountShare, destroyShare } from './share.js?v=0.77.0';
-import { collectPick, vlogAdd, TXT as PKT } from './pick.js?v=0.77.0'; // v0.48.0 發朋友圈
+import { mountShare, destroyShare, fxPhoto } from './share.js?v=0.78.0';
+import { collectPick, vlogAdd, TXT as PKT } from './pick.js?v=0.78.0'; // v0.48.0 發朋友圈
 import { applySkin, mountSkinSettings } from './skin.js?v=0.50.0'; // v0.50.0 背景與質感
 applySkin();
 
@@ -906,7 +906,7 @@ function kidBuddies(cs, t0, t1) {
 function growthSheet(r, cs, ph, y, m, prev, full) {
   const N = ph.length, inMo = x => { const d = new Date(x.ts); return d.getFullYear() === y && d.getMonth() === m; };
   let a = ph.findIndex(inMo), b = N - 1 - ph.slice().reverse().findIndex(inMo), mode = 'month';
-  const ex = new Set(); // v0.77.0 點掉不想放的照片
+  const ex = new Set(); // v0.78.0 點掉不想放的照片
   let introT1 = '', introT2 = '', outroM = 'def', outroT = '', showDate = true;
   const kept = () => ph.slice(a, b + 1).filter(x => !ex.has(x));
   const isAlb = r.key === 'range-album' || r.key === 'range-all', isKidV = r.key === 'range-kid';
@@ -930,6 +930,7 @@ function growthSheet(r, cs, ph, y, m, prev, full) {
     <p class="gs-lbl">片頭　<small class="muted">不填就用預設</small></p><div class="gs-fields"><input class="inp" id="gi1" maxlength="20"><input class="inp" id="gi2" maxlength="24" placeholder="${isAlb ? '我的短片' : esc(r.name) + '成長紀錄'}"></div>
     <p class="gs-lbl">片尾</p><div class="gs-chips" id="gom"><button data-om="def" class="on">預設</button><button data-om="custom">只放我寫的</button><button data-om="none">不要字</button></div><div class="gs-fields" id="gof"><textarea class="inp" id="got" rows="2" maxlength="60" placeholder="再加一句話（選填），例如：下次繼續！"></textarea></div>
     <p class="gs-lbl">主題句　<small class="muted">點一個，幫你寫片尾那一句（再點一次換一句）</small></p><div class="gs-chips gs-kws" id="gkw">${THEME_CHIPS.map(([k, n]) => `<button data-gk="${n}">${n}</button>`).join('')}</div><div class="gs-chips" id="gkt"><button data-gt="daily" class="on">日常</button><button data-gt="poem">詩句</button><button data-gt="family">親子</button><button data-gt="funny">俏皮</button></div>
+    <p class="gs-lbl">照片效果</p><div class="gs-chips" id="gfx"><button data-gfx="none" class="on">原圖</button><button data-gfx="film">復古膠片</button></div><div class="gs-lum"><span>暗</span><input type="range" id="glum" min="-50" max="50" step="1" value="0" aria-label="亮度"><span>亮</span></div>
     <label class="gs-dt"><input type="checkbox" id="gdt" checked><span>照片上顯示日期</span></label>
     ${isKidV ? '<label class="gs-dt"><input type="checkbox" id="gbd" checked><span>片尾放這段時間遇到的小夥伴</span></label>' : ''}</details>
     <p class="gs-lbl">音樂</p><div class="gs-chips gs-mus">${[['power', '💪 動感'], ['bright', '🎵 輕快'], ['gentle', '🌙 溫柔'], ['none', '🔇 不要']].map(([k, n]) => `<button data-mu="${k}" class="${k === mus ? 'on' : ''}">${n}</button>`).join('')}</div><p class="gs-note">點一下可以試聽；iPhone 靜音模式下聽不到試聽（做出來的短片還是有音樂）。</p>
@@ -1027,6 +1028,10 @@ function growthSheet(r, cs, ph, y, m, prev, full) {
   const fi = (id, f) => { $(id).oninput = e => f(e.target.value); };
   fi('#gi1', v => { introT1 = v.trim(); }); fi('#gi2', v => { introT2 = v.trim(); }); fi('#got', v => { outroT = v.trim(); });
   $('#gdt').onchange = e => { showDate = e.target.checked; };
+  let gfx = 'none', glum = 0; // 短片的照片效果：下面的縮圖用 CSS 先大概看；真正錄的時候才用做圖同一套處理
+  const gfxPrev = () => { const f = $('#gfw'); if (f) f.style.setProperty('--gf', [gfx === 'film' ? 'sepia(.3) saturate(1.08) contrast(.92)' : '', glum ? `brightness(${(1 + glum / 80).toFixed(2)})` : ''].filter(Boolean).join(' ') || 'none'); };
+  sb.querySelectorAll('[data-gfx]').forEach(x => x.onclick = () => { gfx = x.dataset.gfx; sb.querySelectorAll('[data-gfx]').forEach(y => y.classList.toggle('on', y === x)); gfxPrev(); });
+  $('#glum').oninput = e => { glum = +e.target.value; gfxPrev(); };
   { let gk = '', gt = 'daily', gq = {}; // 主題句：把抽到的一句放進片尾那一格
     const gpick = () => { const th = themeLines(gk, gt), key = th.key + ':' + gt; if (!th.lines.length) return; if (!gq[key] || gq[key].i >= gq[key].a.length) gq[key] = { a: th.lines.filter(l => !l.includes('{p}')).sort(() => Math.random() - .5), i: 0 }; const l = gq[key].a[gq[key].i++]; if (l) { $('#got').value = l; if (outroM === 'none') sb.querySelector('[data-om="def"]').click(); } };
     sb.querySelectorAll('[data-gk]').forEach(x => x.onclick = () => { gk = x.dataset.gk; sb.querySelectorAll('[data-gk]').forEach(y => y.classList.toggle('on', y === x)); gpick(); });
@@ -1049,7 +1054,11 @@ function growthSheet(r, cs, ph, y, m, prev, full) {
     const count = cs.filter(c => c.ts >= from.getTime() && c.ts <= to.getTime()).length;
     const whole = mode === 'month';
     try {
-      const out = await makeGrowthVideo(sel.map(x => ({ blob: x.blob, ts: x.ts, focus: x.focus })), { title: r.name, e: r.e, count, photos: kp.length, prev: null, intro1: introT1, intro2: introT2 || (isAlb ? '我的短片' : ''), outro: isAlb && outroM === 'def' ? (outroT ? 'custom' : 'none') : outroM === 'custom' && !outroT ? 'def' : outroM, outroText: outroM === 'none' ? '' : outroT, dates: showDate, buddies: isKidV && $('#gbd') && $('#gbd').checked ? kidBuddies(cs, from.getTime(), to.getTime()) : [], extra: bodyEnd ? endSel.map(k => endTxt(k, from.getTime(), to.getTime())).filter(Boolean) : [], label: whole ? `${y} 年 ${m + 1} 月` : fmtRange(ph[a].ts, ph[b].ts), span: whole ? '這個月' : '這段時間' }, p => { const g = $('#gst'); if (g) g.textContent = `製作中… ${Math.round(p * 100)}%（請不要切到別的 App）`; }, { music: mus, ac, per: perNow() });
+      let inPh = sel.map(x => ({ blob: x.blob, ts: x.ts, focus: x.focus }));
+      if (gfx !== 'none' || glum) { // 先把每張照片處理好（一張一張來，不會佔太多記憶體）
+        for (let i = 0; i < inPh.length; i++) { const g0 = $('#gst'); if (g0) g0.textContent = `處理照片 ${i + 1}／${inPh.length}…`; inPh[i] = { ...inPh[i], blob: await fxPhoto(inPh[i].blob, gfx, glum) }; }
+      }
+      const out = await makeGrowthVideo(inPh, { title: r.name, e: r.e, count, photos: kp.length, prev: null, intro1: introT1, intro2: introT2 || (isAlb ? '我的短片' : ''), outro: isAlb && outroM === 'def' ? (outroT ? 'custom' : 'none') : outroM === 'custom' && !outroT ? 'def' : outroM, outroText: outroM === 'none' ? '' : outroT, dates: showDate, buddies: isKidV && $('#gbd') && $('#gbd').checked ? kidBuddies(cs, from.getTime(), to.getTime()) : [], extra: bodyEnd ? endSel.map(k => endTxt(k, from.getTime(), to.getTime())).filter(Boolean) : [], label: whole ? `${y} 年 ${m + 1} 月` : fmtRange(ph[a].ts, ph[b].ts), span: whole ? '這個月' : '這段時間' }, p => { const g = $('#gst'); if (g) g.textContent = `製作中… ${Math.round(p * 100)}%（請不要切到別的 App）`; }, { music: mus, ac, per: perNow() });
       const file = new File([out.blob], `蜂采-${r.name}-${from.getMonth() + 1}${String(from.getDate()).padStart(2, '0')}-${to.getMonth() + 1}${String(to.getDate()).padStart(2, '0')}.${out.ext}`, { type: out.blob.type });
       const u = ou(out.blob);
       const lsrc = r.key && String(r.key).startsWith('range-') ? String(r.key).slice(6) : r.id ? 'rt' : r.key === 'grow' ? 'kid' : 'daily';
@@ -3074,7 +3083,7 @@ async function shareView() {
   view.innerHTML = `<h1 class="h1 shr-h1">發朋友圈</h1><div id="shr"></div>`;
   mountShare($('#shr'), { go: h => { location.hash = h; }, rangeVideo: s => rangeVideo(s), albumVideo: f => albumVideo(f) });
 }
-// v0.77.0 發朋友圈「做短片」：日常、小孩、例行選好哪幾天後，用現有的紀錄短片面板（範圍、音樂、長度）
+// v0.78.0 發朋友圈「做短片」：日常、小孩、例行選好哪幾天後，用現有的紀錄短片面板（範圍、音樂、長度）
 // 手機相簿：選幾張照片，照拍攝時間排好，進同一個短片面板
 async function albumVideo(files) {
   const ph = files.map((f, i) => ({ id: 'alb' + i, blob: f, thumb: f, ts: f.lastModified || Date.now() })).sort((a, b) => a.ts - b.ts);

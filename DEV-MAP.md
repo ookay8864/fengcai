@@ -101,3 +101,8 @@ Playwright chromium，390×844，`python3 -m http.server` 開資料夾；種資�
 - lines.js：`THEMES`（key → name/alias/daily/poem/family/funny）、`GENERIC`（{k} 通用句型）、`themeOf(kw)`、`themeLines(kw,type)`、`THEME_CHIPS`。加主題只要在 THEMES 加一項。
 - share.js：`S.kw`；`nextLine()` 有 `S.kw` 時先抽主題句（佇列 key `k:<主題>:<type>…`）；`#shrkw` 輸入、`#shrkws` 主題 chips、`kwGo()`。
 - adult.js：`growthSheet` 的 `#gkw`（主題）、`#gkt`（語氣）→ `gpick()` 把一句放進 `#got`。
+
+
+## v0.78.0 短片的照片效果
+- share.js：`export fxPhoto(blob, fx, lum, max=1800)`（decode → toonize → lumAdj → JPEG blob），給短片用。
+- adult.js：`growthSheet` 的 `#gfx`（`data-gfx` none/film）、`#glum`；縮圖用 CSS 變數 `--gf` 先預覽；`#ggo` 在 `makeGrowthVideo` 前逐張 `fxPhoto` 換掉 blob（growth.js 沒改）。
