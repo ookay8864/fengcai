@@ -2452,3 +2452,6 @@ html:has(body.adult){overflow-x:hidden;max-width:100%}
 .gs-addb{display:inline-flex;align-items:center;height:36px;padding:0 14px;border-radius:999px;border:1.5px dashed var(--honey,#e9a825);background:var(--honey-soft,#fff4dc);color:var(--honey-deep,#7a4b00);font-size:13px;font-weight:700;cursor:pointer}
 .sheet.gsheet{z-index:90}
 .toast{z-index:100}
+/* v0.83.0 短片照片條：按住拖曳換順序 */
+.gs-film i{transition:opacity .15s,transform .15s;-webkit-touch-callout:none}
+.gs-film i.mv{transform:scale(1.1);z-index:6;box-shadow:0 6px 18px rgba(0,0,0,.55);outline:2px solid var(--honey,#e9a825);opacity:1}

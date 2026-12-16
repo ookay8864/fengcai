@@ -132,3 +132,6 @@ Playwright chromium，390×844，`python3 -m http.server` 開資料夾；種資�
 - share.js：`openAlbVideo(fs)` 把照片包成 File（lastModified 依序，基準 `S.ts`），`ctx.albumVideo(files, {go, rec})`；`goVideo()` 有照片就直接開短片設定頁，沒照片才 `modeSet('vid')`。`vidBase`：短片頁「＋從記錄」時先記住原照片，開 `#shrpkv`，`pkClose()` / `#shrpkgo` 會回到短片頁。
 - adult.js：`albumVideo(files, opt)` → `r.addMore`；`.gs-add`（`#gaddf` 相簿、`#gaddr` 記錄）；`GROWTH_MAX=30`；`#ggo` 做片時 `navigator.wakeLock`。相簿短片標題「我的短片」。`.sheet.gsheet{z-index:90}` 蓋過做成圖（z 61）；`.toast` z 100。
 - `h1Set()`：作品集開著＝「作品集」，做短片頁＝「做成短片」，否則「發朋友圈」。× 用 `prevHash` 記錄上一頁，`history.back()`，否則回首頁。
+
+## v0.83.0 短片照片條拖曳換順序
+- adult.js `growthSheet`：`canMove = r.key==='range-album'`；`#gfilm` pointerdown 後 380ms 沒動就進 `drag='move'`（`.mv`），`mvTo(to)` 直接 splice `ph`、重排 DOM（`data-gi`）、並把 `ph[i].ts` 依新順序重新指派（讓依時間排序的地方也維持順序）。`pointercancel`/`pointerup` 收尾；一般快滑仍是 pan、點一下仍是 `ex` 切換。
