@@ -9,17 +9,17 @@ import { kidIdsOf, getKids, kidById, newKid, upsertKid, removeKid, kidUrl, color
 import { collect, renderPostcard, DEFAULT_PC, PALETTES, TEMPLATES, SIZES, MAX_PC_PHOTOS } from './postcard.js';
 import { makeVideo, estimate, canMakeVideo, selectVisuals, layoutItems, stopDuration, voiceLen, isLand, PER_STOP } from './video.js';
 import { TRACKS, renderMusic } from './music.js';
-import { themeLines, THEME_CHIPS } from './lines.js?v=0.83.0';
+import { themeLines, THEME_CHIPS } from './lines.js?v=0.84.0';
 import { $, esc, toast, confirmDlg, inputDlg, fmtTime, fmtDate, dayKey, uid, icon } from './ui.js';
 import { safetyIcon, helpStickerUrl, normalizeHelpPhone, helpPageHTML, installSafetyActions } from './safety.js?v=0.47.0';
 import { loadBee, beeSVG } from './bee.js';
-import { makeGrowthVideo } from './growth.js?v=0.47.0'; // 加版本號：避免手機用到快取的舊版（只有這裡引用 growth.js）
+import { makeGrowthVideo, videoInfo, primeClip } from './growth.js?v=0.84.0'; // 加版本號：避免手機用到快取的舊版（只有這裡引用 growth.js；改了 growth.js 要一起改這個）
 import { ROUTINE_ICONS, rIcon, ROUTINE_KINDS, ROUTINE_R, getRoutines, addRoutine, updateRoutine, removeRoutine, matchRoutine, routineOf, nearRoutine } from './routines.js';
 import { themeOfKid, buddyList, buddySVG, buddyName, BUDDY_THEMES } from './buddies.js';
 import { kidHead, planMerge, applyMerge, findStrays, moveStrays, kidData, myStopsOn, copyToMine, addBees } from './kidsync.js';
 import { initCapsule, hiveView, createView, checkDue, capsuleDays, memHTML, fillMemThumbs, viewCapsule, openedCapsules, anniversaryToday, dismissAnniversary, yearWord } from './capsule.js';
-import { mountShare, destroyShare, fxPhoto } from './share.js?v=0.83.0';
-import { collectPick, vlogAdd, TXT as PKT } from './pick.js?v=0.83.0'; // v0.48.0 發朋友圈
+import { mountShare, destroyShare, fxPhoto } from './share.js?v=0.84.0';
+import { collectPick, vlogAdd, TXT as PKT } from './pick.js?v=0.84.0'; // v0.48.0 發朋友圈
 import { applySkin, mountSkinSettings } from './skin.js?v=0.50.0'; // v0.50.0 背景與質感
 applySkin();
 
@@ -906,9 +906,12 @@ function kidBuddies(cs, t0, t1) {
 function growthSheet(r, cs, ph, y, m, prev, full) {
   const N = ph.length, inMo = x => { const d = new Date(x.ts); return d.getFullYear() === y && d.getMonth() === m; };
   let a = ph.findIndex(inMo), b = N - 1 - ph.slice().reverse().findIndex(inMo), mode = 'month';
-  const ex = new Set(); // v0.83.0 點掉不想放的照片
+  const ex = new Set(); // v0.84.0 點掉不想放的照片
   let introT1 = '', introT2 = '', outroM = 'def', outroT = '', showDate = true;
   const kept = () => ph.slice(a, b + 1).filter(x => !ex.has(x));
+  // 超過上限時：影片一定留著，其餘照片平均挑；每張照片 per 秒、每支影片用你選的長度
+  const pickKeep = kp => { if (kp.length <= GROWTH_MAX) return kp; const vs = kp.filter(x => x.kind === 'video'); return [...vs, ...growthPick(kp.filter(x => x.kind !== 'video'), Math.max(0, GROWTH_MAX - vs.length))].sort((p, q) => p.ts - q.ts); };
+  const durSum = (list, per) => list.reduce((s, x) => s + (x.kind === 'video' ? x.len : per), 0);
   const isAlb = r.key === 'range-album' || r.key === 'range-all', isKidV = r.key === 'range-kid';
   if (a < 0 || full) { a = 0; b = N - 1; mode = 'own'; }
   const md = t => { const d = new Date(t); return `${d.getMonth() + 1}/${d.getDate()}`; };
@@ -923,8 +926,8 @@ function growthSheet(r, cs, ph, y, m, prev, full) {
   const endTxt = (k, from, to) => { const ch = bodyChange(bpts, k, from, to), b = BODY.find(x => x[0] === k); return ch ? `${b[1]} ${fmtD(ch.d, b[2])}` : null; };
   openSheet(`<div class="gs"><div class="gs-top"><button type="button" class="ed-x" id="gsx" aria-label="關閉">×</button><b>做成短片</b><button type="button" class="ed-sv" id="gsgo2">開始製作</button></div><h2 class="h2" style="margin:6px 0 0">${r.key === 'range-album' ? rIcon(r) + '我的短片' : rIcon(r) + esc(r.name) + (r.key === 'grow' ? '短片' : '紀錄短片')}</h2><p class="gs-sub">左右滑看照片，拖黃色框的兩邊選範圍；點一下照片可以不放進去${r.key === 'range-album' ? '；按住照片再拖，可以換順序' : ''}</p>
     <div class="gs-chips"><button data-gm="month">整個月</button><button data-gm="week">最近一週</button><button data-gm="own">自己選</button></div>
-    <div class="gs-filmw" id="gfw"><div class="gs-film" id="gfilm" style="width:${N * 25}%">${ph.map((x, i) => `<i data-gi="${i}" style="background-image:url(${ou(x.thumb || x.blob)})"><em>${md(x.ts)}</em></i>`).join('')}<div class="gs-hdl" id="ghdl"><b class="l"></b><b class="r"></b></div></div></div>
-    ${r.addMore ? `<div class="gs-add"><label class="gs-addb">＋ 加照片：從相簿<input type="file" accept="image/*" multiple hidden id="gaddf"></label>${r.addMore.rec ? '<button type="button" class="gs-addb" id="gaddr">＋ 從記錄</button>' : ''}</div>` : ''}
+    <div class="gs-filmw" id="gfw"><div class="gs-film" id="gfilm" style="width:${N * 25}%">${ph.map((x, i) => `<i data-gi="${i}"${x.kind === 'video' ? ' class="vid"' : ''} style="background-image:url(${ou(x.thumb || x.blob)})"><em>${x.kind === 'video' ? '▶ ' + x.len + ' 秒' : md(x.ts)}</em></i>`).join('')}<div class="gs-hdl" id="ghdl"><b class="l"></b><b class="r"></b></div></div></div>
+    ${r.addMore ? `<div class="gs-add"><label class="gs-addb">＋ 加照片或影片：從相簿<input type="file" accept="image/*,video/*" multiple hidden id="gaddf"></label>${r.addMore.rec ? '<button type="button" class="gs-addb" id="gaddr">＋ 從記錄</button>' : ''}</div>` : ''}
     <div class="gs-sum2"><div class="d" id="gr">–</div><div class="gs-cap" id="gcap" hidden></div><div class="n"><div${isAlb ? ' hidden' : ''}><b id="gc">0</b>${r.cnt || '去了幾次'}</div><div><b id="gn">0</b>拍了幾張</div><div><b id="gs">0 秒</b>長度</div></div></div>
     ${bodyEnd ? `<p class="gs-lbl">片尾顯示</p><div class="bd-ends">${BODY.filter(([k]) => bpts.some(p => p[k])).map(([k, n]) => `<label class="bd-ck"><input type="checkbox" data-be="${k}" ${endSel.includes(k) ? 'checked' : ''}><span>${n}變化</span><small id="be-${k}">–</small></label>`).join('')}</div>` : ''}
     <details class="gs-more"><summary>更多設定　<small>片頭・片尾・日期${isKidV ? '・小夥伴' : ''}</small></summary>
@@ -942,28 +945,31 @@ function growthSheet(r, cs, ph, y, m, prev, full) {
     <button class="btn main gs-go" id="ggo">開始製作</button><p class="muted sm" id="gst" style="text-align:center"></p></div>`);
   sheet.classList.add('gsheet');
   $('#gsx').onclick = closeSheet; $('#gsgo2').onclick = () => $('#ggo').click();
-  { const keepAll = () => ph.filter(x => !ex.has(x)).map(x => x.blob), af = $('#gaddf'), ar = $('#gaddr');
-    if (af) af.onchange = () => { const fs = [...af.files].filter(f => /^image\//.test(f.type) || /\.(jpe?g|png|heic|heif|webp)$/i.test(f.name)); if (fs.length) { const all = keepAll().concat(fs); closeSheetQuiet(); r.addMore.go(all); } };
+  { const keepAll = () => ph.filter(x => !ex.has(x)).map(x => { if (x.kind === 'video') x.blob.__clip = { start: x.start, len: x.len, vol: x.vol }; return x.blob; }), af = $('#gaddf'), ar = $('#gaddr');
+    if (af) af.onchange = () => { let fs = [...af.files].filter(f => /^image\//.test(f.type) || /\.(jpe?g|png|heic|heif|webp)$/i.test(f.name) || isVidFile(f)), left = 2 - ph.filter(x => x.kind === 'video' && !ex.has(x)).length, dropV = 0;
+      fs = fs.filter(f => { if (!isVidFile(f)) return true; if (left > 0) { left--; return true; } dropV++; return false; });
+      if (dropV) toast('影片最多 2 支，多的沒有加');
+      if (fs.length) { const all = keepAll().concat(fs); closeSheetQuiet(); r.addMore.go(all); } };
     if (ar) ar.onclick = () => { const base = keepAll(); closeSheetQuiet(); r.addMore.rec(base); }; }
   const fw = $('#gfw'), film = $('#gfilm'), hdl = $('#ghdl');
-  const lenUI = n => {
+  const lenUI = kk => {
     const per = perNow(), rec = PER[mus] || 1.5, pct = v => ((v - 0.3) / 4.7 * 100).toFixed(1) + '%';
     $('#gper').value = per; $('#gper').style.setProperty('--p', pct(per)); $('#gmark').style.left = pct(rec);
-    $('#glen').textContent = `${Math.round(1.6 + n * per + 3.2)} 秒`; $('#grec').hidden = !!perU; $('#greset').hidden = !perU;
+    $('#glen').textContent = `${Math.round(1.6 + durSum(kk, per) + 3.2)} 秒`; $('#grec').hidden = !!perU; $('#greset').hidden = !perU;
     $('#gperT').textContent = `每張約 ${per} 秒`;
   };
   const upd = (scroll) => {
     if (a > b) [a, b] = [b, a];
     const w = 100 / N; hdl.style.left = `${a * w}%`; hdl.style.width = `${(b - a + 1) * w}%`;
     film.querySelectorAll('i').forEach((el, i) => { el.classList.toggle('off', i < a || i > b); el.classList.toggle('ex', ex.has(ph[i]) && i >= a && i <= b); });
-    const kp = kept(), n0 = kp.length, n = Math.min(n0, GROWTH_MAX), per = perNow();
+    const kp = kept(), n0 = kp.length, kk = pickKeep(kp), n = kk.length, per = perNow();
     const st = starCnt(kp);
     $('#ggo').disabled = !n0; $('#gi1').placeholder = fmtRange(ph[a].ts, ph[b].ts);
     $('#gcap').hidden = n0 <= GROWTH_MAX; $('#gcap').textContent = `選了 ${n0} 張，會挑 ${GROWTH_MAX} 張：${st ? `先放 ${Math.min(st, GROWTH_MAX)} 張精選，` : ''}其他平均挑`;
     const f0 = new Date(ph[a].ts), f1 = new Date(ph[b].ts); f0.setHours(0, 0, 0, 0); f1.setHours(23, 59, 59, 999);
     $('#gc').textContent = cs.filter(c => c.ts >= f0.getTime() && c.ts <= f1.getTime()).length;
     if (bodyEnd) BODY.forEach(([k]) => { const el = $('#be-' + k); if (el) { const t = endTxt(k, f0.getTime(), f1.getTime()); el.textContent = t ? t.split(' ').slice(1).join(' ') : '這段時間不到兩筆'; } });
-    $('#gn').textContent = n0 > n ? n : n; $('#gr').textContent = fmtRange(ph[a].ts, ph[b].ts); $('#gs').textContent = `${Math.round(1.6 + n * per + 3.2)} 秒`; lenUI(n);
+    $('#gn').textContent = n0 > n ? n : n; $('#gr').textContent = fmtRange(ph[a].ts, ph[b].ts); $('#gs').textContent = `${Math.round(1.6 + durSum(kk, per) + 3.2)} 秒`; lenUI(kk);
     sb.querySelectorAll('[data-gm]').forEach(x => x.classList.toggle('on', x.dataset.gm === mode));
     if (scroll) fw.scrollTo({ left: Math.max(0, film.scrollWidth * a / N - 8), behavior: 'smooth' });
   };
@@ -1018,6 +1024,38 @@ function growthSheet(r, cs, ph, y, m, prev, full) {
   const idxAt = cx => { const rc = film.getBoundingClientRect(); return Math.max(0, Math.min(N - 1, Math.floor((cx - rc.left) / rc.width * N))); };
   const edgeAt = cx => { const rc = film.getBoundingClientRect(), w = rc.width / N, xa = rc.left + a * w, xb = rc.left + (b + 1) * w; return Math.abs(cx - xa) < 28 ? 'a' : Math.abs(cx - xb) < 28 ? 'b' : null; };
   let drag = null, sx0 = 0, sl0 = 0;
+  // v0.84.0 影片片段：點照片條上的影片，選從哪裡開始、取幾秒（2～6）、原聲音量
+  const fmtT = s => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
+  const openClip = i => {
+    const x = ph[i], dur = Math.max(2, x.dur || 4); let st = x.start, ln = x.len, vol = x.vol, tm = 0;
+    const url = URL.createObjectURL(x.blob);
+    const ov = overlay(`<div class="gs-clip"><h3>取哪一段</h3><video id="cpv" playsinline preload="auto" src="${url}"></video>
+      <div class="cp-row"><span>從</span><input type="range" id="cps" min="0" max="${Math.max(0, dur - 2).toFixed(1)}" step="0.1"><b id="cpst"></b></div>
+      <div class="cp-row"><span>長度</span><div class="gs-chips" id="cpl">${[2, 3, 4, 5, 6].map(n => `<button type="button" data-cl="${n}">${n} 秒</button>`).join('')}</div></div>
+      <div class="cp-row"><span>原聲</span><input type="range" id="cpvol" min="0" max="100" step="5"><b id="cpvt"></b></div>
+      <p class="muted sm" id="cpnote"></p>
+      <div class="cp-btns"><button type="button" class="btn" id="cptry">▶ 試看</button><button type="button" class="btn" id="cpx">${ex.has(x) ? '放回去' : '不放進去'}</button><button type="button" class="btn main" id="cpok">好了</button></div></div>`);
+    ov.classList.add('gwov');
+    const q = s => ov.querySelector(s), v = q('#cpv');
+    const draw = () => {
+      ln = Math.min(ln, Math.max(2, Math.min(6, Math.floor(dur)))); st = Math.max(0, Math.min(st, dur - ln));
+      q('#cps').max = Math.max(0, dur - ln).toFixed(1); q('#cps').value = st; q('#cpst').textContent = `${fmtT(st)} – ${fmtT(st + ln)}`;
+      ov.querySelectorAll('[data-cl]').forEach(b => { b.classList.toggle('on', +b.dataset.cl === ln); b.disabled = +b.dataset.cl > dur + 0.01; });
+      q('#cpvol').value = vol; q('#cpvt').textContent = vol ? `${vol}%` : '靜音';
+      q('#cpnote').textContent = vol ? '有原聲的這一段，背景音樂會自動變小' : '';
+    };
+    const stopTry = () => { clearTimeout(tm); try { v.pause(); } catch (e) { /* 沒關係 */ } };
+    const close = () => { stopTry(); v.removeAttribute('src'); URL.revokeObjectURL(url); ov.remove(); };
+    q('#cps').oninput = e => { st = +e.target.value; stopTry(); try { v.currentTime = st; } catch (er) { /* 沒關係 */ } draw(); };
+    ov.querySelectorAll('[data-cl]').forEach(b => b.onclick = () => { ln = +b.dataset.cl; stopTry(); draw(); });
+    q('#cpvol').oninput = e => { vol = +e.target.value; try { v.volume = vol / 100; } catch (er) { /* 沒關係 */ } draw(); };
+    q('#cptry').onclick = () => { stopTry(); try { v.volume = vol / 100; v.currentTime = st; v.play().catch(() => {}); } catch (e) { /* 沒關係 */ } tm = setTimeout(stopTry, ln * 1000); };
+    q('#cpx').onclick = () => { if (ex.has(x)) ex.delete(x); else ex.add(x); close(); upd(); };
+    q('#cpok').onclick = () => { x.start = st; x.len = ln; x.vol = vol; ex.delete(x); const el = film.querySelectorAll('i[data-gi]')[i]; if (el) { const em = el.querySelector('em'); if (em) em.textContent = `▶ ${ln} 秒`; } close(); upd(); };
+    ov.addEventListener('click', e => { if (e.target === ov) close(); });
+    v.addEventListener('loadedmetadata', () => { try { v.currentTime = st; } catch (e) { /* 沒關係 */ } });
+    draw();
+  };
   // 相簿短片：按住一張照片 0.4 秒再拖，就能換順序（順序就是短片裡出現的順序）
   const canMove = r.key === 'range-album', filmEls = () => [...film.querySelectorAll('i[data-gi]')];
   let lpT = 0, mvI = -1;
@@ -1050,7 +1088,7 @@ function growthSheet(r, cs, ph, y, m, prev, full) {
   film.addEventListener('pointerup', e => {
     if (drag === 'move') { mvEnd(); drag = null; return; }
     clearTimeout(lpT);
-    if (drag && Math.abs(e.clientX - sx0) < 6) { const i = idxAt(e.clientX); if (i >= a && i <= b) { const x = ph[i]; if (ex.has(x)) ex.delete(x); else ex.add(x); upd(); } }
+    if (drag && Math.abs(e.clientX - sx0) < 6) { const i = idxAt(e.clientX); if (i >= a && i <= b) { const x = ph[i]; if (x.kind === 'video') { openClip(i); } else { if (ex.has(x)) ex.delete(x); else ex.add(x); upd(); } } }
     drag = null;
   });
   const fi = (id, f) => { $(id).oninput = e => f(e.target.value); };
@@ -1077,22 +1115,24 @@ function growthSheet(r, cs, ph, y, m, prev, full) {
     stopPreview();
     const bt = $('#ggo'); bt.disabled = true;
     // iPhone 要在按下去的當下打開聲音
-    let ac = null; if (mus !== 'none') { try { ac = new (window.AudioContext || window.webkitAudioContext)(); ac.resume(); } catch (e) {} }
-    const kp = kept(), sel = growthPick(kp, GROWTH_MAX), from = new Date(ph[a].ts), to = new Date(ph[b].ts); from.setHours(0, 0, 0, 0); to.setHours(23, 59, 59, 999);
+    const kp = kept(), sel = pickKeep(kp), hasV = sel.some(x => x.kind === 'video');
+    let ac = null; if (mus !== 'none' || hasV) { try { ac = new (window.AudioContext || window.webkitAudioContext)(); ac.resume(); } catch (e) {} }
+    const els = new Map(); sel.forEach(x => { if (x.kind === 'video') els.set(x, primeClip(x.blob)); }); // 影片要在按下去的當下先播一下，iPhone 才肯之後自己播
+    const from = new Date(ph[a].ts), to = new Date(ph[b].ts); from.setHours(0, 0, 0, 0); to.setHours(23, 59, 59, 999);
     const count = cs.filter(c => c.ts >= from.getTime() && c.ts <= to.getTime()).length;
     const whole = mode === 'month';
     let wl = null; try { wl = await navigator.wakeLock?.request('screen'); } catch (e) { /* 不支援就算了 */ }
     try {
-      let inPh = sel.map(x => ({ blob: x.blob, ts: x.ts, focus: x.focus }));
+      let inPh = sel.map(x => ({ blob: x.blob, ts: x.ts, focus: x.focus, kind: x.kind, start: x.start, len: x.len, vol: x.vol, el: els.get(x) }));
       if (gfx !== 'none' || glum) { // 先把每張照片處理好（一張一張來，不會佔太多記憶體）
-        for (let i = 0; i < inPh.length; i++) { const g0 = $('#gst'); if (g0) g0.textContent = `處理照片 ${i + 1}／${inPh.length}…`; inPh[i] = { ...inPh[i], blob: await fxPhoto(inPh[i].blob, gfx, glum) }; }
+        for (let i = 0; i < inPh.length; i++) { if (inPh[i].kind === 'video') continue; const g0 = $('#gst'); if (g0) g0.textContent = `處理照片 ${i + 1}／${inPh.length}…`; inPh[i] = { ...inPh[i], blob: await fxPhoto(inPh[i].blob, gfx, glum) }; }
       }
       const out = await makeGrowthVideo(inPh, { title: r.name, e: r.e, count, photos: kp.length, prev: null, intro1: introT1, intro2: introT2 || (isAlb ? '我的短片' : ''), outro: isAlb && outroM === 'def' ? (outroT ? 'custom' : 'none') : outroM === 'custom' && !outroT ? 'def' : outroM, outroText: outroM === 'none' ? '' : outroT, dates: showDate, buddies: isKidV && $('#gbd') && $('#gbd').checked ? kidBuddies(cs, from.getTime(), to.getTime()) : [], extra: bodyEnd ? endSel.map(k => endTxt(k, from.getTime(), to.getTime())).filter(Boolean) : [], label: whole ? `${y} 年 ${m + 1} 月` : fmtRange(ph[a].ts, ph[b].ts), span: whole ? '這個月' : '這段時間' }, p => { const g = $('#gst'); if (g) g.textContent = `製作中… ${Math.round(p * 100)}%（請不要切到別的 App）`; }, { music: mus, ac, per: perNow() });
       const file = new File([out.blob], `蜂采-${r.name}-${from.getMonth() + 1}${String(from.getDate()).padStart(2, '0')}-${to.getMonth() + 1}${String(to.getDate()).padStart(2, '0')}.${out.ext}`, { type: out.blob.type });
       const u = ou(out.blob);
       const lsrc = r.key && String(r.key).startsWith('range-') ? String(r.key).slice(6) : r.id ? 'rt' : r.key === 'grow' ? 'kid' : 'daily';
       vlogAdd({ src: lsrc, name: r.name, rtId: r.id || '', from: ph[a].ts, to: ph[b].ts, n: kp.length });
-      openSheet(`<div class="gs"><div class="gs-top"><button type="button" class="ed-x" id="vx2" aria-label="關閉">×</button><b>做好了</b><span style="width:38px"></span></div><h2 class="h2" style="margin:6px 0 8px">${rIcon(r)}${esc(r.name)}紀錄短片</h2><video src="${u}" controls playsinline autoplay style="width:100%;max-height:55vh;border-radius:14px;background:#000"></video>
+      openSheet(`<div class="gs"><div class="gs-top"><button type="button" class="ed-x" id="vx2" aria-label="關閉">×</button><b>做好了</b><span style="width:38px"></span></div><h2 class="h2" style="margin:6px 0 8px">${r.key === 'range-album' ? rIcon(r) + '我的短片' : rIcon(r) + esc(r.name) + '紀錄短片'}</h2><video src="${u}" controls playsinline autoplay style="width:100%;max-height:55vh;border-radius:14px;background:#000"></video>
         <p class="vdone-note">${PKT.doneNote}</p>
         <div class="row"><button class="btn main" id="vsv">${icon('check')}儲存／分享</button><button class="btn sm" id="vx">關閉</button></div></div>`);
       sheet.classList.add('gsheet');
@@ -3112,10 +3152,23 @@ async function shareView() {
   view.innerHTML = `<h1 class="h1 shr-h1">發朋友圈</h1><div id="shr"></div>`;
   mountShare($('#shr'), { go: h => { location.hash = h; }, rangeVideo: s => rangeVideo(s), albumVideo: (f, o) => albumVideo(f, o) });
 }
-// v0.83.0 發朋友圈「做短片」：日常、小孩、例行選好哪幾天後，用現有的紀錄短片面板（範圍、音樂、長度）
+// v0.84.0 發朋友圈「做短片」：日常、小孩、例行選好哪幾天後，用現有的紀錄短片面板（範圍、音樂、長度）
 // 手機相簿：選幾張照片，照拍攝時間排好，進同一個短片面板
+const isVidFile = f => /^video\//.test(f.type || '') || /\.(mp4|mov|m4v|webm)$/i.test(f.name || '');
 async function albumVideo(files, opt) {
-  const ph = files.map((f, i) => ({ id: 'alb' + i, blob: f, thumb: f, ts: f.lastModified || Date.now() })).sort((a, b) => a.ts - b.ts);
+  const ph = []; let skipped = 0;
+  for (let i = 0; i < files.length; i++) {
+    const f = files[i], ts = f.lastModified || Date.now();
+    if (isVidFile(f)) { // 手機拍的影片：先讀封面圖和長度；預設取開頭 4 秒、原聲 100%
+      let inf = null; try { inf = await videoInfo(f); } catch (e) { /* 讀不出來就略過 */ }
+      if (!inf || !inf.poster) { skipped++; continue; }
+      const c = f.__clip || {}, dur = inf.dur || 4, len = Math.min(c.len || 4, Math.max(2, Math.min(6, Math.floor(dur))));
+      ph.push({ id: 'alb' + i, blob: f, thumb: inf.poster, ts, kind: 'video', dur, len, start: Math.max(0, Math.min(c.start || 0, dur - len)), vol: c.vol == null ? 100 : c.vol });
+    } else ph.push({ id: 'alb' + i, blob: f, thumb: f, ts });
+  }
+  if (skipped) toast(`有 ${skipped} 支影片讀不出來，已略過`);
+  if (!ph.length) { toast('沒有可以用的照片'); return; }
+  ph.sort((a, b) => a.ts - b.ts);
   const d = new Date(ph[ph.length - 1].ts);
   growthSheet({ name: '相簿', e: '🖼', cnt: '', key: 'range-album', addMore: opt || null }, [], ph, d.getFullYear(), d.getMonth(), null, true);
 }

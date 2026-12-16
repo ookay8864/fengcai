@@ -1,12 +1,12 @@
-// 蜂采 發朋友圈（share.js，v0.83.0）
+// 蜂采 發朋友圈（share.js，v0.84.0）
 // 選照片 → 選文案類型 → 選配圖樣式（分鏡拼貼／明信片／卡通可愛／九宮格切圖）→ 複製文案並存圖。
 // 圖都在手機上用 canvas 畫，照片不會上傳；文案是內建的句子庫，不連網。
 // 這個檔案獨立：打卡、地圖、孩子頁都不用它。入口在 adult.js（底部分頁、打卡內頁、旅行頁、明信片頁）。
 import { esc, toast, uid } from './ui.js';
-import { mountPicker, collectPick, vlogGet, vlogText, TXT as PKT } from './pick.js?v=0.83.0';
-import { themeLines, THEME_CHIPS } from './lines.js?v=0.83.0';
+import { mountPicker, collectPick, vlogGet, vlogText, TXT as PKT } from './pick.js?v=0.84.0';
+import { themeLines, THEME_CHIPS } from './lines.js?v=0.84.0';
 import { store } from './store.js';
-import { workPut, workGet, workDel, workList, draftPut, draftGet, draftDel } from './works.js?v=0.83.0';
+import { workPut, workGet, workDel, workList, draftPut, draftGet, draftDel } from './works.js?v=0.84.0';
 
 const W = 1080, H = 1440;
 // × 要回到你從哪一頁來的（記著上一個網址）
@@ -787,7 +787,7 @@ function tileSize(S, img) {
 
 // ---------- 主畫面 ----------
 let cur = null, dChain = Promise.resolve();
-// v0.83.0 給短片用：把一張照片套上「復古膠片」和亮度，回傳新的 JPEG（短片面板每張先處理再錄）
+// v0.84.0 給短片用：把一張照片套上「復古膠片」和亮度，回傳新的 JPEG（短片面板每張先處理再錄）
 export async function fxPhoto(blob, fx, lum, max = 1800) {
   const base = await decode(blob, max); let t = base;
   if (fx && fx !== 'none') t = toonize(base, base.width, base.height, fx, { fx: .5, fy: .5, zm: 1 }, 50);
@@ -1577,7 +1577,7 @@ export function mountShare(root, ctx = {}) {
 
   draftLoad();
 
-  // ----- v0.83.0 做圖／做短片、從記錄挑（來源與範圍的畫面在 pick.js）-----
+  // ----- v0.84.0 做圖／做短片、從記錄挑（來源與範圍的畫面在 pick.js）-----
   let pkImg = null, pkVid = null, pkVidSel = null;
   const goTo = h => { if (ctx.go) ctx.go(h); else location.hash = h; };
   const vidMemo = s => { try { sessionStorage.setItem('fc-sharevid', JSON.stringify({ ...s, at: Date.now() })); } catch (e) { /* 沒關係 */ } };
@@ -1611,7 +1611,7 @@ export function mountShare(root, ctx = {}) {
   function lockSync() { if (inSheet()) return; const sh = $q('.shr'); document.body.classList.toggle('noscroll', !!sh && !sh.classList.contains('vmode') && !sh.hidden); }
   // 做短片：編輯裡的照片直接帶進短片設定頁（順序 = 照片順序，最多 30 張）；短片頁裡可以再加照片
   let vidBase = null;
-  const normFiles = fs => { const t0 = S.ts || Date.now(); return fs.map((f, i) => new File([f], f.name || `e${i}.jpg`, { type: f.type || 'image/jpeg', lastModified: t0 + i * 1000 })); };
+  const normFiles = fs => { const t0 = S.ts || Date.now(); return fs.map((f, i) => { const nf = new File([f], f.name || `e${i}.jpg`, { type: f.type || 'image/jpeg', lastModified: t0 + i * 1000 }); if (f.__clip) nf.__clip = f.__clip; return nf; }); };
   async function openAlbVideo(fs) {
     if (!ctx.albumVideo) return;
     await ctx.albumVideo(normFiles(fs.slice(0, 30)), { go: openAlbVideo, rec: SHEET ? null : base => { vidBase = base; $q('#shrpkv').hidden = false; if (!pkImg) pkImg = mountPicker($q('#shrpkb'), { mode: 'img' }); } });

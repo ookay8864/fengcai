@@ -135,3 +135,8 @@ Playwright chromium，390×844，`python3 -m http.server` 開資料夾；種資�
 
 ## v0.83.0 短片照片條拖曳換順序
 - adult.js `growthSheet`：`canMove = r.key==='range-album'`；`#gfilm` pointerdown 後 380ms 沒動就進 `drag='move'`（`.mv`），`mvTo(to)` 直接 splice `ph`、重排 DOM（`data-gi`）、並把 `ph[i].ts` 依新順序重新指派（讓依時間排序的地方也維持順序）。`pointercancel`/`pointerup` 收尾；一般快滑仍是 pan、點一下仍是 `ex` 切換。
+
+## v0.84.0
+- growth.js: videoInfo(blob), primeClip(blob); makeGrowthVideo 支援 kind:'video' 項目（start/len/vol/el），音訊 createMediaElementSource→gain→dest，音樂 duck 到 0.25
+- adult.js: albumVideo 為 async；openClip(i) 片段面板；growth.js import 帶 ?v=0.84.0（growth.js 改動時要同步改）
+- share.js normFiles 複製 f.__clip；app.css 檔尾 v0.84.0 區塊（.gwov .gs-clip .cp-row）

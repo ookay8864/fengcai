@@ -17,10 +17,32 @@ async function loadImg(blob) {
 }
 // 照片蓋滿畫面（有設焦點就照焦點裁）
 function cover(g, img, focus) {
-  const s = Math.max(W / img.width, H / img.height), w = img.width * s, h = img.height * s;
+  const iw = img.videoWidth || img.width, ih = img.videoHeight || img.height;
+  const s = Math.max(W / iw, H / ih), w = iw * s, h = ih * s;
   const fx = focus ? focus.x : 0.5, fy = focus ? focus.y : 0.5;
   const x = Math.min(0, Math.max(W - w, W / 2 - w * fx)), y = Math.min(0, Math.max(H - h, H / 2 - h * fy));
   g.drawImage(img, x, y, w, h);
+}
+
+// v0.84.0 手機拍的影片片段：封面圖＋長度；做片時用的影片元素（要在按下「開始製作」的當下先 play 一下，iPhone 才肯之後自己播）
+export async function videoInfo(blob) {
+  const u = URL.createObjectURL(blob), v = document.createElement('video');
+  v.muted = true; v.playsInline = true; v.setAttribute('playsinline', ''); v.preload = 'metadata'; v.src = u;
+  try {
+    await new Promise((res, rej) => { v.onloadedmetadata = res; v.onerror = () => rej(new Error('video')); setTimeout(() => rej(new Error('timeout')), 8000); });
+    const dur = isFinite(v.duration) ? v.duration : 0;
+    try { v.currentTime = Math.min(0.1, dur / 2); await new Promise(res => { v.onseeked = res; setTimeout(res, 2500); }); } catch (e) { /* 沒關係 */ }
+    const vw = v.videoWidth || 480, vh = v.videoHeight || 480, k = Math.min(1, 480 / Math.max(vw, vh)), c = document.createElement('canvas');
+    c.width = Math.max(2, Math.round(vw * k)); c.height = Math.max(2, Math.round(vh * k));
+    c.getContext('2d').drawImage(v, 0, 0, c.width, c.height);
+    const poster = await new Promise(res => c.toBlob(res, 'image/jpeg', .8));
+    return { dur, poster, w: vw, h: vh };
+  } finally { v.removeAttribute('src'); try { v.load(); } catch (e) { /* 沒關係 */ } URL.revokeObjectURL(u); }
+}
+export function primeClip(blob) {
+  const v = document.createElement('video'); v.playsInline = true; v.setAttribute('playsinline', ''); v.preload = 'auto'; v.src = v.__u = URL.createObjectURL(blob);
+  try { const p = v.play(); if (p && p.then) p.then(() => v.pause()).catch(() => {}); } catch (e) { /* 沒關係 */ }
+  return v;
 }
 
 // 例行的圖示：有 emoji 就寫 emoji，沒有就畫蜂巢徽章（蜂蜜色六角形＋名字第一個字）
@@ -38,8 +60,12 @@ export async function makeGrowthVideo(photos, info, onProgress = () => {}, opt =
   if (mime == null || !HTMLCanvasElement.prototype.captureStream) throw new Error('這支手機不能在網頁裡做短片');
   // 一張一張讀：只留目前和後面幾張在記憶體裡，照片多也不會閃退
   const imgs = { length: photos.length }, cache = {};
-  const ensure = i => { if (i < photos.length && !cache[i]) { cache[i] = 'loading'; loadImg(photos[i].blob).then(im => { cache[i] = im; }).catch(() => { cache[i] = null; }); } };
-  for (let i = 0; i < Math.min(4, photos.length); i++) { cache[i] = await loadImg(photos[i].blob); onProgress((i + 1) / 4 * 0.3); }
+  const isV = i => photos[i] && photos[i].kind === 'video';
+  const vel = i => photos[i].el || (photos[i].el = primeClip(photos[i].blob));
+  const prepped = {};
+  const prep = i => { if (isV(i) && !prepped[i]) { prepped[i] = 1; try { vel(i).currentTime = photos[i].start || 0; } catch (e) { /* 沒關係 */ } } };
+  const ensure = i => { if (i < photos.length && !cache[i]) { if (isV(i)) { cache[i] = vel(i); } else { cache[i] = 'loading'; loadImg(photos[i].blob).then(im => { cache[i] = im; }).catch(() => { cache[i] = null; }); } } prep(i); };
+  for (let i = 0; i < Math.min(4, photos.length); i++) { cache[i] = isV(i) ? vel(i) : await loadImg(photos[i].blob); prep(i); onProgress((i + 1) / 4 * 0.3); }
   let lastImg = null;
   // v0.70.0 孩子片尾的小夥伴：像素角色轉成圖；有些主題是表情符號，直接用字畫
   const buds = [];
@@ -59,7 +85,13 @@ export async function makeGrowthVideo(photos, info, onProgress = () => {}, opt =
   };
   // v0.44.0：每張秒數由面板的「影片長度」拉桿決定（opt.per）；沒給就用舊的自動算法
   const per = opt.per > 0 ? opt.per : photos.length > 20 ? 0.3 : photos.length > 8 ? 0.45 : 0.7;
-  const introS = 3.0, outroS = info.outro === 'none' ? 1.8 : 4.5, total = introS + per * imgs.length + outroS;
+  // 每一段的長度：照片＝per，影片＝你選的 2～6 秒
+  const durs = photos.map((p, i) => isV(i) ? Math.max(2, Math.min(6, p.len || 4)) : per), starts = []; let bodyS = 0;
+  durs.forEach(d => { starts.push(bodyS); bodyS += d; });
+  const kAt = u => { if (u >= bodyS) return photos.length; let k = 0; while (k + 1 < photos.length && u >= starts[k + 1]) k++; return k; };
+  const introS = 3.0, outroS = info.outro === 'none' ? 1.8 : 4.5, total = introS + bodyS + outroS;
+  let vcur = -1;
+  const vStop = () => { if (vcur >= 0 && photos[vcur].el) { try { photos[vcur].el.pause(); } catch (e) { /* 沒關係 */ } } vcur = -1; };
   const cv = document.createElement('canvas'); cv.width = W; cv.height = H;
   const g = cv.getContext('2d');
   const md = t => { const d = new Date(t); return `${d.getMonth() + 1}/${d.getDate()}`; };
@@ -74,12 +106,15 @@ export async function makeGrowthVideo(photos, info, onProgress = () => {}, opt =
       g.fillStyle = '#bbb'; g.font = font(700, 60); g.fillText(info.intro2 || `${info.title}成長紀錄`, W / 2, H / 2 + 80);
       return;
     }
-    const k = Math.floor((t - introS) / per);
+    const k = kAt(t - introS);
     if (k < imgs.length) {
       for (let j = 1; j <= 3; j++) ensure(k + j);
-      if (k >= 2) delete cache[k - 2];
-      const im = cache[k] instanceof Image ? cache[k] : lastImg;
-      if (im) { cover(g, im, (cache[k] instanceof Image ? photos[k] : {}).focus); lastImg = im; }
+      if (k >= 2 && !isV(k - 2)) delete cache[k - 2];
+      if (isV(k)) { if (vcur !== k) { vStop(); vcur = k; const v = vel(k); try { v.currentTime = photos[k].start || 0; v.play().catch(() => {}); } catch (e) { /* 沒關係 */ } } }
+      else if (vcur >= 0) vStop();
+      const ok = cache[k] instanceof Image || (typeof HTMLVideoElement !== 'undefined' && cache[k] instanceof HTMLVideoElement);
+      const im = ok ? cache[k] : lastImg;
+      if (im) { try { cover(g, im, (ok ? photos[k] : {}).focus); } catch (e) { /* 影片還沒有畫面就先不畫 */ } if (!isV(k)) lastImg = im; }
       // 下方日期＋第幾次
       const grd = g.createLinearGradient(0, H - 420, 0, H); grd.addColorStop(0, 'rgba(0,0,0,0)'); grd.addColorStop(1, 'rgba(0,0,0,.7)');
       g.fillStyle = grd; g.fillRect(0, H - 420, W, 420);
@@ -91,7 +126,7 @@ export async function makeGrowthVideo(photos, info, onProgress = () => {}, opt =
       return;
     }
     // 片尾：選的日期範圍、去了幾次、拍了幾張；最後 3 秒字幕慢慢消失（和音樂淡出同步）
-    { const te = t - (introS + per * imgs.length); g.globalAlpha = Math.max(0, Math.min(1, (outroS - te) / 3)); }
+    { vStop(); const te = t - (introS + bodyS); g.globalAlpha = Math.max(0, Math.min(1, (outroS - te) / 3)); }
     if (info.outro === 'none' || (info.outro === 'custom' && info.outroText)) {
       drawIcon(g, info, W / 2, H / 2 - 360, 150);
       if (info.outro === 'custom') { const ls = info.outroText.split('\n').map(x => x.trim()).filter(Boolean).slice(0, 3); g.fillStyle = '#fff'; g.font = font(900, 84); ls.forEach((x, i) => g.fillText(x, W / 2, H / 2 - 40 + (i - (ls.length - 1) / 2) * 130)); }
@@ -117,15 +152,20 @@ export async function makeGrowthVideo(photos, info, onProgress = () => {}, opt =
   };
   draw(0);
   const stream = cv.captureStream(FPS), tracks = [...stream.getVideoTracks()];
-  let ac = null, src = null, fadeGain = null;
-  if (opt.music && opt.music !== 'none') {
+  let ac = null, src = null, fadeGain = null, duck = null;
+  const hasMusic = !!(opt.music && opt.music !== 'none'), hasVid = photos.some((p, i) => isV(i));
+  if (hasMusic || hasVid) {
     ac = opt.ac || new (window.AudioContext || window.webkitAudioContext)();
     try { await ac.resume(); } catch (e) {}
-    const buf = await renderMusic(opt.music, total);
     const dest = ac.createMediaStreamDestination();
-    // v0.44.0 音樂淡入淡出：開頭（片頭整段 3.6 秒）慢慢變大，結尾（片尾整段 5.2 秒）慢慢變小到無聲，和畫面同步
-    const gain = ac.createGain(); gain.connect(dest); fadeGain = { gain, ac };
-    src = ac.createBufferSource(); src.buffer = buf; src.connect(gain);
+    if (hasMusic) {
+      const buf = await renderMusic(opt.music, total);
+      // v0.44.0 音樂淡入淡出：開頭（片頭整段 3.6 秒）慢慢變大，結尾（片尾整段 5.2 秒）慢慢變小到無聲，和畫面同步
+      const gain = ac.createGain(); duck = ac.createGain(); gain.connect(duck); duck.connect(dest); fadeGain = { gain, ac };
+      src = ac.createBufferSource(); src.buffer = buf; src.connect(gain);
+    }
+    // v0.84.0 影片原聲：只接到錄影用的出口（不會從喇叭播出來），每支各自一個音量
+    photos.forEach((p, i) => { if (!isV(i)) return; try { const vs = ac.createMediaElementSource(vel(i)), vg = ac.createGain(); vg.gain.value = Math.max(0, Math.min(1, (p.vol == null ? 100 : p.vol) / 100)); vs.connect(vg); vg.connect(dest); } catch (e) { /* 這支手機接不起來就沒有原聲 */ } });
     tracks.push(...dest.stream.getAudioTracks());
   }
   const rec = new MediaRecorder(new MediaStream(tracks), mime ? { mimeType: mime, videoBitsPerSecond: 6000000, audioBitsPerSecond: 128000 } : undefined);
@@ -135,6 +175,11 @@ export async function makeGrowthVideo(photos, info, onProgress = () => {}, opt =
   rec.start(250);
   if (src) {
     if (fadeGain) { const G = fadeGain.gain.gain, n0 = fadeGain.ac.currentTime, fi = introS, fo = outroS; G.setValueAtTime(0.0001, n0); G.linearRampToValueAtTime(1, n0 + fi); G.setValueAtTime(1, n0 + Math.max(fi, total - fo)); G.linearRampToValueAtTime(0.0001, n0 + total); }
+    if (duck) { // 影片有聲音的那一段，背景音樂自動降到 25%，前後各半秒漸變
+      const D = duck.gain, n1 = ac.currentTime; D.setValueAtTime(1, n1);
+      const mg = []; photos.forEach((p, i) => { if (!isV(i) || (p.vol == null ? 100 : p.vol) <= 0) return; const s = introS + starts[i], l = mg[mg.length - 1]; if (l && s - l[1] < 1) l[1] = s + durs[i]; else mg.push([s, s + durs[i]]); });
+      mg.forEach(([s, e]) => { D.setValueAtTime(1, n1 + Math.max(0, s - 0.5)); D.linearRampToValueAtTime(0.25, n1 + s); D.setValueAtTime(0.25, n1 + e); D.linearRampToValueAtTime(1, n1 + e + 0.5); });
+    }
     src.start();
   }
   const t0 = performance.now();
@@ -148,7 +193,8 @@ export async function makeGrowthVideo(photos, info, onProgress = () => {}, opt =
     };
     requestAnimationFrame(tick);
   });
-  rec.stop(); await done;
+  vStop(); rec.stop(); await done;
+  photos.forEach(p => { if (p.el) { try { p.el.pause(); p.el.removeAttribute('src'); p.el.load(); } catch (e) { /* 沒關係 */ } if (p.el.__u) URL.revokeObjectURL(p.el.__u); } });
   if (src) { try { src.stop(); } catch (e) {} }
   stream.getTracks().forEach(tr => tr.stop());
   const type = rec.mimeType || mime || 'video/mp4';
