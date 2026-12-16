@@ -9,17 +9,17 @@ import { kidIdsOf, getKids, kidById, newKid, upsertKid, removeKid, kidUrl, color
 import { collect, renderPostcard, DEFAULT_PC, PALETTES, TEMPLATES, SIZES, MAX_PC_PHOTOS } from './postcard.js';
 import { makeVideo, estimate, canMakeVideo, selectVisuals, layoutItems, stopDuration, voiceLen, isLand, PER_STOP } from './video.js';
 import { TRACKS, renderMusic } from './music.js';
-import { themeLines, THEME_CHIPS } from './lines.js?v=0.85.0';
+import { themeLines, THEME_CHIPS } from './lines.js?v=0.86.0';
 import { $, esc, toast, confirmDlg, inputDlg, fmtTime, fmtDate, dayKey, uid, icon } from './ui.js';
 import { safetyIcon, helpStickerUrl, normalizeHelpPhone, helpPageHTML, installSafetyActions } from './safety.js?v=0.47.0';
 import { loadBee, beeSVG } from './bee.js';
-import { makeGrowthVideo, videoInfo, primeClip } from './growth.js?v=0.85.0'; // 加版本號：避免手機用到快取的舊版（只有這裡引用 growth.js；改了 growth.js 要一起改這個）
+import { makeGrowthVideo, videoInfo, primeClip } from './growth.js?v=0.86.0'; // 加版本號：避免手機用到快取的舊版（只有這裡引用 growth.js；改了 growth.js 要一起改這個）
 import { ROUTINE_ICONS, rIcon, ROUTINE_KINDS, ROUTINE_R, getRoutines, addRoutine, updateRoutine, removeRoutine, matchRoutine, routineOf, nearRoutine } from './routines.js';
 import { themeOfKid, buddyList, buddySVG, buddyName, BUDDY_THEMES } from './buddies.js';
 import { kidHead, planMerge, applyMerge, findStrays, moveStrays, kidData, myStopsOn, copyToMine, addBees } from './kidsync.js';
 import { initCapsule, hiveView, createView, checkDue, capsuleDays, memHTML, fillMemThumbs, viewCapsule, openedCapsules, anniversaryToday, dismissAnniversary, yearWord } from './capsule.js';
-import { mountShare, destroyShare, fxPhoto } from './share.js?v=0.85.0';
-import { collectPick, vlogAdd, TXT as PKT } from './pick.js?v=0.85.0'; // v0.48.0 發朋友圈
+import { mountShare, destroyShare, fxPhoto } from './share.js?v=0.86.0';
+import { collectPick, vlogAdd, TXT as PKT } from './pick.js?v=0.86.0'; // v0.48.0 發朋友圈
 import { applySkin, mountSkinSettings } from './skin.js?v=0.50.0'; // v0.50.0 背景與質感
 applySkin();
 
@@ -906,7 +906,7 @@ function kidBuddies(cs, t0, t1) {
 function growthSheet(r, cs, ph, y, m, prev, full) {
   const N = ph.length, inMo = x => { const d = new Date(x.ts); return d.getFullYear() === y && d.getMonth() === m; };
   let a = ph.findIndex(inMo), b = N - 1 - ph.slice().reverse().findIndex(inMo), mode = 'month';
-  const ex = new Set(); // v0.85.0 點掉不想放的照片
+  const ex = new Set(); // v0.86.0 點掉不想放的照片
   let introT1 = '', introT2 = '', outroM = 'def', outroT = '', showDate = true;
   const kept = () => ph.slice(a, b + 1).filter(x => !ex.has(x));
   // 超過上限時：影片一定留著，其餘照片平均挑；每張照片 per 秒、每支影片用你選的長度
@@ -1024,10 +1024,10 @@ function growthSheet(r, cs, ph, y, m, prev, full) {
   const idxAt = cx => { const rc = film.getBoundingClientRect(); return Math.max(0, Math.min(N - 1, Math.floor((cx - rc.left) / rc.width * N))); };
   const edgeAt = cx => { const rc = film.getBoundingClientRect(), w = rc.width / N, xa = rc.left + a * w, xb = rc.left + (b + 1) * w; return Math.abs(cx - xa) < 28 ? 'a' : Math.abs(cx - xb) < 28 ? 'b' : null; };
   let drag = null, sx0 = 0, sl0 = 0;
-  // v0.85.0 影片片段：點照片條上的影片，選從哪裡開始、取幾秒（2～6）、原聲音量
+  // v0.86.0 影片片段：點照片條上的影片，選從哪裡開始、取幾秒（2～6）、原聲音量
   const fmtT = s => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
-  const openClip = i => {
-    const x = ph[i], dur = Math.max(2, x.dur || 4); let st = x.start, ln = x.len, vol = x.vol, tm = 0;
+  const openClip = (i, after) => {
+    const x = ph[i], dur = Math.max(2, x.dur || 4); delete x.fresh; let st = x.start, ln = x.len, vol = x.vol, tm = 0;
     const url = URL.createObjectURL(x.blob);
     const ov = overlay(`<div class="gs-clip"><h3>取哪一段</h3><video id="cpv" playsinline preload="auto" src="${url}"></video>
       <div class="cp-row"><span>從</span><div class="cp-trk" id="cps"><i class="cp-blk" id="cpb"></i></div><b id="cpst"></b></div>
@@ -1045,7 +1045,7 @@ function growthSheet(r, cs, ph, y, m, prev, full) {
       q('#cpnote').textContent = vol ? '有原聲的這一段，背景音樂會自動變小' : '';
     };
     const stopTry = () => { clearTimeout(tm); try { v.pause(); } catch (e) { /* 沒關係 */ } };
-    const close = () => { stopTry(); v.removeAttribute('src'); URL.revokeObjectURL(url); ov.remove(); };
+    const close = () => { stopTry(); v.removeAttribute('src'); URL.revokeObjectURL(url); ov.remove(); if (after) after(); };
     { // 軌道上的淡色方塊＝放進短片的那一段；拖方塊或點軌道，方塊跟著手移動（沒有會被誤會的填色線）
       const trk = q('#cps'); let off = 0, dragging = false;
       const at = e => { const r = trk.getBoundingClientRect(); return (e.clientX - r.left) / r.width * dur; };
@@ -1118,9 +1118,19 @@ function growthSheet(r, cs, ph, y, m, prev, full) {
   // 影片長度拉桿：值＝每張秒數；拉到哪，照片平均分配
   $('#gper').oninput = e => { perU = Math.round(parseFloat(e.target.value) * 10) / 10; if (Math.abs(perU - (PER[mus] || 1.5)) < 0.05) perU = null; setSetting('rtPer-' + mkey, perU ? String(perU) : ''); upd(); };
   $('#greset').onclick = () => { perU = null; setSetting('rtPer-' + mkey, ''); upd(); };
+  { // v0.86.0 剛加進來的影片：自動一支一支打開「取哪一段」，選完才回到其他設定
+    const fq = ph.map((x, i) => x.kind === 'video' && x.fresh ? i : -1).filter(i => i >= 0);
+    const nxt = () => { if (fq.length) openClip(fq.shift(), () => setTimeout(nxt, 120)); };
+    if (fq.length) setTimeout(nxt, 350);
+  }
   $('#ggo').onclick = async () => {
     stopPreview();
     const bt = $('#ggo'); bt.disabled = true;
+    // v0.86.0 製作中：畫面中間顯示進度，背後變暗，不會亂跳
+    const pgo = document.createElement('div'); pgo.className = 'dlg gwov gs-pgo';
+    pgo.innerHTML = '<div class="dlg-card gs-pg"><b class="gs-pgt" id="gpgt">製作中</b><div class="gs-pgbar"><i id="gpgb"></i></div><div class="gs-pgn" id="gpgn">0%</div><p>請不要離開畫面、不要切到別的 App</p></div>';
+    document.body.appendChild(pgo);
+    const pgSet = (t, n) => { const a1 = pgo.querySelector('#gpgt'), b1 = pgo.querySelector('#gpgb'), c1 = pgo.querySelector('#gpgn'); if (a1) a1.textContent = t; if (b1) b1.style.width = n + '%'; if (c1) c1.textContent = n ? n + '%' : ''; };
     // iPhone 要在按下去的當下打開聲音
     const kp = kept(), sel = pickKeep(kp), hasV = sel.some(x => x.kind === 'video');
     let ac = null; if (mus !== 'none' || hasV) { try { ac = new (window.AudioContext || window.webkitAudioContext)(); ac.resume(); } catch (e) {} }
@@ -1132,20 +1142,25 @@ function growthSheet(r, cs, ph, y, m, prev, full) {
     try {
       let inPh = sel.map(x => ({ blob: x.blob, ts: x.ts, focus: x.focus, kind: x.kind, start: x.start, len: x.len, vol: x.vol, el: els.get(x) }));
       if (gfx !== 'none' || glum) { // 先把每張照片處理好（一張一張來，不會佔太多記憶體）
-        for (let i = 0; i < inPh.length; i++) { if (inPh[i].kind === 'video') continue; const g0 = $('#gst'); if (g0) g0.textContent = `處理照片 ${i + 1}／${inPh.length}…`; inPh[i] = { ...inPh[i], blob: await fxPhoto(inPh[i].blob, gfx, glum) }; }
+        for (let i = 0; i < inPh.length; i++) { if (inPh[i].kind === 'video') continue; pgSet(`處理照片 ${i + 1}／${inPh.length}`, 0); inPh[i] = { ...inPh[i], blob: await fxPhoto(inPh[i].blob, gfx, glum) }; }
       }
-      const out = await makeGrowthVideo(inPh, { title: r.name, e: r.e, count, photos: kp.length, prev: null, intro1: introT1, intro2: introT2 || (isAlb ? '我的短片' : ''), outro: isAlb && outroM === 'def' ? (outroT ? 'custom' : 'none') : outroM === 'custom' && !outroT ? 'def' : outroM, outroText: outroM === 'none' ? '' : outroT, dates: showDate, buddies: isKidV && $('#gbd') && $('#gbd').checked ? kidBuddies(cs, from.getTime(), to.getTime()) : [], extra: bodyEnd ? endSel.map(k => endTxt(k, from.getTime(), to.getTime())).filter(Boolean) : [], label: whole ? `${y} 年 ${m + 1} 月` : fmtRange(ph[a].ts, ph[b].ts), span: whole ? '這個月' : '這段時間' }, p => { const g = $('#gst'); if (g) g.textContent = `製作中… ${Math.round(p * 100)}%（請不要切到別的 App）`; }, { music: mus, ac, per: perNow() });
+      const out = await makeGrowthVideo(inPh, { title: r.name, e: r.e, count, photos: kp.length, prev: null, intro1: introT1, intro2: introT2 || (isAlb ? '我的短片' : ''), outro: isAlb && outroM === 'def' ? (outroT ? 'custom' : 'none') : outroM === 'custom' && !outroT ? 'def' : outroM, outroText: outroM === 'none' ? '' : outroT, dates: showDate, buddies: isKidV && $('#gbd') && $('#gbd').checked ? kidBuddies(cs, from.getTime(), to.getTime()) : [], extra: bodyEnd ? endSel.map(k => endTxt(k, from.getTime(), to.getTime())).filter(Boolean) : [], label: whole ? `${y} 年 ${m + 1} 月` : fmtRange(ph[a].ts, ph[b].ts), span: whole ? '這個月' : '這段時間' }, p => pgSet('製作中', Math.round(p * 100)), { music: mus, ac, per: perNow() });
       const file = new File([out.blob], `蜂采-${r.name}-${from.getMonth() + 1}${String(from.getDate()).padStart(2, '0')}-${to.getMonth() + 1}${String(to.getDate()).padStart(2, '0')}.${out.ext}`, { type: out.blob.type });
       const u = ou(out.blob);
       const lsrc = r.key && String(r.key).startsWith('range-') ? String(r.key).slice(6) : r.id ? 'rt' : r.key === 'grow' ? 'kid' : 'daily';
       vlogAdd({ src: lsrc, name: r.name, rtId: r.id || '', from: ph[a].ts, to: ph[b].ts, n: kp.length });
-      openSheet(`<div class="gs"><div class="gs-top"><button type="button" class="ed-x" id="vx2" aria-label="關閉">×</button><b>做好了</b><span style="width:38px"></span></div><h2 class="h2" style="margin:6px 0 8px">${r.key === 'range-album' ? rIcon(r) + '我的短片' : rIcon(r) + esc(r.name) + '紀錄短片'}</h2><video src="${u}" controls playsinline autoplay style="width:100%;max-height:55vh;border-radius:14px;background:#000"></video>
+      pgo.remove();
+      // v0.86.0 預覽：彈窗（寬 90%、高 85%），按旁邊／叉叉／關閉都回到「我的短片」設定頁，設定都還在
+      const rv = document.createElement('div'); rv.className = 'dlg gwov gs-rvo';
+      rv.innerHTML = `<div class="dlg-card gs-rv"><button type="button" class="ed-x gs-rvx" id="vx2" aria-label="關閉">×</button><h3 class="gs-rvh">做好了</h3><video src="${u}" controls playsinline autoplay></video>
         <p class="vdone-note">${PKT.doneNote}</p>
-        <div class="row"><button class="btn main" id="vsv">${icon('check')}儲存／分享</button><button class="btn sm" id="vx">關閉</button></div></div>`);
-      sheet.classList.add('gsheet');
-      $('#vx').onclick = closeSheet; $('#vx2').onclick = closeSheet;
-      $('#vsv').onclick = async () => { try { if (navigator.canShare?.({ files: [file] })) await navigator.share({ files: [file] }); else { const el = document.createElement('a'); el.href = u; el.download = file.name; el.click(); } } catch (e) { if (e.name !== 'AbortError') toast('無法分享：' + e.message); } };
-    } catch (e) { console.error(e); const gst = $('#gst'); if (gst) gst.textContent = '製作失敗：' + e.message; bt.disabled = false; } finally { try { wl && wl.release(); } catch (e) { /* 沒關係 */ } }
+        <div class="row"><button class="btn main" id="vsv">${icon('check')}儲存／分享</button><button class="btn sm" id="vx">關閉</button></div></div>`;
+      document.body.appendChild(rv);
+      const rvClose = () => { try { rv.querySelector('video').pause(); } catch (e) { /* 沒關係 */ } rv.remove(); bt.disabled = false; };
+      rv.addEventListener('click', e => { if (e.target === rv) rvClose(); });
+      rv.querySelector('#vx').onclick = rvClose; rv.querySelector('#vx2').onclick = rvClose;
+      rv.querySelector('#vsv').onclick = async () => { try { if (navigator.canShare?.({ files: [file] })) await navigator.share({ files: [file] }); else { const el = document.createElement('a'); el.href = u; el.download = file.name; el.click(); } } catch (e) { if (e.name !== 'AbortError') toast('無法分享：' + e.message); } };
+    } catch (e) { console.error(e); pgo.remove(); const gst = $('#gst'); if (gst) gst.textContent = '製作失敗：' + e.message; bt.disabled = false; } finally { try { wl && wl.release(); } catch (e) { /* 沒關係 */ } }
   };
 }
 // 「＋ 加到例行」：加到現有的例行（只算這一次，不改例行地點），或把這裡設成新的例行地點
@@ -3159,7 +3174,7 @@ async function shareView() {
   view.innerHTML = `<h1 class="h1 shr-h1">發朋友圈</h1><div id="shr"></div>`;
   mountShare($('#shr'), { go: h => { location.hash = h; }, rangeVideo: s => rangeVideo(s), albumVideo: (f, o) => albumVideo(f, o) });
 }
-// v0.85.0 發朋友圈「做短片」：日常、小孩、例行選好哪幾天後，用現有的紀錄短片面板（範圍、音樂、長度）
+// v0.86.0 發朋友圈「做短片」：日常、小孩、例行選好哪幾天後，用現有的紀錄短片面板（範圍、音樂、長度）
 // 手機相簿：選幾張照片，照拍攝時間排好，進同一個短片面板
 const isVidFile = f => /^video\//.test(f.type || '') || /\.(mp4|mov|m4v|webm)$/i.test(f.name || '');
 async function albumVideo(files, opt) {
@@ -3170,7 +3185,7 @@ async function albumVideo(files, opt) {
       let inf = null; try { inf = await videoInfo(f); } catch (e) { /* 讀不出來就略過 */ }
       if (!inf || !inf.poster) { skipped++; continue; }
       const c = f.__clip || {}, dur = inf.dur || 4, len = Math.min(c.len || 4, Math.max(2, Math.min(6, Math.floor(dur))));
-      ph.push({ id: 'alb' + i, blob: f, thumb: inf.poster, ts, kind: 'video', dur, len, start: Math.max(0, Math.min(c.start || 0, dur - len)), vol: c.vol == null ? 100 : c.vol });
+      ph.push({ id: 'alb' + i, blob: f, thumb: inf.poster, ts, kind: 'video', fresh: !f.__clip, dur, len, start: Math.max(0, Math.min(c.start || 0, dur - len)), vol: c.vol == null ? 100 : c.vol });
     } else ph.push({ id: 'alb' + i, blob: f, thumb: f, ts });
   }
   if (skipped) toast(`有 ${skipped} 支影片讀不出來，已略過`);

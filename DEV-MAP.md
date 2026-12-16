@@ -143,3 +143,6 @@ Playwright chromium，390×844，`python3 -m http.server` 開資料夾；種資�
 
 ## v0.85.0
 - adult.js openClip：#cps 改為 .cp-trk 軌道＋#cpb 方塊（pointer 拖曳）；growth.js：影片交叉淡化(FD=0.5)、vgs 每支影片原聲增益 0.3 秒淡入淡出；growth.js import 版本同步 0.85.0
+
+## v0.86.0
+- adult.js growthSheet：ph 項目 fresh 旗標→openClip(i, after) 佇列自動開；#ggo 開始時建 .gs-pgo 進度彈窗（pgSet），完成後 .gs-rvo 預覽彈窗（不再 openSheet 取代設定頁）；app.css 檔尾 v0.86.0 區塊（.gs-filmw sticky top:46px）
