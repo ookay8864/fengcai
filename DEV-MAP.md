@@ -120,3 +120,10 @@ Playwright chromium，390×844，`python3 -m http.server` 開資料夾；種資�
 - 下一步預定：樣式改成「版式｜背景｜外框」疊加（卡通可愛、造型卡併入）；內部 style key `cartoon`/`shape` 要保留讓舊作品能開。
 
 - v0.80.1：`#shrafter.ed-after` 改成全螢幕遮罩＋中間 `.ed-card`；點遮罩本身（`t.id==='shrafter'`）或 `.ed-cx` 關閉；`data-af` = vid / pick / wk（openWorks）/ stay。
+
+## v0.81.0 做成圖直接進入、短片入口
+- share.js：頁面模式一進來就 `modeSet('img')`；沒照片時 `showEmpty()` 畫兩個大按鈕（`#shrpk2` 從記錄、`.shr-eb input` 從相簿）。
+- `goVideo()`：把編輯照片（先選的、再其餘，最多 60）包成 File（lastModified 依序）；SHEET 模式直接 `ctx.albumVideo`，頁面模式放進 `albFiles`、`albBrought=true`，`modeSet('vid')`。`#shrmkv2` 在 `.ed-nav` 左邊。
+- 做短片頁（`#shrvid`）：`.shr-h1` 文字改「做成短片」，`#shrbk2` 回做成圖；歷史用 `{fcVid:1}`，返回手勢 `onPop` → `modeSet('img', true)`。album 可追加（`#shrvalb2`）。拿掉 `#shrmkimg`。
+- `#shrnew` 只剩內部用（CSS 隱藏）；`data-af='new'` → `newWork()`。草稿有 `workId`（存過）就丟掉不恢復。
+- `.shr-pvc`：右上 `.pvc-split`（`#shrfavadd`＋`#shrfavdd`），`.shr-pvc2` 右下（`#shrrecbk`＋`#shrrecgo`）；收藏清單第一列 `[data-favtoggle]`。
