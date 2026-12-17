@@ -152,3 +152,6 @@ Playwright chromium，390×844，`python3 -m http.server` 開資料夾；種資�
 
 ## v0.87.0
 - share.js：STYLES 去掉 cartoon（內部 style:'cartoon' 保留）；STYLE_NAME；drawOpts 造型卡面板含 SHP＋CBG 兩排；data-op cbg/shp 會切 S.style；WKF 去掉卡通，shape 篩選含 cartoon
+
+## v0.88.0
+- share.js：shPhotos() 把 1～4 張排進 shArch/shCloud/shLong（strip=疊直條）；shWin 補 3 張（GRID[3]）；usedCount/singleSel/drawHint/RECS 同步
