@@ -8,6 +8,13 @@ import { renderMusic } from './music.js';
 
 const W = 1080, H = 1920, FPS = 30;
 const HONEY = '#F5A623';
+// v0.89.0 片尾的字太長會被切掉：自動換行，必要時縮小字
+function fitLines(g, raw, weight, px, minPx, maxW, maxLines) {
+  const wrap = x => { const out = []; raw.forEach(t => { let cur = ''; for (const ch of [...t]) { if (cur && g.measureText(cur + ch).width > maxW) { out.push(cur); cur = ch; } else cur += ch; } if (cur) out.push(cur); }); return out; };
+  let sz = px, ls;
+  for (; sz >= minPx; sz -= 4) { g.font = font(weight, sz); ls = wrap(); if (ls.length <= maxLines) return { ls, sz }; }
+  g.font = font(weight, minPx); ls = wrap().slice(0, maxLines); return { ls, sz: minPx };
+}
 const font = (w, px) => `${w} ${px}px -apple-system,"PingFang TC",sans-serif`;
 
 async function loadImg(blob) {
@@ -127,7 +134,7 @@ export async function makeGrowthVideo(photos, info, onProgress = () => {}, opt =
       const grd = g.createLinearGradient(0, H - 420, 0, H); grd.addColorStop(0, 'rgba(0,0,0,0)'); grd.addColorStop(1, 'rgba(0,0,0,.7)');
       g.fillStyle = grd; g.fillRect(0, H - 420, W, 420);
       if (info.dates !== false) { g.fillStyle = '#fff'; g.font = font(900, 84); g.fillText(md(photos[k].ts), W / 2, H - 220); }
-      g.fillStyle = HONEY; g.font = font(700, 48); g.fillText(`${k + 1} / ${imgs.length}`, W / 2, H - 130);
+      g.fillStyle = HONEY; g.font = font(700, 46); g.textAlign = 'right'; g.fillText(`${k + 1} / ${imgs.length}`, W - 56, H - 64); g.textAlign = 'center'; // v0.89.0 第幾張移到右下角
       // 上方進度條
       g.fillStyle = 'rgba(255,255,255,.25)'; g.fillRect(80, 120, W - 160, 12);
       g.fillStyle = HONEY; g.fillRect(80, 120, (W - 160) * (k + 1) / imgs.length, 12);
@@ -137,7 +144,7 @@ export async function makeGrowthVideo(photos, info, onProgress = () => {}, opt =
     { vStop(); const te = t - (introS + bodyS); g.globalAlpha = Math.max(0, Math.min(1, (outroS - te) / 3)); }
     if (info.outro === 'none' || (info.outro === 'custom' && info.outroText)) {
       drawIcon(g, info, W / 2, H / 2 - 360, 150);
-      if (info.outro === 'custom') { const ls = info.outroText.split('\n').map(x => x.trim()).filter(Boolean).slice(0, 3); g.fillStyle = '#fff'; g.font = font(900, 84); ls.forEach((x, i) => g.fillText(x, W / 2, H / 2 - 40 + (i - (ls.length - 1) / 2) * 130)); }
+      if (info.outro === 'custom') { const raw = info.outroText.split('\n').map(x => x.trim()).filter(Boolean).slice(0, 3), f = fitLines(g, raw, 900, 84, 52, W - 150, 4); g.fillStyle = '#fff'; g.font = font(900, f.sz); f.ls.forEach((x, i) => g.fillText(x, W / 2, H / 2 - 40 + (i - (f.ls.length - 1) / 2) * f.sz * 1.55)); }
       if (info.outro === 'custom') drawBuds(H / 2 + 330);
       g.fillStyle = '#888'; g.font = font(700, 44); g.fillText('蜂采 · 飛到哪，甜到哪', W / 2, H - 160);
       return;
@@ -154,8 +161,9 @@ export async function makeGrowthVideo(photos, info, onProgress = () => {}, opt =
     }
     (info.extra || []).forEach((t, i) => { g.fillStyle = HONEY; g.font = font(800, 60); g.fillText(t, W / 2, H / 2 + 290 + i * 86 + (info.prev != null ? 90 : 0)); });
     const ex0 = (info.extra || []).length * 86 + (info.prev != null ? 90 : 0);
-    if (info.outro !== 'custom' && info.outroText) { const ls = info.outroText.split('\n').map(x => x.trim()).filter(Boolean).slice(0, 2); g.fillStyle = '#fff'; g.font = font(800, 64); ls.forEach((x, i) => g.fillText(x, W / 2, H / 2 + 290 + ex0 + i * 86)); }
-    drawBuds(H / 2 + 330 + ex0 + (info.outroText ? 150 : 0));
+    let exT = 0;
+    if (info.outro !== 'custom' && info.outroText) { const raw = info.outroText.split('\n').map(x => x.trim()).filter(Boolean).slice(0, 2), f = fitLines(g, raw, 800, 64, 40, W - 150, 3); g.fillStyle = '#fff'; g.font = font(800, f.sz); f.ls.forEach((x, i) => g.fillText(x, W / 2, H / 2 + 290 + ex0 + i * f.sz * 1.35)); exT = Math.max(0, f.ls.length - 2) * f.sz * 1.35; }
+    drawBuds(H / 2 + 330 + ex0 + (info.outroText ? 150 : 0) + exT);
     g.fillStyle = '#888'; g.font = font(700, 44); g.fillText('蜂采 · 飛到哪，甜到哪', W / 2, H - 160);
   };
   draw(0);
