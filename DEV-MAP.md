@@ -176,3 +176,7 @@ Playwright chromium，390×844，`python3 -m http.server` 開資料夾；種資�
 
 ## v0.93.1
 - adult.js 旅行月曆 drawCal：移除誤加的 `dp = o && dayPh[k]`（dayPh 只在 allView 裡）。
+
+## v0.94.0
+- adult.js：`tripDateHTML(a,b)`（entryHTML 旅行列＋allView tripCard）；trips() 新增 `dayPh`／`dpu` 讓旅行月曆有縮圖；日常月曆 drawCal 改用 `.cd2`＋`.rtd.rph`（`calgrid c2`），圖例 `.lg-ph`。
+- app.css 末尾：`.rtd.rph .chl`（8px 實心色帶）、`.tl-range`／`.tl-ln`、`.cd2 .cdot.ring`、`.lg-ph`。
