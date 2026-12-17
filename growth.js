@@ -109,8 +109,12 @@ export async function makeGrowthVideo(photos, info, onProgress = () => {}, opt =
     if (t < introS) {
       g.globalAlpha = Math.min(1, t / 1.5); // 片頭文字跟著聲音慢慢浮現
       drawIcon(g, info, W / 2, H / 2 - 220, 170);
-      g.fillStyle = '#fff'; g.font = font(900, 96); g.fillText(info.intro1 || info.label, W / 2, H / 2 - 30);
-      g.fillStyle = '#bbb'; g.font = font(700, 60); g.fillText(info.intro2 || `${info.title}成長紀錄`, W / 2, H / 2 + 80);
+      { // v0.91.0 片頭預設放日期範圍（可在「更多設定」取消）；沒有日期時，標題變主角
+        const l1 = info.intro1 || (info.dates !== false ? info.label : ''), l2 = info.intro2 || `${info.title}成長紀錄`;
+        const top = l1 || l2, f1 = fitLines(g, [top], 900, 96, 52, W - 120, 2);
+        g.fillStyle = '#fff'; g.font = font(900, f1.sz); f1.ls.forEach((x, i) => g.fillText(x, W / 2, H / 2 - 30 + (i - (f1.ls.length - 1) / 2) * f1.sz * 1.3));
+        if (l1) { const f2 = fitLines(g, [l2], 700, 60, 40, W - 120, 2); g.fillStyle = '#bbb'; g.font = font(700, f2.sz); f2.ls.forEach((x, i) => g.fillText(x, W / 2, H / 2 + 80 + (f1.ls.length - 1) * f1.sz * .65 + i * f2.sz * 1.3)); }
+      }
       return;
     }
     const k = kAt(t - introS);
@@ -133,7 +137,6 @@ export async function makeGrowthVideo(photos, info, onProgress = () => {}, opt =
       // 下方日期＋第幾次
       const grd = g.createLinearGradient(0, H - 420, 0, H); grd.addColorStop(0, 'rgba(0,0,0,0)'); grd.addColorStop(1, 'rgba(0,0,0,.7)');
       g.fillStyle = grd; g.fillRect(0, H - 420, W, 420);
-      if (info.dates !== false) { const dd = new Date(photos[k].ts), p2 = n => String(n).padStart(2, '0'); g.fillStyle = '#fff'; g.font = font(800, 50); g.textAlign = 'left'; g.fillText(`${dd.getFullYear()}.${p2(dd.getMonth() + 1)}.${p2(dd.getDate())}`, 56, H - 64); g.textAlign = 'center'; } // v0.90.0 日期放左下角 2026.12.17
       g.fillStyle = HONEY; g.font = font(700, 46); g.textAlign = 'right'; g.fillText(`${k + 1} / ${imgs.length}`, W - 56, H - 64); g.textAlign = 'center'; // v0.89.0 第幾張移到右下角
       // 上方進度條
       g.fillStyle = 'rgba(255,255,255,.25)'; g.fillRect(80, 120, W - 160, 12);

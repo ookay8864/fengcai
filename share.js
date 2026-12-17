@@ -1,19 +1,19 @@
-// 蜂采 發朋友圈（share.js，v0.90.0）
+// 蜂采 發朋友圈（share.js，v0.91.0）
 // 選照片 → 選文案類型 → 選配圖樣式（分鏡拼貼／明信片／卡通可愛／九宮格切圖）→ 複製文案並存圖。
 // 圖都在手機上用 canvas 畫，照片不會上傳；文案是內建的句子庫，不連網。
 // 這個檔案獨立：打卡、地圖、孩子頁都不用它。入口在 adult.js（底部分頁、打卡內頁、旅行頁、明信片頁）。
 import { esc, toast, uid } from './ui.js';
-import { mountPicker, collectPick, vlogGet, vlogText, TXT as PKT } from './pick.js?v=0.90.0';
-import { themeLines, THEME_CHIPS } from './lines.js?v=0.90.0';
+import { mountPicker, collectPick, vlogGet, vlogText, TXT as PKT } from './pick.js?v=0.91.0';
+import { themeLines, THEME_CHIPS } from './lines.js?v=0.91.0';
 import { store } from './store.js';
-import { workPut, workGet, workDel, workList, draftPut, draftGet, draftDel } from './works.js?v=0.90.0';
+import { workPut, workGet, workDel, workList, draftPut, draftGet, draftDel } from './works.js?v=0.91.0';
 
 const W = 1080, H = 1440;
 // × 要回到你從哪一頁來的（記著上一個網址）
 let prevHash = null, curHash = location.hash;
 window.addEventListener('hashchange', () => { prevHash = curHash; curHash = location.hash; });
 const MT = { mkImg:'做成圖', mkVid:'做成短片', albN:n=>`手機相簿・${n} 張`, recN:(d,n,p)=>`${d} 天・${n} 張${p?`・${p} 個地點`:''}`, tripNote:'旅行：會做成有地圖的短片', pickNone:'還沒有挑照片', albClear:'清除', src:'照片來源', album:'手機相簿', mapHi:'✨ 旅行有打卡，才做得出「地圖短片」', mapLo:'手機相簿的照片會做成照片加音樂的短片', albumRe:'相簿的照片要重新選。', img: '做圖', vid: '挑照片', fromRec: '從記錄', pickTitle: '從記錄挑', use: '用這些照片', vTrip: '做這趟的短片', vRange: '做短片', vRangeNote: '選好日子後，下一步可以挑範圍、音樂和長度。', none: '這段時間沒有照片', added: n => `加入 ${n} 張` }; // 新增畫面的字集中在這裡，之後做英文版換這張表
-const STYLES = [['collage', '分鏡拼貼'], ['postcard', '明信片'], ['shape', '造型卡'], ['grid', '九宮格']]; // v0.90.0 卡通可愛併進造型卡（內部仍叫 cartoon，舊作品照樣能開）
+const STYLES = [['collage', '分鏡拼貼'], ['postcard', '明信片'], ['shape', '造型卡'], ['grid', '九宮格']]; // v0.91.0 卡通可愛併進造型卡（內部仍叫 cartoon，舊作品照樣能開）
 const STYLE_NAME = { collage: '分鏡拼貼', postcard: '明信片', shape: '造型卡', cartoon: '造型卡', grid: '九宮格' };
 const TYPES = [['daily', '日常'], ['poem', '詩句'], ['family', '親子'], ['funny', '俏皮']];
 const MAXSEL = 9;
@@ -587,7 +587,7 @@ function finishShape(S, c, box) { // 裁成造型的外形；白底就墊白，�
   return o;
 }
 const shCanvas = () => { const c = newCanvas(W, H), x = c.getContext('2d'); x.textBaseline = 'alphabetic'; return [c, x]; };
-// v0.90.0 造型外框裡放 1～4 張照片：整體還是一個造型，照片在裡面自動排好（strip＝長條，由上往下疊）
+// v0.91.0 造型外框裡放 1～4 張照片：整體還是一個造型，照片在裡面自動排好（strip＝長條，由上往下疊）
 function shPhotos(x, S, imgs, fs, px, py, pw, ph, clipFn, oneShape, strip) {
   const n = Math.max(1, imgs.length), cells = strip ? Array.from({ length: n }, (_, i) => [0, i / n, 1, 1 / n]) : (GRID[Math.min(n, 4)] || GRID[1]);
   const boxes = n === 1 ? [[px, py, pw, ph]] : insetCells(cells, px, py, pw, ph, 10);
@@ -794,7 +794,7 @@ function tileSize(S, img) {
 
 // ---------- 主畫面 ----------
 let cur = null, dChain = Promise.resolve();
-// v0.90.0 給短片用：把一張照片套上「復古膠片」和亮度，回傳新的 JPEG（短片面板每張先處理再錄）
+// v0.91.0 給短片用：把一張照片套上「復古膠片」和亮度，回傳新的 JPEG（短片面板每張先處理再錄）
 export async function fxPhoto(blob, fx, lum, max = 1800) {
   const base = await decode(blob, max); let t = base;
   if (fx && fx !== 'none') t = toonize(base, base.width, base.height, fx, { fx: .5, fy: .5, zm: 1 }, 50);
@@ -1054,7 +1054,7 @@ export function mountShare(root, ctx = {}) {
       const n = Math.min(selItems().length, 6) || 1, key = layOK(S.layout, n) ? S.layout : 'grid';
       box.innerHTML = `<div class="shr-seg one"><button type="button" data-lay="1">換版型　目前：${LAYS.find(l => l[0] === key)[1]} ›</button></div>`; return;
     }
-    if (S.style === 'cartoon' || S.style === 'shape') { // v0.90.0 造型卡：上面是造型框，下面是卡通背景，點哪個就用哪個
+    if (S.style === 'cartoon' || S.style === 'shape') { // v0.91.0 造型卡：上面是造型框，下面是卡通背景，點哪個就用哪個
       const isC = S.style === 'cartoon', seg2 = (k, arr, on) => `<div class="shr-seg g3" role="group">${arr.map(([v, n]) => `<button type="button" class="${on(v) ? 'on' : ''}" data-op="${k}:${v}">${n}</button>`).join('')}</div>`;
       if (isC) { box.innerHTML = `<p class="shr-lab2">造型</p>` + seg2('shp', SHP, () => false) + `<p class="shr-lab2">卡通背景</p>` + seg2('cbg', CBG, v => S.cbg === v); return; }
       box.innerHTML = `<p class="shr-lab2">造型</p>` + seg2('shp', SHP, v => S.shp === v) + `<p class="shr-lab2">卡通背景</p>` + seg2('cbg', CBG, () => false)
@@ -1592,7 +1592,7 @@ export function mountShare(root, ctx = {}) {
 
   draftLoad();
 
-  // ----- v0.90.0 做圖／做短片、從記錄挑（來源與範圍的畫面在 pick.js）-----
+  // ----- v0.91.0 做圖／做短片、從記錄挑（來源與範圍的畫面在 pick.js）-----
   let pkImg = null, pkVid = null, pkVidSel = null;
   const goTo = h => { if (ctx.go) ctx.go(h); else location.hash = h; };
   const vidMemo = s => { try { sessionStorage.setItem('fc-sharevid', JSON.stringify({ ...s, at: Date.now() })); } catch (e) { /* 沒關係 */ } };

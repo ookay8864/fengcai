@@ -161,3 +161,6 @@ Playwright chromium，390×844，`python3 -m http.server` 開資料夾；種資�
 
 ## v0.90.0
 - growth.js：每張的日期改 `YYYY.MM.DD` 左下角（textAlign left, x=56, y=H-64, 50px）
+
+## v0.91.0
+- adult.js growthSheet：range-album 的 [data-gm] 變成 addRange(key,from,to)（collectPick src:'all'）／removeKey；ph 項目帶 rid/autoAdded/srcs；redrawFilm()；chooseDlg() 超過 GROWTH_MAX 勾選畫面；calPick(forAdd)；dotRange() 片頭日期；growth.js 片頭 fitLines、拿掉照片左下角日期
