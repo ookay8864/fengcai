@@ -2521,3 +2521,7 @@ html:has(body.adult){overflow-x:hidden;max-width:100%}
 .gpk-g button.on em{background:#f5b400;border-color:#f5b400}
 .gpk-g button.on em::after{content:'✓';position:absolute;inset:0;text-align:center;line-height:18px;font-size:13px;font-weight:800;color:#3a2a10;font-style:normal}
 .gpk-x{flex:0 0 auto;width:34px;height:34px;border-radius:50%;border:1px solid #d9c7a0;background:#fff;color:#3a2a10;font-size:20px;line-height:30px;padding:0}
+
+/* v0.92.0 例行：一天一張大照片卡 */
+.rt-tl .dtl-row .rt-note{font-style:normal;font-size:12px;color:var(--muted,#8a7a60);margin-left:8px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
+.rt-tl .rt-vadd{display:inline-flex;margin-top:6px}

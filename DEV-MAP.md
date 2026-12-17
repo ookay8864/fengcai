@@ -164,3 +164,6 @@ Playwright chromium，390×844，`python3 -m http.server` 開資料夾；種資�
 
 ## v0.91.0
 - adult.js growthSheet：range-album 的 [data-gm] 變成 addRange(key,from,to)（collectPick src:'all'）／removeKey；ph 項目帶 rid/autoAdded/srcs；redrawFilm()；chooseDlg() 超過 GROWTH_MAX 勾選畫面；calPick(forAdd)；dotRange() 片頭日期；growth.js 片頭 fitLines、拿掉照片左下角日期
+
+## v0.92.0
+- adult.js rtAlbum：tlRow(items) 以天分組（dayGroups），沿用日常的 .dcard/.dc-phw/.dc-ph/.dtl markup，照片按鈕保留 data-rp；月曆跳到那天改找 .dcard
