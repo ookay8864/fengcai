@@ -2526,8 +2526,8 @@ html:has(body.adult){overflow-x:hidden;max-width:100%}
 .rt-tl .dtl-row .rt-note{font-style:normal;font-size:12px;color:var(--muted,#8a7a60);margin-left:8px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
 .rt-tl .rt-vadd{display:inline-flex;margin-top:6px}
 /* v0.93.0 足跡「全部」月曆：有照片的日子放縮圖；旅行色帶移到縮圖下緣、張數在右下 */
-.rtd.rph .chl{z-index:2;top:auto;bottom:-1px;height:8px;background:#F7B500}
-.rtd.rph .chl.c1{background:#F08AA8}.rtd.rph .chl.c2{background:#5CBF8F}.rtd.rph .chl.cb{background:#7C99BD}
+.rtd.rph .chl{z-index:2;top:auto;bottom:0;height:5px;background:#FFD866}
+.rtd.rph .chl.c1{background:#F7B3C6}.rtd.rph .chl.c2{background:#99D6B7}.rtd.rph .chl.cb{background:#AFC0D6}
 .rtd.rph .chl.s{left:4px}.rtd.rph .chl.e{right:4px}
 .rtd.rph .cdot{display:none}
 .rtd.rph img{opacity:.88}
