@@ -167,3 +167,9 @@ Playwright chromium，390×844，`python3 -m http.server` 開資料夾；種資�
 
 ## v0.92.0
 - adult.js rtAlbum：tlRow(items) 以天分組（dayGroups），沿用日常的 .dcard/.dc-phw/.dc-ph/.dtl markup，照片按鈕保留 data-rp；月曆跳到那天改找 .dcard
+
+
+## v0.93.0
+- adult.js allView：`dayPh`／`addDp(ts,m)` 每天挑一張縮圖＋張數；drawCal 有照片的格子加 `rtd rph` class、`<img>`、`.cpn` 張數；縮圖網址用 `dpu` 快取。
+- adult.js 打卡詳細頁：`#csave` 用 navigator.share({files}) 存相簿。
+- app.css 末尾：`.rtd.rph .chl`（旅行色帶移到下緣）、`.cd2 .cpn`。

@@ -2525,3 +2525,9 @@ html:has(body.adult){overflow-x:hidden;max-width:100%}
 /* v0.92.0 例行：一天一張大照片卡 */
 .rt-tl .dtl-row .rt-note{font-style:normal;font-size:12px;color:var(--muted,#8a7a60);margin-left:8px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
 .rt-tl .rt-vadd{display:inline-flex;margin-top:6px}
+/* v0.93.0 足跡「全部」月曆：有照片的日子放縮圖；旅行色帶移到縮圖下緣、張數在右下 */
+.rtd.rph .chl{z-index:2;top:auto;bottom:5px;height:5px}
+.rtd.rph .chl.s{left:6px}.rtd.rph .chl.e{right:6px}
+.rtd.rph .cdot{display:none}
+.rtd.rph img{opacity:.88}
+.cd2 .cpn{position:absolute;right:4px;bottom:7px;z-index:3;min-width:14px;height:14px;padding:0 3px;border-radius:7px;background:#000a;color:#fff;font:700 10px/14px var(--font-num,var(--font));font-style:normal;text-align:center;box-sizing:border-box}
