@@ -173,3 +173,6 @@ Playwright chromium，390×844，`python3 -m http.server` 開資料夾；種資�
 - adult.js allView：`dayPh`／`addDp(ts,m)` 每天挑一張縮圖＋張數；drawCal 有照片的格子加 `rtd rph` class、`<img>`、`.cpn` 張數；縮圖網址用 `dpu` 快取。
 - adult.js 打卡詳細頁：`#csave` 用 navigator.share({files}) 存相簿。
 - app.css 末尾：`.rtd.rph .chl`（旅行色帶移到下緣）、`.cd2 .cpn`。
+
+## v0.93.1
+- adult.js 旅行月曆 drawCal：移除誤加的 `dp = o && dayPh[k]`（dayPh 只在 allView 裡）。
