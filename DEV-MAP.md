@@ -158,3 +158,6 @@ Playwright chromium，390×844，`python3 -m http.server` 開資料夾；種資�
 
 ## v0.89.0
 - adult.js gpick 同步 outroT；預覽彈窗 .gs-vw/.gs-end（ended 事件）、#vsv.pulse；growth.js fitLines() 片尾換行、第幾張改右下角（textAlign right）
+
+## v0.90.0
+- growth.js：每張的日期改 `YYYY.MM.DD` 左下角（textAlign left, x=56, y=H-64, 50px）

@@ -133,7 +133,7 @@ export async function makeGrowthVideo(photos, info, onProgress = () => {}, opt =
       // 下方日期＋第幾次
       const grd = g.createLinearGradient(0, H - 420, 0, H); grd.addColorStop(0, 'rgba(0,0,0,0)'); grd.addColorStop(1, 'rgba(0,0,0,.7)');
       g.fillStyle = grd; g.fillRect(0, H - 420, W, 420);
-      if (info.dates !== false) { g.fillStyle = '#fff'; g.font = font(900, 84); g.fillText(md(photos[k].ts), W / 2, H - 220); }
+      if (info.dates !== false) { const dd = new Date(photos[k].ts), p2 = n => String(n).padStart(2, '0'); g.fillStyle = '#fff'; g.font = font(800, 50); g.textAlign = 'left'; g.fillText(`${dd.getFullYear()}.${p2(dd.getMonth() + 1)}.${p2(dd.getDate())}`, 56, H - 64); g.textAlign = 'center'; } // v0.90.0 日期放左下角 2026.12.17
       g.fillStyle = HONEY; g.font = font(700, 46); g.textAlign = 'right'; g.fillText(`${k + 1} / ${imgs.length}`, W - 56, H - 64); g.textAlign = 'center'; // v0.89.0 第幾張移到右下角
       // 上方進度條
       g.fillStyle = 'rgba(255,255,255,.25)'; g.fillRect(80, 120, W - 160, 12);
