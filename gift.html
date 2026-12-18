@@ -30,6 +30,28 @@ h1{font-size:20px;margin:0 0 4px;font-weight:800}
 .sm{font-size:13px;color:#8A7A66;margin:0}
 .foot{margin-top:auto;padding-top:26px;font-size:12px;color:#B9AB93}
 .err{color:#B53A2D;font-weight:700}
+#show{position:fixed;inset:0;z-index:5;background:#FFF7E3;display:none;flex-direction:column;touch-action:pan-y;user-select:none;-webkit-user-select:none}
+#show.on{display:flex;animation:up .6s ease-out}
+#sbar{display:flex;align-items:center;justify-content:space-between;padding:calc(12px + env(safe-area-inset-top)) 14px 6px}
+#dots{display:flex;gap:6px;flex:1;justify-content:center;padding-left:40px}
+#dots i{width:7px;height:7px;border-radius:50%;background:#E5D6B4;transition:background .3s,transform .3s}
+#dots i.on{background:#F7B500;transform:scale(1.3)}
+#snd{width:40px;height:40px;border:0;background:none;font-size:22px;line-height:1;padding:0}
+#snd[hidden]{display:none}
+#stg{flex:1;min-height:0;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:6px 18px calc(28px + env(safe-area-inset-bottom));position:relative}
+.sl{display:flex;flex-direction:column;align-items:center;justify-content:center;width:100%;max-height:100%;animation:inR .45s ease-out}
+.sl.back{animation-name:inL}
+@keyframes inR{from{opacity:0;transform:translateX(36px)}to{opacity:1;transform:none}}
+@keyframes inL{from{opacity:0;transform:translateX(-36px)}to{opacity:1;transform:none}}
+.sl img{max-width:100%;max-height:68vh;max-height:68dvh;border-radius:16px;box-shadow:0 8px 24px rgba(60,40,10,.22);background:#fff;object-fit:contain;-webkit-touch-callout:default}
+.cap{font-size:20px;line-height:1.55;font-weight:700;margin:16px 6px 0;white-space:pre-wrap;word-break:break-word;min-height:1.5em}
+.fin .big{font-size:26px;line-height:1.6;font-weight:800;white-space:pre-wrap;word-break:break-word;margin:0 0 10px}
+.fin .by{font-size:16px;color:#8A7A66;margin:0 0 22px}
+.fin .bee{font-size:44px;margin:0 0 18px}
+.again{border:0;font:inherit;cursor:pointer}
+#tl,#tr{position:absolute;top:0;bottom:0;border:0;background:none;padding:0}
+#tl{left:0;width:32%}#tr{right:0;width:68%}
+.tip{position:absolute;bottom:calc(8px + env(safe-area-inset-bottom));left:0;right:0;text-align:center;font-size:12px;color:#B9AB93;margin:0;transition:opacity 1s}
 </style>
 </head>
 <body>
@@ -39,11 +61,82 @@ h1{font-size:20px;margin:0 0 4px;font-weight:800}
 <button class="box" id="box" aria-label="打開禮物"><span class="bd"></span><span class="lid"></span><span class="bow">🎀</span></button>
 <p class="hint" id="hint">輕輕點一下，打開看看</p>
 <div id="out"></div>
-<p class="foot">🐝 蜂采小禮物</p>
+<div id="show"><div id="sbar"><div id="dots"></div><button type="button" id="snd" hidden aria-label="開關音樂">🔊</button></div><div id="stg"></div></div>
+<p class="foot" id="foot">🐝 蜂采小禮物</p>
 <script>
 (function(){
   var q = new URLSearchParams(location.search), u = (q.get('u') || '').trim(), m = (q.get('m') || '').slice(0, 80), f = (q.get('f') || '').slice(0, 20);
   var $ = function (id) { return document.getElementById(id); };
+  // ---- v0.105.0 照片翻頁禮物：?g=編號 讀 gifts/編號.json；?pv=1 是蜂采裡的預覽（資料由蜂采傳進來） ----
+  var gid = (q.get('g') || '').trim(), pv = q.get('pv') === '1';
+  if (gid || pv) { gmode(); return; }
+  function gmode() {
+    var data = null, idx = 0, ac = null, gain = null, muted = false, opened = false, startedM = false;
+    function mk(tag, cls, txt) { var e = document.createElement(tag); if (cls) e.className = cls; if (txt != null) e.textContent = txt; return e; }
+    function fail(t) { $('hint').textContent = t; $('hint').className = 'err'; $('hint').style.display = ''; $('box').style.display = 'none'; }
+    function clean(g) {
+      if (!g || !Array.isArray(g.photos)) return null;
+      var ph = [], i;
+      for (i = 0; i < g.photos.length && ph.length < 12; i++) { var p = g.photos[i]; if (p && typeof p.d === 'string' && p.d.indexOf('data:image/jpeg;base64,') === 0) ph.push({ d: p.d, t: String(p.t || '').slice(0, 40) }); }
+      if (!ph.length) return null;
+      return { to: String(g.to || '').slice(0, 12), from: String(g.from || '').slice(0, 12), end: String(g.end || '').slice(0, 80), music: g.music === 'bright' || g.music === 'gentle' ? g.music : '', photos: ph };
+    }
+    function ready(g) {
+      data = clean(g); if (!data) { fail('這份禮物打不開，請跟送你的人說一聲。'); return; }
+      $('t').textContent = data.to ? '給 ' + data.to + ' 的小禮物' : '有人送你一份小禮物';
+      $('from').textContent = data.from ? '來自 ' + data.from : '';
+      $('hint').textContent = '輕輕點一下，打開看看'; $('hint').style.display = '';
+    }
+    $('hint').textContent = '正在準備禮物…';
+    if (pv) { $('foot').style.display = 'none'; window.addEventListener('message', function (e) { if (e.origin !== location.origin || !e.data || !e.data.fcGift) return; ready(e.data.fcGift); }); }
+    else {
+      if (!/^[a-z0-9]{6,24}$/.test(gid)) { fail('這份禮物的網址好像不對，請跟送你的人說一聲。'); return; }
+      fetch('gifts/' + gid + '.json', { cache: 'no-cache' }).then(function (r) { if (!r.ok) throw new Error('x'); return r.json(); }).then(ready).catch(function () { fail('這份禮物還沒準備好，請稍後再試，或跟送你的人說一聲。'); });
+    }
+    function startMusic() {
+      if (!data || !data.music || startedM) return; startedM = true;
+      try {
+        var AC = window.AudioContext || window.webkitAudioContext; if (!AC) return;
+        ac = new AC(); ac.resume(); $('snd').hidden = false;
+        import('./music.js').then(function (m) { return m.renderMusic(data.music, 80); }).then(function (buf) {
+          if (!ac) return; var src = ac.createBufferSource(); src.buffer = buf; gain = ac.createGain(); gain.gain.value = muted ? 0 : 1; src.connect(gain); gain.connect(ac.destination); src.start();
+        }).catch(function () { $('snd').hidden = true; });
+      } catch (e) { /* 沒有聲音也沒關係 */ }
+    }
+    $('snd').onclick = function () { muted = !muted; $('snd').textContent = muted ? '🔇' : '🔊'; if (gain) gain.gain.value = muted ? 0 : 1; };
+    var N = 0, dots = $('dots');
+    function draw(dir) {
+      var stg = $('stg'), sl = mk('div', 'sl' + (dir < 0 ? ' back' : '')), i;
+      if (idx < N - 1) {
+        var p = data.photos[idx], im = document.createElement('img'); im.alt = '第 ' + (idx + 1) + ' 張'; im.src = p.d; sl.appendChild(im);
+        sl.appendChild(mk('p', 'cap', p.t));
+      } else {
+        sl.className += ' fin';
+        sl.appendChild(mk('div', 'bee', '🐝'));
+        if (data.end) sl.appendChild(mk('p', 'big', data.end));
+        if (data.from) sl.appendChild(mk('p', 'by', '—— ' + data.from));
+        var ag = mk('button', 'go again', '再看一次'); ag.type = 'button'; ag.onclick = function (e) { e.stopPropagation(); idx = 0; draw(-1); }; sl.appendChild(ag);
+      }
+      var old = stg.querySelector('.sl'); if (old) old.remove();
+      stg.insertBefore(sl, stg.firstChild);
+      for (i = 0; i < dots.children.length; i++) dots.children[i].className = i === idx ? 'on' : '';
+    }
+    function go(d) { var n = idx + d; if (n < 0 || n > N - 1) return; idx = n; draw(d); var tp = $('tip'); if (tp) tp.style.opacity = 0; }
+    function open() {
+      var stg = $('stg'); N = data.photos.length + 1; dots.textContent = '';
+      for (var i = 0; i < N; i++) dots.appendChild(document.createElement('i'));
+      var l = mk('button', '', ''), r = mk('button', '', ''); l.id = 'tl'; r.id = 'tr'; l.type = r.type = 'button'; l.setAttribute('aria-label', '上一張'); r.setAttribute('aria-label', '下一張');
+      l.onclick = function () { go(-1); }; r.onclick = function () { go(1); };
+      stg.appendChild(l); stg.appendChild(r); var tp = mk('p', 'tip', '點右邊翻下一張，點左邊回上一張'); tp.id = 'tip'; stg.appendChild(tp);
+      var x0 = null; $('show').addEventListener('touchstart', function (e) { x0 = e.touches[0].clientX; }, { passive: true });
+      $('show').addEventListener('touchend', function (e) { if (x0 == null) return; var dx = e.changedTouches[0].clientX - x0; x0 = null; if (Math.abs(dx) > 50) go(dx < 0 ? 1 : -1); }, { passive: true });
+      idx = 0; draw(1); $('show').className = 'on'; $('foot').style.display = 'none';
+      document.body.style.overflow = 'hidden';
+    }
+    $('box').onclick = function () {
+      if (!data || opened) return; opened = true; $('box').classList.add('open'); startMusic(); setTimeout(open, 750);
+    };
+  }
   if (f) $('from').textContent = '來自 ' + f;
   var ok = /^https?:\/\//i.test(u);
   function ext(x) { try { return new URL(x).pathname.split('.').pop().toLowerCase(); } catch (e) { return ''; } }
