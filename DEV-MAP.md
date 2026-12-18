@@ -183,3 +183,6 @@ Playwright chromium，390×844，`python3 -m http.server` 開資料夾；種資�
 
 ## v0.94.1
 - app.css `.rtd.rph .chl`：高 5px、顏色改淡（#FFD866／#F7B3C6／#99D6B7／#AFC0D6）。
+
+## v0.94.2
+- adult.js allView dayCard：`.dtl-row` 外面補 `<div class="dtl">`（圓點 ::before 的定位靠它）。
