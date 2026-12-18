@@ -1,7 +1,7 @@
 // ==========================================================
 // 例行地點（routines.js，v0.31.0）
 // 健身房、補習班這類常去的地方：設一次「例行」，之後在附近打卡就自動歸類。
-// 例行的打卡不出現在日常的月曆、時間軸和地圖，只在日常每個月收成一行。
+// 例行的打卡跟其他打卡一起出現在足跡「全部」，也可以在足跡的切換列單獨看（順序＝這裡的順序）。
 // 存在這支手機的 localStorage（fc-routines）。打卡上記 c.rt＝例行 id；'none'＝使用者說不是。
 // ==========================================================
 import { uid } from './ui.js';
@@ -19,6 +19,8 @@ export function getRoutines() { try { return JSON.parse(localStorage.getItem(KEY
 function save(list) { try { localStorage.setItem(KEY, JSON.stringify(list)); } catch (e) {} }
 export function addRoutine({ name, e, lat, lng, place }) { const r = { id: uid(), name, e: e || '', lat, lng, place: place || '' }; save([...getRoutines(), r]); return r; }
 export function updateRoutine(r) { save(getRoutines().map(x => (x.id === r.id ? { ...x, ...r } : x))); }
+// v0.97.0 照 ids 的順序重排（沒列到的接在後面）；足跡切換列和設定頁都照這個順序
+export function reorderRoutines(ids) { const l = getRoutines(), by = new Map(l.map(r => [r.id, r])); const out = ids.map(i => by.get(i)).filter(Boolean); for (const r of l) if (!ids.includes(r.id)) out.push(r); save(out); }
 export function removeRoutine(id) { save(getRoutines().filter(x => x.id !== id)); }
 // 這次打卡是不是在某個例行地點：地點名稱一模一樣才算（v0.31.3，附近的餐廳不會被誤判）
 export function matchRoutine(c) {

@@ -2544,3 +2544,10 @@ html:has(body.adult){overflow-x:hidden;max-width:100%}
 .rtbar{overflow-y:hidden;touch-action:pan-x;overscroll-behavior:contain}
 .callegend.c2.one{flex-wrap:nowrap;gap:0 10px;white-space:nowrap}
 .callegend.c2.one .linkbtn{padding:6px 0 6px 4px;margin-left:auto}
+
+/* v0.97.0 例行地點拖拉排序、在底部標籤 */
+.st-r .rt-hd{margin-left:2px;padding:10px 4px 10px 8px}
+.st-r.drag{background:var(--card);box-shadow:0 6px 18px rgba(80,60,20,.18);position:relative;z-index:2}
+.rt-pin{font-style:normal;font-size:11px;font-weight:800;color:#B86E00;background:#FFF0CC;border-radius:8px;padding:1px 7px;margin-left:6px;vertical-align:1px}
+#rtdrag{display:block}
+.st-g>#rtdrag:first-child>.st-r:first-child{border-top:0}

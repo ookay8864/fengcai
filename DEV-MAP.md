@@ -195,3 +195,8 @@ Playwright chromium，390×844，`python3 -m http.server` 開資料夾；種資�
 ## v0.96.0
 - adult.js：刪掉 dailyView／footPanelHTML／footVideo；route 的 `#daily` 沒有 dailyRt 時 `location.replace('#all')`；footOf／footBarHTML 只剩 all／trips／例行 id；allView 末尾加 `#dmv`（搬進旅行包，排除例行）；兩個月曆圖例加 `.one`，「回本月」同一行。
 - app.css 末尾：`.rtbar` 只能橫向（touch-action:pan-x）、`.callegend.c2.one`。
+
+## v0.97.0
+- routines.js：新增 `reorderRoutines(ids)`（照 ids 重排 fc-routines，沒列到的接後面）。
+- adult.js 設定頁：區塊順序改為 tabsec → 例行地點 → skinsec → 吊飾網址 → 地圖 → 求助貼紙；例行列包在 `#rtdrag`，`.rt-hd` 把手 pointer 拖拉，放開後 `reorderRoutines`；已釘的列顯示 `.rt-pin`。
+- app.css 末尾：`.rt-hd`、`.st-r.drag`、`.rt-pin`。
