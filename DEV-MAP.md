@@ -259,3 +259,7 @@ Playwright chromium，390×844，`python3 -m http.server` 開資料夾；種資�
 - gift.js：ghGet/ghSet（localStorage fc-gh {t,repo,br}）、ghReq（fetch api.github.com，90 秒逾時）、ghUpload/ghDelete（Contents API，先 GET 取 sha）、ghCheck、openGhSetup（置中視窗）、openPv（整頁預覽 iframe ?pv=1）、saveRecord（禮物存進 works 資料庫：id 'gift-編號'、style 'gift'、files[0]=禮物檔 JSON、gift:{id,to,n,up,size}，所以會跟著備份）、drawGiftTab/openGiftDetail（作品集禮物分頁）、trimVideo 黃框（8 格縮圖列、pointer 拖移／調整長度）、makeOut（預覽與完成頁共用）、drawDone。
 - 做禮物頁根元素 class 改 .gwz（舊的 .gw 是別的功能的 grid，撞名造成 margin 讓底部飄起來）；fit() 即時量 #tabs 高度設 bottom。
 - works.js：workList 排除 style 'gift'，新增 giftList。share.js：作品集第三個分頁 data-wt="gift"（drawGiftTab），🎁 小禮物 → openGiftHub({onList})。adult.js：設定 → 進階加 #ghrow。
+
+## v0.107.1
+- app.css `.dlg` z-index 30→200（confirmDlg/inputDlg 在所有全頁/面板之上）
+- gift.js: 測試失敗時再 fetch api.github.com/zen 分辨 netAll / netAuth

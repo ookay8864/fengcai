@@ -1,14 +1,14 @@
 // ==========================================================
-// 蜂采 小禮物（gift.js，v0.107.0）
+// 蜂采 小禮物（gift.js，v0.107.1）
 // 用照片做一份「照片翻頁」的小禮物：選照片 → 寫祝福、挑音樂 → 預覽 → 存成禮物檔 + 網址（寫進 NFC 貼紙或做 QR 碼）。
 // 禮物檔（gifts/編號.json）要放進網站資料夾上傳；朋友碰貼紙打開 gift.html?g=編號 就會看到。
 // 蜂采本身不會上傳任何東西。
 // 所有畫面上的字都集中在下面的 T，之後做英文版只要換這一張表。
 // ==========================================================
 import { esc, toast, uid, confirmDlg } from './ui.js';
-import { mountPicker, collectPick } from './pick.js?v=0.107.0';
+import { mountPicker, collectPick } from './pick.js?v=0.107.1';
 import { renderMusic } from './music.js';
-import { workPut, workGet, workDel, giftList } from './works.js?v=0.107.0';
+import { workPut, workGet, workDel, giftList } from './works.js?v=0.107.1';
 
 const MAXP = 9, GKEY = 'fc-gifts';
 const T = {
@@ -35,7 +35,7 @@ const T = {
   hubList: n => `做過 ${n} 份禮物，到作品集的「🎁 禮物」看 ›`, hubNone: '還沒有做過禮物。',
   gtTip: '⚠ 禮物清單只存在這支手機。換手機或清除資料會不見，請定期到「設定 → 備份」存檔。', gtNone: '還沒有做過禮物。到右上角「🎁 小禮物」做第一份吧。', gtUp: '☁ 已上傳', gtNo: '⚠ 還沒上傳', gtPages: n => `${n} 頁`,
   dSee: '▶ 看看效果', dCp: '📋 複製網址', dQr: '🔳 存 QR 碼', dDel: '🗑 拿掉', dDelAsk: '從作品集拿掉這份禮物？', dDelWeb: '網站上的禮物檔案也要刪掉嗎？刪掉後，已經寫進貼紙的網址就打不開了。', delWeb: '一起刪掉', keepWeb: '留著', webGone: '網站上的檔案也刪掉了',
-  buildFail: '打包失敗，請回上一步再試', needPh: '先選至少 1 張照片', tooMany: `最多 ${MAXP} 張，多的沒有放進來`, noneFound: '這段時間沒有照片', closeAsk: '還沒完成，要離開嗎？'
+  netAll: '這支手機連不到 GitHub 的上傳通道（api.github.com）。VPN 要選「全域」或包含 github.com 的規則，連上後再試。', netAuth: '手機能連到 GitHub，但帶授權碼的要求被擋住了。請關掉瀏覽器的內容阻擋或廣告攔截後再試。', buildFail: '打包失敗，請回上一步再試', needPh: '先選至少 1 張照片', tooMany: `最多 ${MAXP} 張，多的沒有放進來`, noneFound: '這段時間沒有照片', closeAsk: '還沒完成，要離開嗎？'
 };
 
 // ----- 小工具 -----
@@ -59,7 +59,7 @@ async function shareFiles(files) {
 // QR 碼畫到 canvas：黑白、四邊留白，適合黑白印表機
 export async function qrDraw(text, cv) {
   try {
-    const { default: qrcode } = await import('./qr.js?v=0.107.0');
+    const { default: qrcode } = await import('./qr.js?v=0.107.1');
     const qr = qrcode(0, 'M'); qr.addData(text); qr.make();
     const n = qr.getModuleCount(), cell = Math.max(4, Math.floor(720 / (n + 8))), sz = (n + 8) * cell;
     cv.width = cv.height = sz; const x = cv.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, sz, sz); x.fillStyle = '#000';
@@ -197,7 +197,14 @@ export function openGhSetup(done) {
     if (!t || !/^[\w.-]+\/[\w.-]+$/.test(repo)) { n.textContent = '授權碼和專案（帳號/專案）都要填。'; return; }
     n.textContent = '測試中…'; const old = ghGet(); ghSet({ t, repo, br: '' });
     const g = await ghReq('GET', '');
-    if (g.err || !g.r.ok) { ghSet(old); n.textContent = ghErr(g); return; }
+    if (g.err || !g.r.ok) {
+      ghSet(old); n.textContent = ghErr(g);
+      if (g.err === 'net') { // 分辨是整個連不上，還是只有帶授權碼的要求被擋
+        let z = false; try { z = (await fetch('https://api.github.com/zen', { cache: 'no-store' })).ok; } catch (e) { z = false; }
+        n.textContent = z ? T.netAuth : T.netAll;
+      }
+      return;
+    }
     let j = null; try { j = await g.r.json(); } catch (e) { /* 沒關係 */ }
     if (j && j.permissions && j.permissions.push === false) { ghSet(old); n.textContent = T.permErr; return; }
     ghSet({ t, repo, br: (j && j.default_branch) || '' }); toast('設定好了，可以自動上傳了'); end();
@@ -496,7 +503,7 @@ function openGiftWizard(pre) {
   draw();
 }
 
-// ----- 進階：我已經有作品連結（v0.107.0 的做法保留） -----
+// ----- 進階：我已經有作品連結（v0.107.1 的做法保留） -----
 export function openGiftLink() {
   const base = baseUrl() + 'gift.html';
   const ov = document.createElement('div'); ov.className = 'gf-ov';
