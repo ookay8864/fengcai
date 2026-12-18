@@ -1,0 +1,23 @@
+<!doctype html><html lang="zh-Hant"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>連線診斷</title>
+<style>body{font:17px/1.6 -apple-system,sans-serif;padding:16px;background:#fffaf0}button{font-size:18px;padding:12px 18px;border:0;border-radius:12px;background:#f7b500;margin:8px 0}input{width:100%;font-size:16px;padding:10px;box-sizing:border-box}pre{white-space:pre-wrap;background:#fff;padding:10px;border-radius:8px}</style></head><body>
+<h2>GitHub 連線診斷</h2>
+<p>授權碼（只在這支手機上用，不會傳到別處）：</p><input id="t" type="password" autocomplete="off" placeholder="github_pat_…">
+<button id="go">開始測試</button><pre id="o">（還沒測）</pre>
+<script>
+const o=document.getElementById('o');
+const log=s=>{o.textContent+='\n'+s};
+async function T(name,url,h,method){try{const r=await fetch(url,{method:method||'GET',headers:h,cache:'no-store'});log('✅ '+name+' → '+r.status)}catch(e){log('❌ '+name+' → '+e.name+': '+e.message)}}
+document.getElementById('go').onclick=async()=>{
+ o.textContent='測試中…';
+ const t=document.getElementById('t').value.replace(/[^A-Za-z0-9_]/g,'');
+ const B='https://api.github.com';
+ log('1 一般連線');await T('1 zen',B+'/zen');
+ log('');await T('2 只加 Accept（不需預檢）',B+'/repos/ookay8864/fengcai',{Accept:'application/vnd.github+json'});
+ await T('3 加 X-GitHub-Api-Version（要預檢）',B+'/repos/ookay8864/fengcai',{'X-GitHub-Api-Version':'2022-11-28'});
+ await T('4 加 Authorization（要預檢）',B+'/repos/ookay8864/fengcai',{Authorization:'Bearer '+t});
+ await T('5 Authorization 查 /user',B+'/user',{Authorization:'Bearer '+t});
+ await T('6 raw 網站',  'https://ookay8864.github.io/fengcai/config.js');
+ log('\n授權碼長度：'+t.length+'，開頭：'+t.slice(0,11));
+ log('瀏覽器：'+navigator.userAgent);
+};
+</script></body></html>
