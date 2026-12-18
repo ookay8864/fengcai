@@ -191,3 +191,7 @@ Playwright chromium，390×844，`python3 -m http.server` 開資料夾；種資�
 - adult.js：footBarHTML／bindFootBar／footPanelHTML／fillFoot／footVideo（取代 rtBarHTML／bindRtBar）；`footOf(sel,c)` 定義各切換的範圍；footSeg 不再畫三選一。
 - allView：dcs 不再排除例行；dayCard 的 `.dtl-rt` 標籤；allView／trips／dailyView 在月曆後放 `#rtbarw`，drawCal 末尾呼叫 `fillFoot(sel,y,m)`；rtAlbum(embed) 用 footBarHTML。
 - app.css 末尾：`.dtl-rt`。
+
+## v0.96.0
+- adult.js：刪掉 dailyView／footPanelHTML／footVideo；route 的 `#daily` 沒有 dailyRt 時 `location.replace('#all')`；footOf／footBarHTML 只剩 all／trips／例行 id；allView 末尾加 `#dmv`（搬進旅行包，排除例行）；兩個月曆圖例加 `.one`，「回本月」同一行。
+- app.css 末尾：`.rtbar` 只能橫向（touch-action:pan-x）、`.callegend.c2.one`。

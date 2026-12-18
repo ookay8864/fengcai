@@ -2540,3 +2540,7 @@ html:has(body.adult){overflow-x:hidden;max-width:100%}
 /* v0.95.0 足跡合併：全部時間軸裡的例行標籤 */
 .dtl-rt{display:inline-flex;align-items:center;gap:2px;flex-shrink:0;margin-left:6px;font-style:normal;font-size:11.5px;font-weight:700;color:var(--honey-deep,#B86E00);background:#FBF0D3;border-radius:9px;padding:1px 7px}
 .ft-day .dtl-row .ft-l{align-items:center}
+/* v0.96.0 切換列只能左右滑；圖例同一行放「回本月」 */
+.rtbar{overflow-y:hidden;touch-action:pan-x;overscroll-behavior:contain}
+.callegend.c2.one{flex-wrap:nowrap;gap:0 10px;white-space:nowrap}
+.callegend.c2.one .linkbtn{padding:6px 0 6px 4px;margin-left:auto}
