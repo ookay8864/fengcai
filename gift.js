@@ -1,14 +1,14 @@
 // ==========================================================
-// 蜂采 小禮物（gift.js，v0.107.4）
+// 蜂采 小禮物（gift.js，v0.107.5）
 // 用照片做一份「照片翻頁」的小禮物：選照片 → 寫祝福、挑音樂 → 預覽 → 存成禮物檔 + 網址（寫進 NFC 貼紙或做 QR 碼）。
 // 禮物檔（gifts/編號.json）要放進網站資料夾上傳；朋友碰貼紙打開 gift.html?g=編號 就會看到。
 // 蜂采本身不會上傳任何東西。
 // 所有畫面上的字都集中在下面的 T，之後做英文版只要換這一張表。
 // ==========================================================
 import { esc, toast, uid, confirmDlg } from './ui.js';
-import { mountPicker, collectPick } from './pick.js?v=0.107.4';
+import { mountPicker, collectPick } from './pick.js?v=0.107.5';
 import { renderMusic } from './music.js';
-import { workPut, workGet, workDel, giftList } from './works.js?v=0.107.4';
+import { workPut, workGet, workDel, giftList } from './works.js?v=0.107.5';
 
 const MAXP = 9, GKEY = 'fc-gifts';
 const T = {
@@ -33,7 +33,7 @@ const T = {
   upNote: '第一次要設定一次授權碼，之後按一下就上傳，不用再傳到電腦。', upNote2: '按一下，禮物就放到網站上。', netErr: '連不上 GitHub（可能要開 VPN），請開了再試。', authErr: '授權碼不對或過期了，請重新設定。', permErr: '這個授權碼沒有這個專案的「檔案讀寫」權限，請重新設定。', otherErr: m => `上傳失敗：${m}`,
   alt: '不想自動上傳？改用存檔', altNote: '存檔後 AirDrop 到電腦，放進 gifts 資料夾（檔名不要改），再用 GitHub Desktop 按 Push。', saveFile: '📤 存成檔案', inList: '這份禮物已收進作品集的「🎁 禮物」。',
   hubList: n => `做過 ${n} 份禮物，到作品集的「🎁 禮物」看 ›`, hubNone: '還沒有做過禮物。',
-  gtTip: '⚠ 禮物清單只存在這支手機。換手機或清除資料會不見，請定期到「設定 → 備份」存檔。', gtNone: '還沒有做過禮物。到右上角「🎁 小禮物」做第一份吧。', gtUp: '☁ 已上傳', gtNo: '⚠ 還沒上傳', gtPages: n => `${n} 頁`,
+  gtTip: '⚠ 禮物清單只存在這支手機。換手機或清除資料會不見，請定期到「設定 → 備份」存檔。', gtNone: '還沒有做過禮物。到右上角「🎁 小禮物」做第一份吧。', gtUp2: '✓ 已傳', gtNo2: '未上傳', gtUp: '☁ 已上傳', gtNo: '⚠ 還沒上傳', gtPages: n => `${n} 頁`,
   dSee: '▶ 看看效果', dCp: '📋 複製網址', dQr: '🔳 存 QR 碼', dDel: '🗑 拿掉', dDelAsk: '從作品集拿掉這份禮物？', dDelWeb: '網站上的禮物檔案也要刪掉嗎？刪掉後，已經寫進貼紙的網址就打不開了。', delWeb: '一起刪掉', keepWeb: '留著', webGone: '網站上的檔案也刪掉了',
   netAll: '這支手機連不到 GitHub 的上傳通道（api.github.com）。VPN 要選「全域」或包含 github.com 的規則，連上後再試。', netAuth: '手機能連到 GitHub，但帶授權碼的要求被擋住了。請關掉瀏覽器的內容阻擋或廣告攔截後再試。', buildFail: '打包失敗，請回上一步再試', needPh: '先選至少 1 張照片', tooMany: `最多 ${MAXP} 張，多的沒有放進來`, noneFound: '這段時間沒有照片', closeAsk: '還沒完成，要離開嗎？'
 };
@@ -59,7 +59,7 @@ async function shareFiles(files) {
 // QR 碼畫到 canvas：黑白、四邊留白，適合黑白印表機
 export async function qrDraw(text, cv) {
   try {
-    const { default: qrcode } = await import('./qr.js?v=0.107.4');
+    const { default: qrcode } = await import('./qr.js?v=0.107.5');
     const qr = qrcode(0, 'M'); qr.addData(text); qr.make();
     const n = qr.getModuleCount(), cell = Math.max(4, Math.floor(720 / (n + 8))), sz = (n + 8) * cell;
     cv.width = cv.height = sz; const x = cv.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, sz, sz); x.fillStyle = '#000';
@@ -106,8 +106,22 @@ export async function openGiftHub(opts = {}) {
 // ----- 作品集的「🎁 禮物」分頁 -----
 export async function drawGiftTab(el, mkWkUrl) {
   let list = []; try { list = await giftList(); } catch (e) { toast('禮物清單讀不出來'); }
-  const fd = ts => { const d = new Date(ts); return `${d.getMonth() + 1}/${d.getDate()}`; };
-  el.innerHTML = list.length ? `<div class="gt-g">${list.map(w => `<button type="button" class="gt-c" data-gt="${esc(w.id)}"><img src="${w.thumb && w.thumb.size ? mkWkUrl(w.thumb) : ''}" alt=""><b>${esc(w.cap || T.noto)}</b><small>${T.gtPages(w.gift.n || 0)} · ${fd(w.created)}</small><span class="gt-s ${w.gift.up ? 'ok' : 'no'}">${w.gift.up ? T.gtUp : T.gtNo}</span></button>`).join('')}</div><p class="gt-tip">${T.gtTip}</p>` : `<p class="shr-empty">${T.gtNone}</p><p class="gt-tip">${T.gtTip}</p>`;
+  // 舊的禮物沒存片尾留言：從禮物檔讀一次補上，之後就不用再讀
+  for (const w of list) {
+    if (w.gift.end !== undefined) continue;
+    try { const j = JSON.parse(await w.files[0].text()); w.gift.end = j.end || ''; w.gift.c1 = (j.photos.find(p => p.t) || {}).t || ''; const rec = await workGet(w.id); if (rec) { rec.gift = { ...(rec.gift || {}), end: w.gift.end, c1: w.gift.c1 }; await workPut(rec); } } catch (er) { w.gift.end = ''; w.gift.c1 = ''; }
+  }
+  const WD = '日一二三四五六', months = new Map();
+  list.forEach(w => { const d = new Date(w.created), mk = `${d.getFullYear()}/${d.getMonth() + 1}`, dk = d.getDate(); if (!months.has(mk)) months.set(mk, new Map()); const m = months.get(mk); if (!m.has(dk)) m.set(dk, []); m.get(dk).push(w); });
+  const strip = w => { const g = w.gift, msg = (g.end || g.c1 || '').replace(/\s+/g, ' ').trim();
+    return `<button type="button" class="gt-r" data-gt="${esc(w.id)}"><img src="${w.thumb && w.thumb.size ? mkWkUrl(w.thumb) : ''}" alt=""><span class="gt-m"><b>${esc(w.cap || T.noto)}</b><i>${msg ? '「' + esc(msg) + '」' : ''}</i></span><span class="gt-e"><em>${T.gtPages(g.n || 0)}</em><span class="gt-s ${g.up ? 'ok' : 'no'}">${g.up ? T.gtUp2 : T.gtNo2}</span></span></button>`; };
+  let h = '';
+  months.forEach((days, mk) => {
+    h += `<div class="wk-mh"><h3 class="wk-mo">${mk}</h3></div><div class="wk-tl">`;
+    days.forEach((ws, dk) => { const dd = new Date(ws[0].created); h += `<div class="wk-row"><div class="wk-dt"><b>${dk}</b><span>週${WD[dd.getDay()]}</span></div><div class="wk-body">${ws.map(strip).join('')}</div></div>`; });
+    h += '</div>';
+  });
+  el.innerHTML = list.length ? h + `<p class="gt-tip">${T.gtTip}</p>` : `<p class="shr-empty">${T.gtNone}</p><p class="gt-tip">${T.gtTip}</p>`;
   el.querySelectorAll('[data-gt]').forEach(b => { b.onclick = () => openGiftDetail(b.dataset.gt, () => drawGiftTab(el, mkWkUrl)); });
 }
 async function openGiftDetail(wid, refresh) {
@@ -225,7 +239,7 @@ function openPv(data) {
 async function thumbBlob(it) { if (it.kind === 'video') return it.tb || null; const d = await shrink(it.blob, 240, 0.7); return await (await fetch(d)).blob(); }
 async function saveRecord(out, first, up) {
   const d = out.data, th = first ? await thumbBlob(first) : null;
-  await workPut({ id: 'gift-' + d.id, created: d.at, saved: d.at, style: 'gift', cap: d.to ? T.to(d.to) : T.noto, thumb: th || new Blob([], { type: 'image/jpeg' }), items: [], files: [new Blob([out.json], { type: 'application/json' })], gift: { id: d.id, to: d.to, n: d.photos.length, up: up || 0, size: out.json.length } });
+  await workPut({ id: 'gift-' + d.id, created: d.at, saved: d.at, style: 'gift', cap: d.to ? T.to(d.to) : T.noto, thumb: th || new Blob([], { type: 'image/jpeg' }), items: [], files: [new Blob([out.json], { type: 'application/json' })], gift: { id: d.id, to: d.to, n: d.photos.length, up: up || 0, size: out.json.length, end: d.end || '', c1: (d.photos.find(p => p.t) || {}).t || '' } });
 }
 async function setUp(id, up) { const w = await workGet('gift-' + id); if (!w) return; w.gift = { ...(w.gift || {}), up }; await workPut(w); }
 
@@ -504,7 +518,7 @@ function openGiftWizard(pre) {
   draw();
 }
 
-// ----- 進階：我已經有作品連結（v0.107.4 的做法保留） -----
+// ----- 進階：我已經有作品連結（v0.107.5 的做法保留） -----
 export function openGiftLink() {
   const base = baseUrl() + 'gift.html';
   const ov = document.createElement('div'); ov.className = 'gf-ov';
