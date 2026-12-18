@@ -249,3 +249,8 @@ Playwright chromium，390×844，`python3 -m http.server` 開資料夾；種資�
 
 ## v0.105.1
 - adult.js：移除旅行／例行 ⋯ 選單的 openGiftHub 入口與 import。gift.html：pv 模式 ready 後自動點開禮物盒；startMusic 前設 navigator.audioSession.type='playback' 並播一段靜音 audio；wake() 在點翻頁或喇叭時 resume AudioContext。gift.js：預覽 iframe allow=autoplay、試聽同樣處理。
+
+## v0.106.0
+- gift.js：openGiftHub 置中卡片；openGiftLink 關閉後回 openGiftHub；openGiftWizard 四步（G.step 1–4，狀態 style/zoom/decor/decorAll/confetti/auto），底部分頁用 capture click 攔截（有做到一半先 confirmDlg），hashchange 關閉；影片 trimVideo/encodeClip（video→canvas.captureStream→MediaRecorder，長邊 640、900kbps、最長 10 秒、最多 2 段，小於 1.5MB 的 mp4/mov 直接放）；禮物檔 v:2，photos 項目有 v:1 表示影片（data:video/...）。
+- gift.html：style（cream/polaroid/night，body class s-*）、zoom（.zm）、decor/decorAll（#fx 掉落）、confetti、auto（影片 ended 才翻）；拿掉蜜蜂與 audioSession／靜音 audio 處理，.mh 靜音提示。
+- share.js：作品集上方列拿掉 data-wk="new" 按鈕，返回鍵文字（頁面模式「‹ 發朋友圈」、sheet「‹ 返回」）。app.css 末尾 v0.106.0 區塊。

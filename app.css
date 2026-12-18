@@ -2679,3 +2679,42 @@ textarea.gf-i{resize:none;line-height:1.5}
 .gw-pv[hidden]{display:none}
 .gw-pv iframe{position:absolute;inset:0;width:100%;height:100%;border:0}
 .gw-pvx{position:absolute;left:8px;top:calc(8px + env(safe-area-inset-top));z-index:2;width:42px;height:42px;border:0;border-radius:50%;background:rgba(30,18,4,.6);color:#fff;font-size:26px;line-height:1;padding:0}
+
+/* v0.106.0 小禮物二版 */
+.gf-ov{align-items:center;padding:20px}
+.gf-c{border-radius:20px;max-height:86vh;max-height:86dvh;box-shadow:0 12px 40px rgba(40,28,10,.35)}
+.gw{bottom:var(--tabh,0px)}
+.gw-top{padding-top:calc(8px + env(safe-area-inset-top))}
+.gw-x{width:auto;min-width:64px;height:40px;font-size:16px;font-weight:700;text-align:left;padding:0 4px;color:var(--honey-deep,#B86E00)}
+.gw-top b{text-align:center}
+.gw-st{min-width:64px;text-align:right}
+.gw-bar{height:4px;background:var(--line,#eadfc8)}
+.gw-bar i{display:block;height:100%;background:#F7B500;border-radius:0 2px 2px 0;transition:width .3s}
+.gw-vt0{position:absolute;left:5px;bottom:5px;background:rgba(30,18,4,.6);color:#fff;font-size:11px;border-radius:8px;padding:1px 6px}
+.gw-c:has(.gw-vt0) .gw-mv{bottom:22px}
+.gw-vt{position:absolute;inset:0;z-index:100;background:rgba(30,18,4,.6);display:flex;align-items:center;justify-content:center;padding:20px}
+.gw-vc{width:100%;max-width:420px;background:var(--card,#fff);border-radius:18px;padding:14px;display:flex;flex-direction:column;gap:8px}
+.gw-vc h4{margin:0;font-size:16px}
+.gw-vc video{width:100%;max-height:40vh;border-radius:12px;background:#000}
+.gw-vr label{font-size:13px;font-weight:800;display:flex;justify-content:space-between}
+.gw-vr input{width:100%}
+.gw-vn{font-size:13px;color:var(--ink-soft,#8A7A66);margin:0;line-height:1.5}
+.gw-vp{height:6px;border-radius:3px;background:var(--line,#eadfc8);overflow:hidden}
+.gw-vp i{display:block;height:100%;width:0;background:#F7B500}
+.gw-vb{display:flex;gap:10px}
+.gw-vb .btn{flex:1;min-height:44px}
+.gw-mini{border-radius:16px;padding:16px;margin-bottom:6px;display:flex;justify-content:center;background:#FFF7E3}
+.gw-mf{background:#fff;border-radius:12px;box-shadow:0 4px 14px rgba(60,40,10,.2);width:150px;overflow:hidden;display:flex;flex-direction:column}
+.gw-mf img{width:100%;height:120px;object-fit:cover;display:block}
+.gw-mf span{font-size:12px;font-weight:700;padding:6px 8px;text-align:center;color:#2B1B0A;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.gw-mini.s-polaroid{background:#F1E9DA}
+.gw-mini.s-polaroid .gw-mf{border-radius:3px;padding:7px 7px 0;transform:rotate(-2deg)}
+.gw-mini.s-polaroid .gw-mf img{border-radius:2px;height:110px}
+.gw-mini.s-polaroid .gw-mf span{font-family:"Kaiti TC","STKaiti","KaiTi",serif;font-size:14px;padding:8px 4px 10px}
+.gw-mini.s-night{background:#12162B}
+.gw-mini.s-night .gw-mf{background:#12162B;box-shadow:0 0 18px rgba(255,215,106,.4)}
+.gw-mini.s-night .gw-mf span{color:#FFF3C4}
+.gw-sws{display:flex;flex-direction:column;margin-top:6px}
+.gw-sw{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:11px 2px;border-bottom:1px solid var(--line,#eadfc8);font-size:15px;font-weight:700}
+.gw-sw small{display:block;font-size:12px;font-weight:400;color:var(--ink-soft,#8A7A66);margin-top:2px}
+.gw-pvn{margin:0 0 10px}
