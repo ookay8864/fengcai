@@ -266,3 +266,6 @@ Playwright chromium，390×844，`python3 -m http.server` 開資料夾；種資�
 
 ## v0.107.2
 - gift.js: 授權碼 sanitize（ght 輸入與 ghReq header），ghReq net 錯誤帶 en 名稱
+
+## v0.107.3
+- gift.js ghReq: 網址 path 為空時不加結尾斜線（301 轉址 + 預檢 = TypeError）
