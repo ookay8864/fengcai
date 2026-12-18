@@ -224,3 +224,7 @@ Playwright chromium，390×844，`python3 -m http.server` 開資料夾；種資�
 ## v0.102.0
 - adult.js：新增 `moreSheet(rows)`；rtAlbum 的 `#rtmore`、trips() 的 `#tmore` 取代原本的 `.rt-acts` 按鈕列、`#rtunpin`、`#tunpin`；旅行分享抽成 `tripShare`。
 - app.css 末尾：`.topsearch.more`。
+
+## v0.103.0
+- adult.js：`moreSheet` 改成 `moreMenu(btn, rows)`（`.popmenu` 固定在按鈕下方右對齊，`.popmenu-bd` 透明遮罩，hashchange 關閉）；⋯ 改 SVG 三個圓點。
+- app.css 末尾：`.row.between:has(> .topright){flex-wrap:nowrap}`、縮小 `.topright .hivebtn`、`.popmenu*`；移除 `.topsearch.more` 的 padding 補償。

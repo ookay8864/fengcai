@@ -2592,4 +2592,20 @@ html:has(body.adult){overflow-x:hidden;max-width:100%}
 .gf-p{font-size:12px;color:var(--ink-soft,#8A7A66);margin:10px 0 0;line-height:1.5}
 
 /* v0.102.0 右上角 ⋯ */
-.topsearch.more{font-size:22px;font-weight:900;line-height:1;padding:0 0 7px}
+
+/* v0.103.0 標題和右上角按鈕同一行；⋯ 下拉選單 */
+.row.between:has(> .topright){flex-wrap:nowrap;gap:6px}
+.row.between > .h1{min-width:0;flex:0 1 auto;white-space:nowrap}
+.row.between > .topright{flex:none;gap:6px}
+.topright .hivebtn{margin:0;padding:0 10px;gap:4px;font-size:13px;white-space:nowrap}
+.topright .hivebtn .ic{width:16px;height:16px}
+.topsearch.more .ic{width:22px;height:22px}
+.popmenu-bd{position:fixed;inset:0;z-index:69;background:transparent}
+.popmenu{position:fixed;z-index:70;min-width:200px;background:var(--card,#fff);border-radius:16px;padding:6px;box-shadow:0 10px 30px rgba(40,28,10,.28);border:1px solid var(--line,#eadfc8);animation:pmIn .14s ease-out;transform-origin:top right}
+@keyframes pmIn{from{opacity:0;transform:scale(.92)}to{opacity:1;transform:none}}
+.popmenu button{display:flex;align-items:center;gap:10px;width:100%;min-height:46px;padding:6px 12px;border:0;background:none;font:inherit;font-size:15px;font-weight:700;color:var(--ink);text-align:left;border-radius:10px}
+.popmenu button+button{border-top:1px solid #F4EBD6;border-radius:0}
+.popmenu button:active{background:#FFF3D6}
+.popmenu button:disabled{opacity:.4}
+.popmenu .pm-ic{width:24px;text-align:center;font-size:18px}
+.popmenu small{display:block;font-size:12px;font-weight:600;color:var(--ink-soft,#8A7A66)}
