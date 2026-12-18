@@ -269,3 +269,6 @@ Playwright chromium，390×844，`python3 -m http.server` 開資料夾；種資�
 
 ## v0.107.3
 - gift.js ghReq: 網址 path 為空時不加結尾斜線（301 轉址 + 預檢 = TypeError）
+
+## v0.107.4
+- app.css 末尾：.shr-ed 與 .gsheet 全頁 sheet-card 取消 edUp 動畫

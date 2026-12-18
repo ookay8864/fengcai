@@ -2759,3 +2759,7 @@ textarea.gf-i{resize:none;line-height:1.5}
 .gw-th:after{content:"";width:3px;height:20px;border-radius:2px;background:rgba(255,255,255,.85)}
 .gw-vh{font-size:13px;color:var(--ink-soft,#8A7A66);margin:0;line-height:1.5}
 .gw-vh[hidden]{display:none}
+
+/* v0.107.4 全頁面（發朋友圈、作品集等）直接出現，不從下面彈上來，跟其他分頁一致 */
+.shr:not(.vmode) > .shr-ed{animation:none}
+.sheet.gsheet:has(.gs-top) .sheet-card{animation:none}
