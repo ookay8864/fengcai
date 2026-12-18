@@ -204,3 +204,8 @@ Playwright chromium，390×844，`python3 -m http.server` 開資料夾；種資�
 ## v0.98.0
 - adult.js：`tripsPinned()`／`tripsHidden()`（setting `tripsHide`）／`footItems()`（setting `footOrder`＝['trips', 例行id…] 的順序）；tabOK／tabLabel 支援 `'trips'`（href `#trips`）；route 的 drawTabs 在 `#trips` 且已釘時亮 `trips`；footBarHTML 照 footItems 排；設定頁清單 `#rtdrag` 含旅行列，拖拉後同時存 footOrder 與 reorderRoutines；新增 `tripsSheet()`；tabSec 候選加 `'trips'`。
 - app.css 末尾：`.rt-pin.off`。
+
+## v0.99.0
+- adult.js：新增 `openShareList(photos, place, ts)`（openShareFor 改用它）、`shareTop(ms)`；rtAlbum 的 `#rtvid` 改成開發朋友圈；trips() 加 `#tnums`（drawCal 內算趟／張／站，dayPh 新增 `.p` 照片數）、`#tvid`、`#tpin`；`tabH()` 把底部分頁高度寫進 `--tabh`。
+- share.js：草稿過期 2 小時（`m.saved`）；draftLoad 結尾 `dDirty = 有新加照片` ，單純恢復不更新時間。
+- app.css 末尾：`#view .shr:not(.vmode) > .shr-ed{bottom:var(--tabh)}`。

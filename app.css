@@ -2554,3 +2554,7 @@ html:has(body.adult){overflow-x:hidden;max-width:100%}
 
 /* v0.98.0 旅行是切換列的一格 */
 .rt-pin.off{color:#8A7A66;background:#EFE8DA}
+
+/* v0.99.0 發朋友圈編輯畫面停在底部分頁上方（頁面版；彈出視窗版不變） */
+#view .shr:not(.vmode) > .shr-ed{bottom:var(--tabh,0px);padding-bottom:10px}
+#view .shr:not(.vmode) > .shr-ed .shr-foot{bottom:0}
