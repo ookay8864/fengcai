@@ -2620,3 +2620,8 @@ html:has(body.adult){overflow-x:hidden;max-width:100%}
 .dtl-ic .r-emo,.dtl-ic .r-hex{font-size:14px;line-height:1}
 .wk-top .wk-tr{display:flex;gap:6px;flex:none}
 .wk-top .wk-tr .shr-chip{padding:5px 10px;font-size:13px;white-space:nowrap}
+
+/* v0.104.1 時間軸的例行圖案：跟文字上下置中（emoji 字形本來偏低，往上提 1.5px） */
+.dtl-ic{line-height:0}
+.dtl-ic .r-emo{display:block;line-height:1;position:relative;top:-1.5px}
+.dtl-ic{background:var(--card,#fff);border-radius:50%}

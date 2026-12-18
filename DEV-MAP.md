@@ -237,3 +237,7 @@ Playwright chromium，390×844，`python3 -m http.server` 開資料夾；種資�
 - share.js：作品集頂列加 `.wk-tr`（🎁 小禮物 `data-wk="gift"` ＋ 新作品），handler 在 'new' 之後；`openGift(null)` 不帶縮圖；作品檢視裡的 `.wk-gift` 按鈕拿掉。
 - adult.js：allView dayCard 例行列 `.dtl-row.has-ic` ＋ `.dtl-ic`（rIcon），拿掉 `.dtl-rt` 標籤；rtAlbum 的 tlRow 每列也用例行圖案。
 - app.css 末尾：`.dtl-row.has-ic::before{display:none}`、`.dtl-ic`、`.wk-tr`；`.wk-top` 右邊 50px 留白只留給彈窗（`.sheet-card .wk-top`）。
+
+## v0.104.1
+- adult.js rtAlbum.tlRow：拿掉 `.dc-top > .tl-dc-h`（名字 · N 次）。
+- app.css 末尾：`.dtl-ic` line-height 0、`.dtl-ic .r-emo{top:-1.5px}`、背景 var(--card) 圓形遮住虛線。
