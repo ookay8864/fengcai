@@ -232,3 +232,8 @@ Playwright chromium，390×844，`python3 -m http.server` 開資料夾；種資�
 ## v0.103.1
 - adult.js：rtAlbum 的 `#rtmore` 選單順序改為 記數據、做圖或短片、放到底部分頁。
 - app.css 末尾：`#view .shr:not(.vmode) > .shr-ed{padding-bottom:0}`、`.ed-nav{padding-bottom:6px}`。
+
+## v0.104.0
+- share.js：作品集頂列加 `.wk-tr`（🎁 小禮物 `data-wk="gift"` ＋ 新作品），handler 在 'new' 之後；`openGift(null)` 不帶縮圖；作品檢視裡的 `.wk-gift` 按鈕拿掉。
+- adult.js：allView dayCard 例行列 `.dtl-row.has-ic` ＋ `.dtl-ic`（rIcon），拿掉 `.dtl-rt` 標籤；rtAlbum 的 tlRow 每列也用例行圖案。
+- app.css 末尾：`.dtl-row.has-ic::before{display:none}`、`.dtl-ic`、`.wk-tr`；`.wk-top` 右邊 50px 留白只留給彈窗（`.sheet-card .wk-top`）。

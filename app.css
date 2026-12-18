@@ -2134,7 +2134,7 @@ html:has(body.adult){overflow-x:hidden;max-width:100%}
 .wk-s span{flex:1;min-width:0;display:flex;flex-direction:column;gap:3px}
 .wk-s b{font-size:14px}
 .wk-s small{font-size:12px;color:var(--ink-soft);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.wk-top{padding-right:50px}
+.sheet-card .wk-top{padding-right:50px}
 
 /* v0.63.0 疊牌滑動、小箭頭、× 靠右、上一句換一句靠右、草稿提示 */
 .shr-sub .shr-link{padding:8px 10px;font-size:14px}
@@ -2613,3 +2613,10 @@ html:has(body.adult){overflow-x:hidden;max-width:100%}
 /* v0.103.1 發朋友圈編輯畫面：底部列貼著底部分頁（分頁已經蓋住安全區，不再多留空） */
 #view .shr:not(.vmode) > .shr-ed{padding-bottom:0}
 #view .shr:not(.vmode) > .shr-ed .ed-nav{padding-bottom:6px}
+
+/* v0.104.0 時間軸：例行的打卡用例行的小圖案代替橘點；作品集右上角小禮物 */
+.dtl-row.has-ic::before{display:none}
+.dtl-ic{position:absolute;left:-26px;top:50%;width:22px;height:22px;margin-top:-11px;display:grid;place-items:center;font-size:14px;line-height:1;pointer-events:none}
+.dtl-ic .r-emo,.dtl-ic .r-hex{font-size:14px;line-height:1}
+.wk-top .wk-tr{display:flex;gap:6px;flex:none}
+.wk-top .wk-tr .shr-chip{padding:5px 10px;font-size:13px;white-space:nowrap}
