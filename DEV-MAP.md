@@ -263,3 +263,6 @@ Playwright chromium，390×844，`python3 -m http.server` 開資料夾；種資�
 ## v0.107.1
 - app.css `.dlg` z-index 30→200（confirmDlg/inputDlg 在所有全頁/面板之上）
 - gift.js: 測試失敗時再 fetch api.github.com/zen 分辨 netAll / netAuth
+
+## v0.107.2
+- gift.js: 授權碼 sanitize（ght 輸入與 ghReq header），ghReq net 錯誤帶 en 名稱

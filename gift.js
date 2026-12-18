@@ -1,14 +1,14 @@
 // ==========================================================
-// 蜂采 小禮物（gift.js，v0.107.1）
+// 蜂采 小禮物（gift.js，v0.107.2）
 // 用照片做一份「照片翻頁」的小禮物：選照片 → 寫祝福、挑音樂 → 預覽 → 存成禮物檔 + 網址（寫進 NFC 貼紙或做 QR 碼）。
 // 禮物檔（gifts/編號.json）要放進網站資料夾上傳；朋友碰貼紙打開 gift.html?g=編號 就會看到。
 // 蜂采本身不會上傳任何東西。
 // 所有畫面上的字都集中在下面的 T，之後做英文版只要換這一張表。
 // ==========================================================
 import { esc, toast, uid, confirmDlg } from './ui.js';
-import { mountPicker, collectPick } from './pick.js?v=0.107.1';
+import { mountPicker, collectPick } from './pick.js?v=0.107.2';
 import { renderMusic } from './music.js';
-import { workPut, workGet, workDel, giftList } from './works.js?v=0.107.1';
+import { workPut, workGet, workDel, giftList } from './works.js?v=0.107.2';
 
 const MAXP = 9, GKEY = 'fc-gifts';
 const T = {
@@ -59,7 +59,7 @@ async function shareFiles(files) {
 // QR 碼畫到 canvas：黑白、四邊留白，適合黑白印表機
 export async function qrDraw(text, cv) {
   try {
-    const { default: qrcode } = await import('./qr.js?v=0.107.1');
+    const { default: qrcode } = await import('./qr.js?v=0.107.2');
     const qr = qrcode(0, 'M'); qr.addData(text); qr.make();
     const n = qr.getModuleCount(), cell = Math.max(4, Math.floor(720 / (n + 8))), sz = (n + 8) * cell;
     cv.width = cv.height = sz; const x = cv.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, sz, sz); x.fillStyle = '#000';
@@ -154,9 +154,9 @@ async function ghReq(method, path, body) {
   const c = ghGet(); if (!c) return { err: 'auth' };
   const ctl = new AbortController(), to = setTimeout(() => ctl.abort(), 90000);
   try {
-    const r = await fetch(`https://api.github.com/repos/${c.repo}/${path}`, { method, headers: { Authorization: 'Bearer ' + c.t, Accept: 'application/vnd.github+json', 'X-GitHub-Api-Version': '2022-11-28', ...(body ? { 'Content-Type': 'application/json' } : {}) }, body: body ? JSON.stringify(body) : undefined, signal: ctl.signal });
+    const r = await fetch(`https://api.github.com/repos/${c.repo}/${path}`, { method, headers: { Authorization: 'Bearer ' + String(c.t).replace(/[^A-Za-z0-9_]/g, ''), Accept: 'application/vnd.github+json', 'X-GitHub-Api-Version': '2022-11-28', ...(body ? { 'Content-Type': 'application/json' } : {}) }, body: body ? JSON.stringify(body) : undefined, signal: ctl.signal });
     return { r };
-  } catch (e) { return { err: 'net' }; } finally { clearTimeout(to); }
+  } catch (e) { return { err: 'net', en: (e && e.name) || '' }; } finally { clearTimeout(to); }
 }
 const ghErr = x => (x.err === 'net' ? T.netErr : x.err === 'auth' || (x.r && x.r.status === 401) ? T.authErr : x.r && (x.r.status === 403 || x.r.status === 404) ? T.permErr : T.otherErr(x.r ? x.r.status : '?'));
 function b64(str) { const u = new TextEncoder().encode(str); let s = ''; for (let i = 0; i < u.length; i += 0x8000) s += String.fromCharCode.apply(null, u.subarray(i, i + 0x8000)); return btoa(s); }
@@ -193,15 +193,16 @@ export function openGhSetup(done) {
   const tryClose = async () => { if (typed() && !(await confirmDlg(T.closeAsk, T.leave, T.keep))) return; end(); };
   $o('.gf-x').onclick = tryClose; ov.addEventListener('click', e => { if (e.target === ov) tryClose(); });
   $o('#ghok').onclick = async () => {
-    const t = $o('#ght').value.trim(), repo = $o('#ghr').value.trim().replace(/^https?:\/\/github\.com\//, '').replace(/\/$/, ''), n = $o('#ghn');
+    const t = $o('#ght').value.replace(/[^A-Za-z0-9_]/g, ''), repo = $o('#ghr').value.trim().replace(/^https?:\/\/github\.com\//, '').replace(/\/$/, ''), n = $o('#ghn');
     if (!t || !/^[\w.-]+\/[\w.-]+$/.test(repo)) { n.textContent = '授權碼和專案（帳號/專案）都要填。'; return; }
+    if (!/^(github_pat_|ghp_)/.test(t)) { n.textContent = '授權碼要以 github_pat_ 開頭，請重新複製整串再貼上。'; return; }
     n.textContent = '測試中…'; const old = ghGet(); ghSet({ t, repo, br: '' });
     const g = await ghReq('GET', '');
     if (g.err || !g.r.ok) {
       ghSet(old); n.textContent = ghErr(g);
       if (g.err === 'net') { // 分辨是整個連不上，還是只有帶授權碼的要求被擋
         let z = false; try { z = (await fetch('https://api.github.com/zen', { cache: 'no-store' })).ok; } catch (e) { z = false; }
-        n.textContent = z ? T.netAuth : T.netAll;
+        n.textContent = (z ? T.netAuth : T.netAll) + (g.en ? ' (' + g.en + ')' : '');
       }
       return;
     }
@@ -503,7 +504,7 @@ function openGiftWizard(pre) {
   draw();
 }
 
-// ----- 進階：我已經有作品連結（v0.107.1 的做法保留） -----
+// ----- 進階：我已經有作品連結（v0.107.2 的做法保留） -----
 export function openGiftLink() {
   const base = baseUrl() + 'gift.html';
   const ov = document.createElement('div'); ov.className = 'gf-ov';
