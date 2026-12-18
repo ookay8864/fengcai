@@ -2609,3 +2609,7 @@ html:has(body.adult){overflow-x:hidden;max-width:100%}
 .popmenu button:disabled{opacity:.4}
 .popmenu .pm-ic{width:24px;text-align:center;font-size:18px}
 .popmenu small{display:block;font-size:12px;font-weight:600;color:var(--ink-soft,#8A7A66)}
+
+/* v0.103.1 發朋友圈編輯畫面：底部列貼著底部分頁（分頁已經蓋住安全區，不再多留空） */
+#view .shr:not(.vmode) > .shr-ed{padding-bottom:0}
+#view .shr:not(.vmode) > .shr-ed .ed-nav{padding-bottom:6px}

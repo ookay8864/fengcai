@@ -228,3 +228,7 @@ Playwright chromium，390×844，`python3 -m http.server` 開資料夾；種資�
 ## v0.103.0
 - adult.js：`moreSheet` 改成 `moreMenu(btn, rows)`（`.popmenu` 固定在按鈕下方右對齊，`.popmenu-bd` 透明遮罩，hashchange 關閉）；⋯ 改 SVG 三個圓點。
 - app.css 末尾：`.row.between:has(> .topright){flex-wrap:nowrap}`、縮小 `.topright .hivebtn`、`.popmenu*`；移除 `.topsearch.more` 的 padding 補償。
+
+## v0.103.1
+- adult.js：rtAlbum 的 `#rtmore` 選單順序改為 記數據、做圖或短片、放到底部分頁。
+- app.css 末尾：`#view .shr:not(.vmode) > .shr-ed{padding-bottom:0}`、`.ed-nav{padding-bottom:6px}`。
