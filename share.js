@@ -1,19 +1,19 @@
-// 蜂采 發朋友圈（share.js，v0.100.0）
+// 蜂采 發朋友圈（share.js，v0.101.0）
 // 選照片 → 選文案類型 → 選配圖樣式（分鏡拼貼／明信片／卡通可愛／九宮格切圖）→ 複製文案並存圖。
 // 圖都在手機上用 canvas 畫，照片不會上傳；文案是內建的句子庫，不連網。
 // 這個檔案獨立：打卡、地圖、孩子頁都不用它。入口在 adult.js（底部分頁、打卡內頁、旅行頁、明信片頁）。
 import { esc, toast, uid } from './ui.js';
-import { mountPicker, collectPick, vlogGet, vlogText, TXT as PKT } from './pick.js?v=0.100.0';
-import { themeLines, THEME_CHIPS } from './lines.js?v=0.100.0';
+import { mountPicker, collectPick, vlogGet, vlogText, TXT as PKT } from './pick.js?v=0.101.0';
+import { themeLines, THEME_CHIPS } from './lines.js?v=0.101.0';
 import { store } from './store.js';
-import { workPut, workGet, workDel, workList, draftPut, draftGet, draftDel } from './works.js?v=0.100.0';
+import { workPut, workGet, workDel, workList, draftPut, draftGet, draftDel } from './works.js?v=0.101.0';
 
 const W = 1080, H = 1440;
 // × 要回到你從哪一頁來的（記著上一個網址）
 let prevHash = null, curHash = location.hash;
 window.addEventListener('hashchange', () => { prevHash = curHash; curHash = location.hash; });
 const MT = { mkImg:'做成圖', mkVid:'做成短片', albN:n=>`手機相簿・${n} 張`, recN:(d,n,p)=>`${d} 天・${n} 張${p?`・${p} 個地點`:''}`, tripNote:'旅行：會做成有地圖的短片', pickNone:'還沒有挑照片', albClear:'清除', src:'照片來源', album:'手機相簿', mapHi:'✨ 旅行有打卡，才做得出「地圖短片」', mapLo:'手機相簿的照片會做成照片加音樂的短片', albumRe:'相簿的照片要重新選。', img: '做圖', vid: '挑照片', fromRec: '從記錄', pickTitle: '從記錄挑', use: '用這些照片', vTrip: '做這趟的短片', vRange: '做短片', vRangeNote: '選好日子後，下一步可以挑範圍、音樂和長度。', none: '這段時間沒有照片', added: n => `加入 ${n} 張` }; // 新增畫面的字集中在這裡，之後做英文版換這張表
-const STYLES = [['collage', '分鏡拼貼'], ['postcard', '明信片'], ['shape', '造型卡'], ['grid', '九宮格']]; // v0.100.0 卡通可愛併進造型卡（內部仍叫 cartoon，舊作品照樣能開）
+const STYLES = [['collage', '分鏡拼貼'], ['postcard', '明信片'], ['shape', '造型卡'], ['grid', '九宮格']]; // v0.101.0 卡通可愛併進造型卡（內部仍叫 cartoon，舊作品照樣能開）
 const STYLE_NAME = { collage: '分鏡拼貼', postcard: '明信片', shape: '造型卡', cartoon: '造型卡', grid: '九宮格' };
 const TYPES = [['daily', '日常'], ['poem', '詩句'], ['family', '親子'], ['funny', '俏皮']];
 const MAXSEL = 9;
@@ -587,7 +587,7 @@ function finishShape(S, c, box) { // 裁成造型的外形；白底就墊白，�
   return o;
 }
 const shCanvas = () => { const c = newCanvas(W, H), x = c.getContext('2d'); x.textBaseline = 'alphabetic'; return [c, x]; };
-// v0.100.0 造型外框裡放 1～4 張照片：整體還是一個造型，照片在裡面自動排好（strip＝長條，由上往下疊）
+// v0.101.0 造型外框裡放 1～4 張照片：整體還是一個造型，照片在裡面自動排好（strip＝長條，由上往下疊）
 function shPhotos(x, S, imgs, fs, px, py, pw, ph, clipFn, oneShape, strip) {
   const n = Math.max(1, imgs.length), cells = strip ? Array.from({ length: n }, (_, i) => [0, i / n, 1, 1 / n]) : (GRID[Math.min(n, 4)] || GRID[1]);
   const boxes = n === 1 ? [[px, py, pw, ph]] : insetCells(cells, px, py, pw, ph, 10);
@@ -794,7 +794,7 @@ function tileSize(S, img) {
 
 // ---------- 主畫面 ----------
 let cur = null, dChain = Promise.resolve();
-// v0.100.0 給短片用：把一張照片套上「復古膠片」和亮度，回傳新的 JPEG（短片面板每張先處理再錄）
+// v0.101.0 給短片用：把一張照片套上「復古膠片」和亮度，回傳新的 JPEG（短片面板每張先處理再錄）
 export async function fxPhoto(blob, fx, lum, max = 1800) {
   const base = await decode(blob, max); let t = base;
   if (fx && fx !== 'none') t = toonize(base, base.width, base.height, fx, { fx: .5, fy: .5, zm: 1 }, 50);
@@ -1054,7 +1054,7 @@ export function mountShare(root, ctx = {}) {
       const n = Math.min(selItems().length, 6) || 1, key = layOK(S.layout, n) ? S.layout : 'grid';
       box.innerHTML = `<div class="shr-seg one"><button type="button" data-lay="1">換版型　目前：${LAYS.find(l => l[0] === key)[1]} ›</button></div>`; return;
     }
-    if (S.style === 'cartoon' || S.style === 'shape') { // v0.100.0 造型卡：上面是造型框，下面是卡通背景，點哪個就用哪個
+    if (S.style === 'cartoon' || S.style === 'shape') { // v0.101.0 造型卡：上面是造型框，下面是卡通背景，點哪個就用哪個
       const isC = S.style === 'cartoon', seg2 = (k, arr, on) => `<div class="shr-seg g3" role="group">${arr.map(([v, n]) => `<button type="button" class="${on(v) ? 'on' : ''}" data-op="${k}:${v}">${n}</button>`).join('')}</div>`;
       if (isC) { box.innerHTML = `<p class="shr-lab2">造型</p>` + seg2('shp', SHP, () => false) + `<p class="shr-lab2">卡通背景</p>` + seg2('cbg', CBG, v => S.cbg === v); return; }
       box.innerHTML = `<p class="shr-lab2">造型</p>` + seg2('shp', SHP, v => S.shp === v) + `<p class="shr-lab2">卡通背景</p>` + seg2('cbg', CBG, () => false)
@@ -1382,15 +1382,70 @@ export function mountShare(root, ctx = {}) {
       h += `<div class="wk-view" data-wk="x"><div class="wk-vc"><button type="button" class="wk-x" data-wk="close" aria-label="關閉">×</button>`
         + `<div class="wk-stage"><button type="button" class="wk-nav l" data-wk="prev" aria-label="上一件"${ix > 0 ? '' : ' hidden'}>‹</button><img class="wk-vi${r.style === 'shape' && r.white === false ? ' alpha' : ''}" src="${su}" alt="" draggable="false"><button type="button" class="wk-nav r" data-wk="next" aria-label="下一件"${ix >= 0 && ix < n - 1 ? '' : ' hidden'}>›</button></div>`
         + `<p class="wk-meta">${ix >= 0 ? ix + 1 : 1} / ${n || 1}　${esc(WKN[r.style] || '')}　${d.getFullYear()}.${pad2(d.getMonth() + 1)}.${pad2(d.getDate())}</p>`
+        + `<button type="button" class="btn wk-gift" data-wk="gift">🎁 做成小禮物</button>`
         + `<div class="wk-btns"><button type="button" class="btn wk-del${wkDel ? ' sure' : ''}" data-wk="del">${wkDel ? '再按一次刪除' : '刪除'}</button><button type="button" class="btn" data-wk="dl">再下載</button><button type="button" class="btn main" data-wk="edit">再編輯</button></div></div></div>`;
     }
-    if (wkMp && manyMo) { // v0.100.0 選年月：有作品的月份才能點，點了就跳到那個月
+    if (wkMp && manyMo) { // v0.101.0 選年月：有作品的月份才能點，點了就跳到那個月
       const cnt = {}; months.forEach((days, mk) => { let n = 0; days.forEach(ws => { n += ws.length; }); cnt[mk] = n; });
       const yrs = [...new Set([...months.keys()].map(k => +k.split(' ')[0]))];
       if (!yrs.includes(wkMpY)) wkMpY = yrs[0];
       h += `<div class="wk-mpv" data-wk="mpx"><div class="wk-mpc"><div class="wk-mpy">${yrs.map(y => `<button type="button" class="${y === wkMpY ? 'on' : ''}" data-wk="mpy" data-y="${y}">${y}</button>`).join('')}</div><div class="wk-mpg">${Array.from({ length: 12 }, (_, i) => { const k = `${wkMpY} 年 ${i + 1} 月`, n = cnt[k]; return n ? `<button type="button" data-wk="mpm" data-mk="${esc(k)}">${i + 1} 月<small>${n}</small></button>` : `<button type="button" disabled>${i + 1} 月</button>`; }).join('')}</div></div></div>`;
     }
     wkEl().innerHTML = h;
+  }
+  // v0.101.0 小禮物：把作品的網路連結包成開箱頁（gift.html），產生 NFC 網址和 QR 碼
+  function openGift(w) {
+    const base = location.href.split('#')[0].split('?')[0].replace(/[^/]*$/, '') + 'gift.html';
+    const tu = w.thumb ? mkUrl(w.thumb) : '';
+    const ov = document.createElement('div'); ov.className = 'gf-ov';
+    ov.innerHTML = `<div class="gf-c" role="dialog" aria-label="做成小禮物"><button type="button" class="gf-x" aria-label="關閉">×</button><h3>🎁 做成小禮物</h3>
+      ${tu ? `<img class="gf-th" src="${tu}" alt="">` : ''}
+      <ol class="gf-st"><li>按「再下載」把作品存到手機，再傳到網路上：iCloud、你常用的雲端或圖床都可以。</li><li>拿到「連結」貼在下面。連結直接指到圖片或影片檔最好；只是分享頁也可以，對方會看到「打開禮物」按鈕。</li><li>複製下面的小禮物網址寫進 NFC 貼紙，或存 QR 碼印出來。</li></ol>
+      <label class="gf-l" for="gfu">作品連結</label><input id="gfu" class="gf-i" type="url" inputmode="url" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="https://…">
+      <label class="gf-l" for="gfm">想說的話（可不填）</label><input id="gfm" class="gf-i" maxlength="40" placeholder="例如：生日快樂">
+      <label class="gf-l" for="gff">署名（可不填）</label><input id="gff" class="gf-i" maxlength="10" placeholder="例如：媽媽">
+      <p class="gf-n" id="gfn">貼上連結後，這裡會出現小禮物網址。</p>
+      <canvas id="gfq" class="gf-q" hidden></canvas>
+      <div class="gf-b"><button type="button" class="btn main" id="gfcp" disabled>複製網址</button><button type="button" class="btn" id="gfsee" disabled>看看效果</button><button type="button" class="btn" id="gfqs" disabled>存 QR 碼</button></div>
+      <p class="gf-p">小提醒：有孩子照片的連結，請選只有知道網址的人才能看的分享方式。蜂采不會幫你上傳任何東西。</p></div>`;
+    document.body.appendChild(ov);
+    const $o = q => ov.querySelector(q), close = () => ov.remove();
+    $o('.gf-x').onclick = close; ov.addEventListener('click', e => { if (e.target === ov) close(); });
+    let url = '';
+    const mk = () => {
+      const u = $o('#gfu').value.trim(); url = '';
+      const n = $o('#gfn'), cv = $o('#gfq');
+      ['#gfcp', '#gfsee', '#gfqs'].forEach(i => { $o(i).disabled = true; }); cv.hidden = true;
+      if (!u) { n.textContent = '貼上連結後，這裡會出現小禮物網址。'; return; }
+      if (!/^https?:\/\//i.test(u)) { n.textContent = '連結要用 http:// 或 https:// 開頭。'; return; }
+      const q = new URLSearchParams({ u }), m = $o('#gfm').value.trim(), f = $o('#gff').value.trim();
+      if (m) q.set('m', m); if (f) q.set('f', f);
+      url = `${base}?${q}`;
+      const L = url.length;
+      n.innerHTML = `網址長度 ${L} 字。${L <= 130 ? '一般的 NFC 貼紙都寫得下。' : L <= 480 ? '要用容量比較大的 NFC 貼紙（NTAG215／216），或改用 QR 碼。' : '太長了，NFC 貼紙寫不下，請改用 QR 碼，或換一個比較短的作品連結。'}`;
+      $o('#gfcp').disabled = false; $o('#gfsee').disabled = false;
+      qrDraw(url, cv).then(okq => { if (okq) { cv.hidden = false; $o('#gfqs').disabled = false; } else n.innerHTML += '（網址太長，QR 碼做不出來）'; });
+    };
+    ['#gfu', '#gfm', '#gff'].forEach(i => $o(i).addEventListener('input', mk));
+    $o('#gfcp').onclick = async () => { if (!url) return; toast(await copyText(url) ? '已複製小禮物網址' : '無法複製，請長按網址手動複製'); };
+    $o('#gfsee').onclick = () => { if (url) window.open(url, '_blank', 'noopener'); };
+    $o('#gfqs').onclick = async () => {
+      const cv = $o('#gfq'); if (cv.hidden) return;
+      const blob = await new Promise(r => cv.toBlob(r, 'image/png')); if (!blob) return;
+      const f = new File([blob], '小禮物QR碼.png', { type: 'image/png' }), r = await shareFiles([f]);
+      if (r === 'fail') download([f]);
+    };
+  }
+  // QR 碼畫到 canvas：黑白、四邊留白，適合黑白印表機
+  async function qrDraw(text, cv) {
+    try {
+      const { default: qrcode } = await import('./qr.js?v=0.101.0');
+      const qr = qrcode(0, 'M'); qr.addData(text); qr.make();
+      const n = qr.getModuleCount(), cell = Math.max(4, Math.floor(720 / (n + 8))), sz = (n + 8) * cell;
+      cv.width = cv.height = sz; const x = cv.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, sz, sz); x.fillStyle = '#000';
+      for (let r = 0; r < n; r++) for (let c = 0; c < n; c++) if (qr.isDark(r, c)) x.fillRect((c + 4) * cell, (r + 4) * cell, cell, cell);
+      return true;
+    } catch (e) { return false; }
   }
   async function wkNav(d) {
     if (!wkAct) return; const ni = wkAct.idx + d, id = wkShown[ni]; if (id == null) return;
@@ -1457,6 +1512,7 @@ export function mountShare(root, ctx = {}) {
     if (k === 'prev' || k === 'next') { await wkNav(k === 'next' ? 1 : -1); return; }
     const w = wkAct.rec;
     if (k === 'edit') { loadWork(w); return; }
+    if (k === 'gift') { openGift(w); return; }
     if (k === 'dl') {
       const files = w.files.map((b, i) => new File([b], fname(i + 1, w.files.length, b), { type: b.type || 'image/jpeg' })), cp = w.text ? copyText(w.text) : Promise.resolve(false);
       const r = await shareFiles(w.style === 'grid' ? files.slice().reverse() : files), ok = await cp;
@@ -1570,7 +1626,7 @@ export function mountShare(root, ctx = {}) {
 
   tx.value = newLine(); capSync(false); $q('#shrcapon').checked = true; refreshAll(); showEmpty(); schedule(10);
 
-  // ----- 草稿：離開再回來會恢復（只存一份，兩小時內有編輯過就保留，單純打開看不算（v0.100.0））-----
+  // ----- 草稿：離開再回來會恢復（只存一份，兩小時內有編輯過就保留，單純打開看不算（v0.101.0））-----
   const DKEYS = ['type', 'style', 'cut', 'fit', 'zoom', 'cx', 'cy', 'place', 'cap', 'ts', 'layout', 'fx', 'fxs', 'lum', 'capIn', 'capOn', 'txOn', 'txCp', 'nocap', 'fxUser', 'white', 'pcs', 'cbg', 'shp', 'wo', 'cutc', 'cgs', 'cgr', 'cgx', 'cgy', 'dateOn', 'workId', 'workAt'];
   const draftNote = $q('#shrdraft');
   function draftClear() { clearTimeout(dTmr); dSig = ''; dDirty = false; if (draftNote) draftNote.hidden = true; dChain = dChain.then(() => draftDel()).catch(() => {}); }
@@ -1607,7 +1663,7 @@ export function mountShare(root, ctx = {}) {
 
   draftLoad();
 
-  // ----- v0.100.0 做圖／做短片、從記錄挑（來源與範圍的畫面在 pick.js）-----
+  // ----- v0.101.0 做圖／做短片、從記錄挑（來源與範圍的畫面在 pick.js）-----
   let pkImg = null, pkVid = null, pkVidSel = null;
   const goTo = h => { if (ctx.go) ctx.go(h); else location.hash = h; };
   const vidMemo = s => { try { sessionStorage.setItem('fc-sharevid', JSON.stringify({ ...s, at: Date.now() })); } catch (e) { /* 沒關係 */ } };

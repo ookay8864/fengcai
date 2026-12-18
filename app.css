@@ -2573,3 +2573,20 @@ html:has(body.adult){overflow-x:hidden;max-width:100%}
 .wk-mpg button{border:1px solid var(--line,#eadfc8);background:#fff;border-radius:12px;padding:9px 0 7px;font:inherit;font-size:14px;font-weight:700;display:flex;flex-direction:column;align-items:center;gap:1px}
 .wk-mpg button small{font-size:11px;color:#B86E00;font-weight:800}
 .wk-mpg button:disabled{opacity:.35}
+
+/* v0.101.0 小禮物 */
+.wk-gift{width:100%;min-height:44px;font-size:15px;font-weight:700}
+.gf-ov{position:fixed;inset:0;z-index:80;background:rgba(30,18,4,.55);display:flex;align-items:flex-end;justify-content:center}
+.gf-c{position:relative;width:100%;max-width:460px;max-height:92vh;max-height:92dvh;overflow-y:auto;background:var(--card,#fff);border-radius:20px 20px 0 0;padding:16px 16px calc(16px + env(safe-area-inset-bottom));box-shadow:0 -10px 30px rgba(40,28,10,.3)}
+.gf-c h3{margin:0 0 8px;font-size:18px}
+.gf-x{position:absolute;right:8px;top:6px;width:38px;height:38px;border:0;background:none;font-size:28px;line-height:1;color:var(--ink,#2b1b0a)}
+.gf-th{display:block;height:84px;border-radius:10px;margin:0 0 8px;box-shadow:0 2px 8px rgba(60,40,10,.2)}
+.gf-st{margin:0 0 10px;padding-left:20px;font-size:13px;line-height:1.55;color:var(--ink-soft,#8A7A66)}
+.gf-l{display:block;font-size:13px;font-weight:800;margin:10px 0 4px}
+.gf-i{width:100%;border:1px solid var(--line,#eadfc8);border-radius:12px;padding:10px 12px;font:inherit;font-size:16px;background:#fff;box-sizing:border-box}
+.gf-n{font-size:13px;color:#B86E00;margin:10px 0 6px;line-height:1.5}
+.gf-q{display:block;width:180px;height:180px;margin:6px auto;border:1px solid var(--line,#eadfc8);border-radius:8px;image-rendering:pixelated}
+.gf-q[hidden]{display:none}
+.gf-b{display:flex;gap:8px;margin-top:8px}
+.gf-b .btn{flex:1;min-height:44px;padding:0 6px;font-size:14px}
+.gf-p{font-size:12px;color:var(--ink-soft,#8A7A66);margin:10px 0 0;line-height:1.5}

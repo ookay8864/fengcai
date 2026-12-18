@@ -214,3 +214,9 @@ Playwright chromium，390×844，`python3 -m http.server` 開資料夾；種資�
 - adult.js：trips() 右上角 `#tunpin`（tripsPinned 時才有），handler 拿掉 'trips' tab 並清 `tripsHide`。
 - share.js drawWorks：`allBtn` 移到第一個 `.wk-mh`（月份標題列）；跨月時標題是 `data-wk="mpick"` 按鈕，`wkMp/wkMpY` 狀態畫 `.wk-mpv` 選年月面板；`mpy/mpm/mpx` 在 wkEl click handler 處理，`mpm` 跳到 `.wk-mh[data-mk]`。
 - app.css 末尾：`.wk-mh`、`.wk-mopick`、`.wk-mpv/.wk-mpc/.wk-mpy/.wk-mpg`。
+
+## v0.101.0
+- gift.html：獨立頁，不載入 app 程式；參數 `u`（http/https 連結）、`m`（話，≤80）、`f`（署名，≤20）；副檔名判斷 img／vid／link；錯誤時顯示「打開禮物 ›」；內容都用 textContent。
+- qr.js：qrcode-generator 2.0.4 的 ES module（MIT），share.js 的 `qrDraw` 動態載入。
+- share.js：作品檢視 `.wk-gift` 按鈕 → `openGift(w)`（面板 `.gf-ov`，欄位 `#gfu/#gfm/#gff`，`mk()` 組網址、算長度提示、畫 QR；存 QR 走 shareFiles）。
+- app.css 末尾：`.wk-gift`、`.gf-*`。
