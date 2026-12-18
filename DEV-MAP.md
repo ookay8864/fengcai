@@ -186,3 +186,8 @@ Playwright chromium，390×844，`python3 -m http.server` 開資料夾；種資�
 
 ## v0.94.2
 - adult.js allView dayCard：`.dtl-row` 外面補 `<div class="dtl">`（圓點 ::before 的定位靠它）。
+
+## v0.95.0
+- adult.js：footBarHTML／bindFootBar／footPanelHTML／fillFoot／footVideo（取代 rtBarHTML／bindRtBar）；`footOf(sel,c)` 定義各切換的範圍；footSeg 不再畫三選一。
+- allView：dcs 不再排除例行；dayCard 的 `.dtl-rt` 標籤；allView／trips／dailyView 在月曆後放 `#rtbarw`，drawCal 末尾呼叫 `fillFoot(sel,y,m)`；rtAlbum(embed) 用 footBarHTML。
+- app.css 末尾：`.dtl-rt`。

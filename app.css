@@ -2537,3 +2537,6 @@ html:has(body.adult){overflow-x:hidden;max-width:100%}
 .tl-date .tl-ln{display:block;width:1.5px;height:10px;background:var(--ink-soft);margin:3px auto;border-radius:1px}
 .cd2 .cdot.ring{background:transparent;border:1.5px solid #C9A55A;box-sizing:border-box}
 .lg-ph{display:inline-block;width:12px;height:12px;border-radius:4px;background:linear-gradient(135deg,#9FB8A8,#C89A9A);margin-right:4px;vertical-align:-2px}
+/* v0.95.0 足跡合併：全部時間軸裡的例行標籤 */
+.dtl-rt{display:inline-flex;align-items:center;gap:2px;flex-shrink:0;margin-left:6px;font-style:normal;font-size:11.5px;font-weight:700;color:var(--honey-deep,#B86E00);background:#FBF0D3;border-radius:9px;padding:1px 7px}
+.ft-day .dtl-row .ft-l{align-items:center}

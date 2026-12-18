@@ -9,17 +9,17 @@ import { kidIdsOf, getKids, kidById, newKid, upsertKid, removeKid, kidUrl, color
 import { collect, renderPostcard, DEFAULT_PC, PALETTES, TEMPLATES, SIZES, MAX_PC_PHOTOS } from './postcard.js';
 import { makeVideo, estimate, canMakeVideo, selectVisuals, layoutItems, stopDuration, voiceLen, isLand, PER_STOP } from './video.js';
 import { TRACKS, renderMusic } from './music.js';
-import { themeLines, THEME_CHIPS } from './lines.js?v=0.94.2';
+import { themeLines, THEME_CHIPS } from './lines.js?v=0.95.0';
 import { $, esc, toast, confirmDlg, inputDlg, fmtTime, fmtDate, dayKey, uid, icon } from './ui.js';
 import { safetyIcon, helpStickerUrl, normalizeHelpPhone, helpPageHTML, installSafetyActions } from './safety.js?v=0.47.0';
 import { loadBee, beeSVG } from './bee.js';
-import { makeGrowthVideo, videoInfo, primeClip } from './growth.js?v=0.94.2'; // 加版本號：避免手機用到快取的舊版（只有這裡引用 growth.js；改了 growth.js 要一起改這個）
+import { makeGrowthVideo, videoInfo, primeClip } from './growth.js?v=0.95.0'; // 加版本號：避免手機用到快取的舊版（只有這裡引用 growth.js；改了 growth.js 要一起改這個）
 import { ROUTINE_ICONS, rIcon, ROUTINE_KINDS, ROUTINE_R, getRoutines, addRoutine, updateRoutine, removeRoutine, matchRoutine, routineOf, nearRoutine } from './routines.js';
 import { themeOfKid, buddyList, buddySVG, buddyName, BUDDY_THEMES } from './buddies.js';
 import { kidHead, planMerge, applyMerge, findStrays, moveStrays, kidData, myStopsOn, copyToMine, addBees } from './kidsync.js';
 import { initCapsule, hiveView, createView, checkDue, capsuleDays, memHTML, fillMemThumbs, viewCapsule, openedCapsules, anniversaryToday, dismissAnniversary, yearWord } from './capsule.js';
-import { mountShare, destroyShare, fxPhoto } from './share.js?v=0.94.2';
-import { collectPick, dayCounts, vlogAdd, TXT as PKT } from './pick.js?v=0.94.2'; // v0.48.0 發朋友圈
+import { mountShare, destroyShare, fxPhoto } from './share.js?v=0.95.0';
+import { collectPick, dayCounts, vlogAdd, TXT as PKT } from './pick.js?v=0.95.0'; // v0.48.0 發朋友圈
 import { applySkin, mountSkinSettings } from './skin.js?v=0.50.0'; // v0.50.0 背景與質感
 applySkin();
 
@@ -548,15 +548,12 @@ function afterCheckin(c) {
 function footSeg(sub) {
   setSetting('footSub', sub);
   const h = view.querySelector('h1.h1'); if (h) h.textContent = '我的足跡';
-  const seg = `<div class="ft-seg" role="tablist"><a href="#all" class="${sub === 'all' ? 'on' : ''}">全部</a><a href="#trips" class="${sub === 'trips' ? 'on' : ''}">旅行</a><a href="#daily" class="${sub === 'daily' ? 'on' : ''}">日常</a></div>`;
-  const hd = view.querySelector('.row.between');
-  if (hd) hd.insertAdjacentHTML('afterend', seg); else view.insertAdjacentHTML('afterbegin', seg);
 }
 // 「全部」：一條時間軸，日常一天一張卡、旅行一張封面大卡；旅行那幾天的日常收在旅行裡
 async function allView() {
   const trips = (await store.listTrips()).filter(t => !isDaily(t) && !dailyId_(t.id));
   const tinfo = [];
-  // v0.94.2 月曆縮圖：每一天挑一張（標星的優先）＋那天幾張
+  // v0.95.0 月曆縮圖：每一天挑一張（標星的優先）＋那天幾張
   const dayPh = {}, addDp = (ts, m) => { const k = dayKey(ts), o = dayPh[k] || (dayPh[k] = { m: null, n: 0 }); o.n++; if (!o.m || (m.star && !o.m.star)) o.m = m; };
   for (const t of trips) {
     const cs = (await store.listCheckins(t.id)).filter(isAdult); if (!cs.length) continue;
@@ -569,7 +566,7 @@ async function allView() {
   const inTrip = ts => tinfo.some(x => ts >= x.from && ts <= x.to);
   let dcs = [];
   for (const t of (await store.listTrips()).filter(isDaily)) dcs = dcs.concat(await store.listCheckins(t.id));
-  dcs = dcs.filter(c => isAdult(c) && !routineOf(c) && !inTrip(c.ts)).sort((a, b) => a.ts - b.ts);
+  dcs = dcs.filter(c => isAdult(c) && !inTrip(c.ts)).sort((a, b) => a.ts - b.ts); // v0.95.0 全部：例行也放進來
   const vis = {}, auds = {}, allAud = [];
   for (const c of dcs) { const ms = await store.listMedia(c.id); vis[c.id] = ms.filter(m => m.kind !== 'audio' && (m.thumb || m.kind === 'photo') && m.by !== 'kid'); auds[c.id] = ms.filter(m => m.kind === 'audio' && m.by !== 'kid'); allAud.push(...auds[c.id]); }
   dcs.forEach(c => vis[c.id].forEach(m => addDp(c.ts, m)));
@@ -593,7 +590,7 @@ async function allView() {
     const ph = d.cs.flatMap(c => vis[c.id]).slice(0, 3);
     return `<div class="tl-row" data-dk="${d.k}" data-q="${esc(norm(d.cs.map(c => c.placeName + ' ' + (c.note || '')).join(' ')))}"><div class="tl-date"><b>${new Date(d.ts).getDate()}</b><span>${wk(d.ts)}</span></div><div class="tl-daycard ft-day">
       ${ph.length ? `<div class="ft-ph n${ph.length}">${ph.map(m => `<a href="#c/${d.cs.find(c => vis[c.id].includes(m)).id}"><img src="${ou(m.thumb || m.blob)}" alt="" loading="lazy"${fpos(m)}>${vb(m)}</a>`).join('')}</div>` : ''}
-      <div class="dtl">${d.cs.map(c => `<div class="dtl-row"><a class="ft-l" href="#c/${c.id}"><span class="dtl-t">${fmtTime(c.ts)}</span><span class="dtl-n">${esc(cleanName(c.placeName))}</span></a>${auds[c.id].slice(0, 1).map(vchip).join('')}</div>`).join('')}</div></div></div>`;
+      <div class="dtl">${d.cs.map(c => { const rr = routineOf(c); return `<div class="dtl-row"><a class="ft-l" href="#c/${c.id}"><span class="dtl-t">${fmtTime(c.ts)}</span><span class="dtl-n">${esc(cleanName(c.placeName))}</span>${rr ? `<em class="dtl-rt">${rIcon(rr, 'sm')}${esc(rr.name)}</em>` : ''}</a>${auds[c.id].slice(0, 1).map(vchip).join('')}</div>`; }).join('')}</div></div></div>`;
   };
   const md = t => { const d = new Date(t); return `${d.getMonth() + 1}/${d.getDate()}`; };
   // 旅行卡的顏色跟那趟明信片的配色一樣；還沒做明信片＝淺灰
@@ -611,9 +608,10 @@ async function allView() {
       <div class="calgrid c2" id="calgrid"></div>
       <div class="callegend c2"><span><i class="lg2"><i class="cdot"></i></i>日常</span><span><i class="lg2"><i class="chl c0 s e"></i></i>旅行</span>${hasBiz ? '<span><i class="lg2"><i class="chl cb s e"></i></i>出差</span>' : ''}<span><i class="lg2"><i class="chx"></i></i>時光蜂巢</span><span><i class="lg2 ring"></i>今天</span><button class="linkbtn" id="caltoday">回到本月</button></div>
     </section>
+    <div id="rtbarw"></div>
     ${months.length ? `<div id="alist" class="mo-list">${months.map((mo, i) => {
       const nt = mo.items.filter(e => e.kind === 't').length, nd = mo.items.filter(e => e.kind === 'd').length, nc = mo.items.filter(e => e.kind === 'c').length;
-      return moSec('all', mo, i === 0, [nt ? `${nt} 趟旅行` : '', nd ? `${nd} 天日常` : '', nc ? `${nc} 格時光蜂巢` : ''].filter(Boolean).join('・'), mo.items.map(e => e.kind === 't' ? tripCard(e.x) : e.kind === 'c' ? entryHTML({ kind: 'cap', ts: e.ts, c: e.c }) : dayCard(e.d)).join(''));
+      return moSec('all', mo, i === 0, [nt ? `${nt} 趟旅行` : '', nd ? `${nd} 天有紀錄` : '', nc ? `${nc} 格時光蜂巢` : ''].filter(Boolean).join('・'), mo.items.map(e => e.kind === 't' ? tripCard(e.x) : e.kind === 'c' ? entryHTML({ kind: 'cap', ts: e.ts, c: e.c }) : dayCard(e.d)).join(''));
     }).join('')}</div>` : '<p class="empty">還沒有足跡。到「打卡」碰一下吊飾，第一朵花就會開在這裡。</p>'}`;
   if ($('#alist')) { bindMonths($('#alist')); bindVchips($('#alist'), allAud); fillMemThumbs(view, capsOpened); view.querySelectorAll('.tl-capcard [data-cap]').forEach(b => b.onclick = () => viewCapsule(b.dataset.cap)); }
   // 月曆（和旅行、日常同一個樣子）：點日子＝打開那個月、捲到那一天或那一趟的卡片
@@ -636,6 +634,7 @@ async function allView() {
     }
     $('#calgrid').innerHTML = h;
     $('#calgrid').querySelectorAll('.cd2').forEach(b => b.onclick = () => { if (marks[b.dataset.dk]) { $('#calgrid').querySelectorAll('.cd2.sel').forEach(x => x.classList.remove('sel')); b.classList.add('sel'); } goDay(b.dataset.dk); });
+    fillFoot('all', y, m);
   };
   const goDay = k => {
     const o = marks[k];
@@ -656,7 +655,7 @@ async function allView() {
   // 搜尋：旅行名稱、地名、備註一次找全部（搜尋時月曆先收起，月份全部展開）
   const doSearch = q => {
     q = norm(q.trim());
-    view.querySelector('.calbox').hidden = !!q;
+    view.querySelector('.calbox').hidden = !!q; { const fw = view.querySelector('#rtbarw'); if (fw) fw.hidden = !!q; }
     view.classList.toggle('mo-searching', !!q);
     let any = false;
     view.querySelectorAll('#alist .tl-sec').forEach(sec => {
@@ -738,21 +737,53 @@ function bodySheet(r, cs) {
 // ---------- 例行相簿（v0.32.0）：月曆、比一比、每月成長短片 ----------
 // 例行照片只在這裡出現：不進明信片、旅行短片、孩子頁
 let rtYM = null;
-// v0.37.0 日常月曆下面的例行切換（S3 細線分段）：選中的例行＝dailyRt（null＝一般日常，宣告在 route 旁邊）
-function rtBarHTML(sel, y, m, allCs) {
-  const rs = getRoutines().filter(r => !isPinned(r.id)); if (!rs.length) return '';
-  const cnt = id => allCs.filter(c => { if (c.rt !== id) return false; const d = new Date(c.ts); return d.getFullYear() === y && d.getMonth() === m; }).length;
-  return `<div class="rtbar" role="tablist"><button type="button" data-rtsel="" class="${sel ? '' : 'on'}"><span>🌼 日常</span><small>&nbsp;</small></button>${rs.map(r => `<button type="button" data-rtsel="${r.id}" class="${sel === r.id ? 'on' : ''}"><span>${rIcon(r, 'sm')}${esc(r.name)}</span><small>${cnt(r.id)} 次</small></button>`).join('')}</div>`;
+// v0.95.0 足跡合併成一頁：月曆下面一排切換「全部｜旅行｜日常｜例行…」，每一頁都一樣；切換時月份不變
+// 全部＝日常＋例行＋旅行；旅行＝只看旅行；日常＝一般日常（不含例行）；例行（沒釘到底部的）各一格
+const footOf = (sel, c) => sel === 'all' ? true : sel === 'trips' ? !isDailyC(c) : sel === 'daily' ? isDailyC(c) && !routineOf(c) : c.rt === sel;
+const inYM = (t, y, m) => { const d = new Date(t); return d.getFullYear() === y && d.getMonth() === m; };
+function footBarHTML(sel, y, m, allCs) {
+  const n = f => allCs.filter(c => inYM(c.ts, y, m) && f(c)).length;
+  const chip = (id, label, cnt) => `<button type="button" data-fs="${id}" class="${sel === id ? 'on' : ''}"><span>${label}</span><small>${cnt} 次</small></button>`;
+  const rs = getRoutines().filter(r => !isPinned(r.id));
+  return `<div class="rtbar" role="tablist">${chip('all', '✨ 全部', n(() => true))}${chip('trips', '🧳 旅行', n(c => footOf('trips', c)))}${chip('daily', '🌼 日常', n(c => footOf('daily', c)))}${rs.map(r => chip(r.id, rIcon(r, 'sm') + esc(r.name), n(c => c.rt === r.id))).join('')}</div>`;
 }
-function bindRtBar(y, m) {
+function bindFootBar(sel, y, m) {
   const bar = view.querySelector('.rtbar'); if (!bar) return;
   const on = bar.querySelector('.on'); if (on && on.offsetLeft + on.offsetWidth > bar.clientWidth) bar.scrollLeft = on.offsetLeft - 20;
-  bar.querySelectorAll('[data-rtsel]').forEach(b => b.onclick = () => {
-    const id = b.dataset.rtsel || null; if (id === dailyRt) return;
-    dailyRt = id;
-    if (id) rtYM = { id, y, m }; else dailyYM = [y, m];
-    rerender();
+  bar.querySelectorAll('[data-fs]').forEach(b => b.onclick = () => {
+    const s = b.dataset.fs; if (s === sel) return;
+    allYM = [y, m]; calYM = [y, m]; dailyYM = [y, m];
+    if (s === 'all' || s === 'trips') { dailyRt = null; location.hash = s; return; }
+    if (s === 'daily') dailyRt = null; else { dailyRt = s; rtYM = { id: s, y, m }; }
+    if (location.hash === '#daily') rerender(); else location.hash = 'daily';
   });
+}
+// 本月數字：全部／日常＝打卡幾次、拍了幾張、連續幾週；旅行＝幾趟、幾站、幾張
+async function footPanelHTML(sel, y, m, allCs) {
+  const scope = allCs.filter(c => footOf(sel, c)), mo = scope.filter(c => inYM(c.ts, y, m));
+  let np = 0; for (const c of mo) for (const x of await store.listMedia(c.id)) if (x.kind === 'photo' && x.by !== 'kid') np++;
+  const wk = t => Math.floor((t - new Date(2020, 0, 6).getTime()) / (7 * 864e5)), ws = new Set(scope.map(c => wk(c.ts)));
+  let streak = 0, w = wk(Date.now()); if (!ws.has(w)) w--;
+  while (ws.has(w)) { streak++; w--; }
+  const nums = sel === 'trips' ? [[new Set(mo.map(c => c.tripId)).size, '幾趟旅行'], [mo.length, '去了幾站'], [np, '拍了幾張']] : [[mo.length, '打卡幾次'], [np, '拍了幾張'], [streak, '連續幾週']];
+  return `<div class="rt-nums">${nums.map(([v, l]) => `<div><b>${v}</b>${l}</div>`).join('')}</div>${sel === 'trips' ? '' : '<div class="rt-acts"><button class="btn main" id="fvid">🎬 做紀錄短片</button></div>'}`;
+}
+let footSeq = 0;
+async function fillFoot(sel, y, m) {
+  const w = view.querySelector('#rtbarw'); if (!w) return;
+  const my = ++footSeq, allCs = await rtAll();
+  const html = footBarHTML(sel, y, m, allCs) + await footPanelHTML(sel, y, m, allCs);
+  if (my !== footSeq || !w.isConnected) return;
+  w.innerHTML = html; bindFootBar(sel, y, m);
+  const bt = w.querySelector('#fvid'); if (bt) bt.onclick = () => footVideo(sel, y, m, allCs);
+}
+// 這個月（這個切換裡）的照片做成短片
+async function footVideo(sel, y, m, allCs) {
+  const mo = allCs.filter(c => footOf(sel, c) && inYM(c.ts, y, m)), ph = [];
+  for (const c of mo) for (const x of await store.listMedia(c.id)) if (x.kind === 'photo' && x.by !== 'kid') ph.push({ id: x.id, blob: x.blob, thumb: x.thumb, star: x.star, focus: x.focus, ts: x.ts || c.ts, cid: c.id });
+  if (!ph.length) { toast(`${m + 1} 月沒有照片`); return; }
+  ph.sort((a, b) => a.ts - b.ts);
+  growthSheet({ name: sel === 'daily' ? '日常' : '足跡', e: sel === 'daily' ? '🌼' : '✨', cnt: '打卡幾次', key: 'range-' + sel }, mo, ph, y, m, null, true);
 }
 async function rtAlbum(id, embed = false) {
   const r = getRoutines().find(x => x.id === id);
@@ -802,7 +833,7 @@ async function rtAlbum(id, embed = false) {
     }
   }
   // 時間軸（和日常一樣）：新的在上面
-  // v0.94.2 例行的時間軸：一天一張卡，上面大照片（和日常一樣），下面是那天每次的時間、地點、備註
+  // v0.95.0 例行的時間軸：一天一張卡，上面大照片（和日常一樣），下面是那天每次的時間、地點、備註
   const dayGroups = (() => { const mp = new Map(); moCs.forEach(c => { const k = dayKey(c.ts); if (!mp.has(k)) mp.set(k, []); mp.get(k).push(c); }); return [...mp.values()]; })();
   const tlRow = items => {
     const d = new Date(items[0].ts), ps = items.flatMap(c => ph.filter(x => x.cid === c.id)), n = ps.length, strip = n >= 4;
@@ -821,7 +852,7 @@ async function rtAlbum(id, embed = false) {
       <div class="calgrid c2">${cal}</div>
       <div class="callegend c2"><span><i class="rt-lgo"></i>有去沒拍</span></div>
     </section>
-    ${embed ? rtBarHTML(id, y, m, allRt) : ''}
+    ${embed ? footBarHTML(id, y, m, allRt) : ''}
     <div class="rt-nums"><div><b>${moCs.length}</b>去了幾次</div><div><b>${moPh.length}</b>拍了幾張</div><div><b>${streak}</b>連續幾週</div></div>
     ${bodyCard}
     <div class="rt-acts"><button class="btn main" id="rtvid" ${ph.length ? '' : 'disabled'}>🎬 做紀錄短片</button>${rBody(r) ? '<button class="btn" id="rtbody">＋ 記數據</button>' : ''}${embed ? `<button class="btn" id="rtpin" aria-label="釘到底部">${rBody(r) ? '📌' : '📌 釘到底部'}</button>` : ''}</div>
@@ -829,7 +860,7 @@ async function rtAlbum(id, embed = false) {
     ${ph.length >= 2 ? `<h2 class="h2">比一比</h2>
     <div class="rt-cmp"><button data-cmp="a"><img src="${ou(A.thumb || A.blob)}" alt=""${fpos(A)}><span>${fmtDate(A.ts).replace(/ 週.$/, '')}${A === ph[0] ? '・第一張' : ''}</span></button><button data-cmp="b"><img src="${ou(B.thumb || B.blob)}" alt=""${fpos(B)}><span>${fmtDate(B.ts).replace(/ 週.$/, '')}${B === ph[ph.length - 1] ? '・最新' : ''}</span></button></div>
     <p class="muted sm">點任一張可以換成別天的照片。</p>` : ''}
-    <div class="rt-lock">🔒 ${esc(r.name)}的照片只存在這支手機，只出現在這一頁：不會放進明信片、旅行短片和孩子頁，也不會傳給別人。</div>
+    <div class="rt-lock">🔒 ${esc(r.name)}的照片只存在這支手機，只出現在足跡裡：不會放進明信片、旅行短片和孩子頁，也不會傳給別人。</div>
     </div>`;
   view.querySelectorAll('[data-rmv]').forEach(bt => bt.onclick = () => { let yy = y, mm = m + +bt.dataset.rmv; if (mm < 0) { mm = 11; yy--; } if (mm > 11) { mm = 0; yy++; } rtYM = { id, y: yy, m: mm }; rerender(); });
   let sx = null; const cb = view.querySelector('.calbox');
@@ -855,7 +886,7 @@ async function rtAlbum(id, embed = false) {
     sb.querySelectorAll('[data-pk]').forEach(k => k.onclick = async () => { rtAlbum.cmp[side] = k.dataset.pk; await closeSheet(); rerender(); });
   });
   $('#rtvid').onclick = () => growthSheet(r, cs, ph, y, m, prev);
-  if (embed) bindRtBar(y, m);
+  if (embed) bindFootBar(id, y, m);
   view.querySelectorAll('[data-bk]').forEach(b => b.onclick = () => { rtAlbum.bk = b.dataset.bk; rerender(); });
   view.querySelectorAll('[data-brg]').forEach(b => b.onclick = () => { rtAlbum.brg = b.dataset.brg; rerender(); });
   if ($('#rtbody')) $('#rtbody').onclick = () => bodySheet(r, cs);
@@ -882,7 +913,7 @@ async function playPreview(kind) {
 }
 const preparePreviews = () => { ['power', 'bright', 'gentle'].forEach(async k => { if (!preBufs[k]) { try { preBufs[k] = await renderMusic(k, 8); } catch (e) {} } }); };
 // 日期範圍寫法：同月「11 月 5 日 – 30 日」、跨月「11 月 25 日 – 12 月 3 日」、跨年才寫年
-// v0.94.2 片頭日期：2026.12.06 – 2026.12.17（同一天只寫一天）
+// v0.95.0 片頭日期：2026.12.06 – 2026.12.17（同一天只寫一天）
 function dotRange(t0, t1) { const f = t => { const d = new Date(t); return `${d.getFullYear()}.${String(d.getMonth() + 1).padStart(2, '0')}.${String(d.getDate()).padStart(2, '0')}`; }, A = f(t0), B = f(t1); return A === B ? A : `${A} – ${B}`; }
 function fmtRange(t0, t1) {
   const a = new Date(t0), b = new Date(t1), y = a.getFullYear() !== b.getFullYear() || a.getFullYear() !== new Date().getFullYear();
@@ -921,7 +952,7 @@ function kidBuddies(cs, t0, t1) {
 function growthSheet(r, cs, ph, y, m, prev, full) {
   let N = ph.length; const inMo = x => { const d = new Date(x.ts); return d.getFullYear() === y && d.getMonth() === m; };
   let a = ph.findIndex(inMo), b = N - 1 - ph.slice().reverse().findIndex(inMo), mode = 'month';
-  const ex = new Set(); // v0.94.2 點掉不想放的照片
+  const ex = new Set(); // v0.95.0 點掉不想放的照片
   let introT1 = '', introT2 = '', outroM = 'def', outroT = '', showDate = true;
   const kept = () => ph.slice(a, b + 1).filter(x => !ex.has(x));
   // 超過上限時：影片一定留著，其餘照片平均挑；每張照片 per 秒、每支影片用你選的長度
@@ -1034,7 +1065,7 @@ function growthSheet(r, cs, ph, y, m, prev, full) {
     let sx = null; ov.addEventListener('touchstart', e => { sx = e.touches[0].clientX; }, { passive: true });
     ov.addEventListener('touchend', e => { if (sx == null) return; const dx = e.changedTouches[0].clientX - sx; sx = null; if (Math.abs(dx) > 60) { vm += dx < 0 ? 1 : -1; if (vm < 0) { vm = 11; vy--; } if (vm > 11) { vm = 0; vy++; } draw(); } });
   };
-  // v0.94.2 我的短片：整個月／最近一週／選日期＝把足跡裡那段時間的照片「加進來」；再按一次就整批拿掉；會超過 30 張就跳出勾選畫面
+  // v0.95.0 我的短片：整個月／最近一週／選日期＝把足跡裡那段時間的照片「加進來」；再按一次就整批拿掉；會超過 30 張就跳出勾選畫面
   const isoD = t => { const d = new Date(t); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
   const tileHTML = (x, i) => `<i data-gi="${i}"${x.kind === 'video' ? ' class="vid"' : ''} style="background-image:url(${ou(x.thumb || x.blob)})"><em>${x.kind === 'video' ? '▶ ' + x.len + ' 秒' : md(x.ts)}</em></i>`;
   const redrawFilm = () => { N = ph.length; film.style.width = `${N * 25}%`; film.querySelectorAll('i[data-gi]').forEach(el => el.remove()); hdl.insertAdjacentHTML('beforebegin', ph.map(tileHTML).join('')); a = 0; b = N - 1; upd(true); };
@@ -1094,7 +1125,7 @@ function growthSheet(r, cs, ph, y, m, prev, full) {
   const idxAt = cx => { const rc = film.getBoundingClientRect(); return Math.max(0, Math.min(N - 1, Math.floor((cx - rc.left) / rc.width * N))); };
   const edgeAt = cx => { const rc = film.getBoundingClientRect(), w = rc.width / N, xa = rc.left + a * w, xb = rc.left + (b + 1) * w; return Math.abs(cx - xa) < 28 ? 'a' : Math.abs(cx - xb) < 28 ? 'b' : null; };
   let drag = null, sx0 = 0, sl0 = 0;
-  // v0.94.2 影片片段：點照片條上的影片，選從哪裡開始、取幾秒（2～6）、原聲音量
+  // v0.95.0 影片片段：點照片條上的影片，選從哪裡開始、取幾秒（2～6）、原聲音量
   const fmtT = s => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
   const openClip = (i, after) => {
     const x = ph[i], dur = Math.max(2, x.dur || 4); delete x.fresh; let st = x.start, ln = x.len, vol = x.vol, tm = 0;
@@ -1188,7 +1219,7 @@ function growthSheet(r, cs, ph, y, m, prev, full) {
   // 影片長度拉桿：值＝每張秒數；拉到哪，照片平均分配
   $('#gper').oninput = e => { perU = Math.round(parseFloat(e.target.value) * 10) / 10; if (Math.abs(perU - (PER[mus] || 1.5)) < 0.05) perU = null; setSetting('rtPer-' + mkey, perU ? String(perU) : ''); upd(); };
   $('#greset').onclick = () => { perU = null; setSetting('rtPer-' + mkey, ''); upd(); };
-  { // v0.94.2 剛加進來的影片：自動一支一支打開「取哪一段」，選完才回到其他設定
+  { // v0.95.0 剛加進來的影片：自動一支一支打開「取哪一段」，選完才回到其他設定
     const fq = ph.map((x, i) => x.kind === 'video' && x.fresh ? i : -1).filter(i => i >= 0);
     const nxt = () => { if (!fq.length) return; try { openClip(fq.shift(), () => setTimeout(nxt, 150)); } catch (e) { console.error(e); toast('點影片的格子，可以選要哪一段'); } };
     if (fq.length) setTimeout(nxt, 600);
@@ -1196,7 +1227,7 @@ function growthSheet(r, cs, ph, y, m, prev, full) {
   $('#ggo').onclick = async () => {
     stopPreview();
     const bt = $('#ggo'); bt.disabled = true;
-    // v0.94.2 製作中：畫面中間顯示進度，背後變暗，不會亂跳
+    // v0.95.0 製作中：畫面中間顯示進度，背後變暗，不會亂跳
     const pgo = document.createElement('div'); pgo.className = 'dlg gwov gs-pgo';
     pgo.innerHTML = '<div class="dlg-card gs-pg"><b class="gs-pgt" id="gpgt">製作中</b><div class="gs-pgbar"><i id="gpgb"></i></div><div class="gs-pgn" id="gpgn">0%</div><p>請不要離開畫面、不要切到別的 App</p></div>';
     document.body.appendChild(pgo);
@@ -1220,7 +1251,7 @@ function growthSheet(r, cs, ph, y, m, prev, full) {
       const lsrc = r.key && String(r.key).startsWith('range-') ? String(r.key).slice(6) : r.id ? 'rt' : r.key === 'grow' ? 'kid' : 'daily';
       vlogAdd({ src: lsrc, name: r.name, rtId: r.id || '', from: ph[a].ts, to: ph[b].ts, n: kp.length });
       pgo.remove();
-      // v0.94.2 預覽：彈窗（寬 90%、高 85%），按旁邊／叉叉／關閉都回到「我的短片」設定頁，設定都還在
+      // v0.95.0 預覽：彈窗（寬 90%、高 85%），按旁邊／叉叉／關閉都回到「我的短片」設定頁，設定都還在
       const rv = document.createElement('div'); rv.className = 'dlg gwov gs-rvo';
       rv.innerHTML = `<div class="dlg-card gs-rv"><button type="button" class="ed-x gs-rvx" id="vx2" aria-label="關閉">×</button><h3 class="gs-rvh">做好了</h3><div class="gs-vw"><video src="${u}" controls playsinline autoplay></video><div class="gs-end" hidden><p>做好了，要存起來嗎？</p><button type="button" class="btn main" id="vsv2">${icon('check')}儲存／分享</button><button type="button" class="btn" id="vre">再看一次</button></div></div>
         <p class="vdone-note">${PKT.doneNote}</p>
@@ -1469,7 +1500,7 @@ async function trips() {
       if (!o.ids.includes(n.t.id)) o.ids.push(n.t.id);
     }
   });
-  // v0.94.2 月曆縮圖
+  // v0.95.0 月曆縮圖
   const dayPh = {};
   for (const n of nodes) for (const c of n.cs.filter(isAdult)) for (const m of await store.listMedia(c.id)) {
     if (m.kind === 'audio' || m.by === 'kid' || !(m.thumb || m.kind === 'photo')) continue;
@@ -1502,6 +1533,7 @@ async function trips() {
       <div class="calgrid c2" id="calgrid"></div>
       <div class="callegend c2"><span><i class="lg2"><i class="chl c0 s e"></i></i>旅行</span>${ts.some(t => t.kind === 'biz') ? '<span><i class="lg2"><i class="chl cb s e"></i></i>出差</span>' : ''}<span><i class="lg2"><i class="chx"></i></i>時光蜂巢</span><span><i class="lg2 ring"></i>今天</span><button class="linkbtn" id="caltoday">回到本月</button></div>
     </section>
+    <div id="rtbarw"></div>
     ${entries.length ? `<div class="mo-list">${months.map((mo, i) => { const nt = mo.items.filter(e => e.kind === 'trip').length, nc = mo.items.filter(e => e.kind === 'cap').length; return moSec('trips', mo, i === 0, [nt ? `${nt} 趟旅行` : '', nc ? `${nc} 格時光蜂巢` : ''].filter(Boolean).join('・'), mo.items.map(e => entryHTML(e, curTrip)).join('')); }).join('')}</div>`
       : '<p class="empty">還沒有旅行包。在打卡頁把開關滑到「旅行」就會開始一趟旅行。日常的打卡在「日常」分頁。</p>'}`;
 
@@ -1523,6 +1555,7 @@ async function trips() {
     }
     $('#calgrid').innerHTML = h;
     $('#calgrid').querySelectorAll('.cd2').forEach(b => b.onclick = () => { if (marks[b.dataset.dk]) { $('#calgrid').querySelectorAll('.cd2.sel').forEach(x => x.classList.remove('sel')); b.classList.add('sel'); } goDay(b.dataset.dk); });
+    fillFoot('trips', y, m);
   };
   const move = k => { let [y, m] = calYM; m += k; if (m < 0) { m = 11; y--; } if (m > 11) { m = 0; y++; } calYM = [y, m]; drawCal(); };
   view.querySelectorAll('[data-mv]').forEach(b => b.onclick = () => move(+b.dataset.mv));
@@ -1575,7 +1608,7 @@ async function trips() {
   nodes.forEach(n => { qOf[n.t.id] = norm(n.t.name + ' ' + n.cs.map(c => c.placeName).join(' ')); });
   const doSearch = q => {
     q = norm(q.trim());
-    view.querySelector('.calbox').hidden = !!q;
+    view.querySelector('.calbox').hidden = !!q; { const fw = view.querySelector('#rtbarw'); if (fw) fw.hidden = !!q; }
     view.classList.toggle('mo-searching', !!q);
     let any = false;
     view.querySelectorAll('.tl-sec').forEach(sec => {
@@ -1727,7 +1760,7 @@ async function dailyView() {
     }
     $('#calgrid').innerHTML = h;
     $('#calgrid').querySelectorAll('.cd2').forEach(b => b.onclick = () => openDay(b.dataset.dk));
-    $('#rtbarw').innerHTML = rtBarHTML(null, y, m, allRt); bindRtBar(y, m);
+    fillFoot('daily', y, m);
   };
   // 點月曆：打開那個月，捲到那天的卡片（和旅行包、孩子一樣）
   const openDay = k => {
@@ -1759,7 +1792,7 @@ async function dailyView() {
   $('#dqx').onclick = () => { $('#dq').value = ''; doSearch(''); $('#srchbar').hidden = true; };
 }
 
-// v0.94.2 旅行日期：多天顯示「17 ｜ 20」，跨月在下面加月份
+// v0.95.0 旅行日期：多天顯示「17 ｜ 20」，跨月在下面加月份
 const tripDateHTML = (a, b) => {
   const d0 = new Date(a), d1 = new Date(b);
   if (dayKey(a) === dayKey(b)) return `<div class="tl-date"><b>${d0.getDate()}</b><span>週${'日一二三四五六'[d0.getDay()]}</span></div>`;
@@ -3072,7 +3105,7 @@ async function checkin(id) {
     c.rt = 'none'; await store.saveCheckin(c); toast(inDaily ? '這次改回日常' : '這次不算例行'); rerender();
   });
   if ($('#cshare')) $('#cshare').onclick = () => openShareFor('c', id);
-  // v0.94.2 網頁不能直接寫進相簿：跳出 iPhone 的分享選單，選「儲存影像」就進相簿
+  // v0.95.0 網頁不能直接寫進相簿：跳出 iPhone 的分享選單，選「儲存影像」就進相簿
   if ($('#csave')) $('#csave').onclick = async () => {
     const L = vis.filter(x => x.blob && x.kind !== 'audio');
     const files = L.map((x, i) => { const ty = x.blob.type || (x.kind === 'video' ? 'video/mp4' : 'image/jpeg'), ext = ty.includes('png') ? 'png' : ty.includes('video') ? (ty.includes('quicktime') ? 'mov' : 'mp4') : ty.includes('heic') ? 'heic' : 'jpg'; return new File([x.blob], `蜂采-${c.ts}-${i + 1}.${ext}`, { type: ty }); });
@@ -3277,7 +3310,7 @@ async function shareView() {
   view.innerHTML = `<h1 class="h1 shr-h1">發朋友圈</h1><div id="shr"></div>`;
   mountShare($('#shr'), { go: h => { location.hash = h; }, rangeVideo: s => rangeVideo(s), albumVideo: (f, o) => albumVideo(f, o) });
 }
-// v0.94.2 發朋友圈「做短片」：日常、小孩、例行選好哪幾天後，用現有的紀錄短片面板（範圍、音樂、長度）
+// v0.95.0 發朋友圈「做短片」：日常、小孩、例行選好哪幾天後，用現有的紀錄短片面板（範圍、音樂、長度）
 // 手機相簿：選幾張照片，照拍攝時間排好，進同一個短片面板
 const isVidFile = f => /^video\//.test(f.type || '') || /\.(mp4|mov|m4v|webm)$/i.test(f.name || '');
 async function albumVideo(files, opt) {
