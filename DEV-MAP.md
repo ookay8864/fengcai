@@ -209,3 +209,8 @@ Playwright chromium，390×844，`python3 -m http.server` 開資料夾；種資�
 - adult.js：新增 `openShareList(photos, place, ts)`（openShareFor 改用它）、`shareTop(ms)`；rtAlbum 的 `#rtvid` 改成開發朋友圈；trips() 加 `#tnums`（drawCal 內算趟／張／站，dayPh 新增 `.p` 照片數）、`#tvid`、`#tpin`；`tabH()` 把底部分頁高度寫進 `--tabh`。
 - share.js：草稿過期 2 小時（`m.saved`）；draftLoad 結尾 `dDirty = 有新加照片` ，單純恢復不更新時間。
 - app.css 末尾：`#view .shr:not(.vmode) > .shr-ed{bottom:var(--tabh)}`。
+
+## v0.100.0
+- adult.js：trips() 右上角 `#tunpin`（tripsPinned 時才有），handler 拿掉 'trips' tab 並清 `tripsHide`。
+- share.js drawWorks：`allBtn` 移到第一個 `.wk-mh`（月份標題列）；跨月時標題是 `data-wk="mpick"` 按鈕，`wkMp/wkMpY` 狀態畫 `.wk-mpv` 選年月面板；`mpy/mpm/mpx` 在 wkEl click handler 處理，`mpm` 跳到 `.wk-mh[data-mk]`。
+- app.css 末尾：`.wk-mh`、`.wk-mopick`、`.wk-mpv/.wk-mpc/.wk-mpy/.wk-mpg`。

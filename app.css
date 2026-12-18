@@ -2558,3 +2558,18 @@ html:has(body.adult){overflow-x:hidden;max-width:100%}
 /* v0.99.0 發朋友圈編輯畫面停在底部分頁上方（頁面版；彈出視窗版不變） */
 #view .shr:not(.vmode) > .shr-ed{bottom:var(--tabh,0px);padding-bottom:10px}
 #view .shr:not(.vmode) > .shr-ed .shr-foot{bottom:0}
+
+/* v0.100.0 作品集：全部展開和月份同一行、選年月 */
+.wk-mh{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:10px}
+.wk-mh .wk-mo{margin:0}
+.wk-mh .shr-chip{padding:4px 12px;font-size:13px;flex:none}
+.wk-mopick{border:0;background:none;padding:4px 0;font:inherit;font-size:14px;font-weight:800;color:var(--ink-soft);text-align:left}
+.wk-mpv{position:fixed;inset:0;z-index:60;background:rgba(30,18,4,.55);display:flex;align-items:center;justify-content:center;padding:16px}
+.wk-mpc{width:100%;max-width:340px;background:var(--card,#fff);border-radius:18px;padding:14px;box-shadow:0 10px 30px rgba(40,28,10,.3)}
+.wk-mpy{display:flex;gap:8px;overflow-x:auto;padding-bottom:10px}
+.wk-mpy button{flex:none;border:1px solid var(--line,#eadfc8);background:#fff;border-radius:999px;padding:6px 16px;font:inherit;font-size:14px;font-weight:700}
+.wk-mpy button.on{background:var(--honey,#F7B500);border-color:var(--honey,#F7B500);color:#2b1b0a}
+.wk-mpg{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
+.wk-mpg button{border:1px solid var(--line,#eadfc8);background:#fff;border-radius:12px;padding:9px 0 7px;font:inherit;font-size:14px;font-weight:700;display:flex;flex-direction:column;align-items:center;gap:1px}
+.wk-mpg button small{font-size:11px;color:#B86E00;font-weight:800}
+.wk-mpg button:disabled{opacity:.35}

@@ -1,19 +1,19 @@
-// 蜂采 發朋友圈（share.js，v0.99.0）
+// 蜂采 發朋友圈（share.js，v0.100.0）
 // 選照片 → 選文案類型 → 選配圖樣式（分鏡拼貼／明信片／卡通可愛／九宮格切圖）→ 複製文案並存圖。
 // 圖都在手機上用 canvas 畫，照片不會上傳；文案是內建的句子庫，不連網。
 // 這個檔案獨立：打卡、地圖、孩子頁都不用它。入口在 adult.js（底部分頁、打卡內頁、旅行頁、明信片頁）。
 import { esc, toast, uid } from './ui.js';
-import { mountPicker, collectPick, vlogGet, vlogText, TXT as PKT } from './pick.js?v=0.99.0';
-import { themeLines, THEME_CHIPS } from './lines.js?v=0.99.0';
+import { mountPicker, collectPick, vlogGet, vlogText, TXT as PKT } from './pick.js?v=0.100.0';
+import { themeLines, THEME_CHIPS } from './lines.js?v=0.100.0';
 import { store } from './store.js';
-import { workPut, workGet, workDel, workList, draftPut, draftGet, draftDel } from './works.js?v=0.99.0';
+import { workPut, workGet, workDel, workList, draftPut, draftGet, draftDel } from './works.js?v=0.100.0';
 
 const W = 1080, H = 1440;
 // × 要回到你從哪一頁來的（記著上一個網址）
 let prevHash = null, curHash = location.hash;
 window.addEventListener('hashchange', () => { prevHash = curHash; curHash = location.hash; });
 const MT = { mkImg:'做成圖', mkVid:'做成短片', albN:n=>`手機相簿・${n} 張`, recN:(d,n,p)=>`${d} 天・${n} 張${p?`・${p} 個地點`:''}`, tripNote:'旅行：會做成有地圖的短片', pickNone:'還沒有挑照片', albClear:'清除', src:'照片來源', album:'手機相簿', mapHi:'✨ 旅行有打卡，才做得出「地圖短片」', mapLo:'手機相簿的照片會做成照片加音樂的短片', albumRe:'相簿的照片要重新選。', img: '做圖', vid: '挑照片', fromRec: '從記錄', pickTitle: '從記錄挑', use: '用這些照片', vTrip: '做這趟的短片', vRange: '做短片', vRangeNote: '選好日子後，下一步可以挑範圍、音樂和長度。', none: '這段時間沒有照片', added: n => `加入 ${n} 張` }; // 新增畫面的字集中在這裡，之後做英文版換這張表
-const STYLES = [['collage', '分鏡拼貼'], ['postcard', '明信片'], ['shape', '造型卡'], ['grid', '九宮格']]; // v0.99.0 卡通可愛併進造型卡（內部仍叫 cartoon，舊作品照樣能開）
+const STYLES = [['collage', '分鏡拼貼'], ['postcard', '明信片'], ['shape', '造型卡'], ['grid', '九宮格']]; // v0.100.0 卡通可愛併進造型卡（內部仍叫 cartoon，舊作品照樣能開）
 const STYLE_NAME = { collage: '分鏡拼貼', postcard: '明信片', shape: '造型卡', cartoon: '造型卡', grid: '九宮格' };
 const TYPES = [['daily', '日常'], ['poem', '詩句'], ['family', '親子'], ['funny', '俏皮']];
 const MAXSEL = 9;
@@ -587,7 +587,7 @@ function finishShape(S, c, box) { // 裁成造型的外形；白底就墊白，�
   return o;
 }
 const shCanvas = () => { const c = newCanvas(W, H), x = c.getContext('2d'); x.textBaseline = 'alphabetic'; return [c, x]; };
-// v0.99.0 造型外框裡放 1～4 張照片：整體還是一個造型，照片在裡面自動排好（strip＝長條，由上往下疊）
+// v0.100.0 造型外框裡放 1～4 張照片：整體還是一個造型，照片在裡面自動排好（strip＝長條，由上往下疊）
 function shPhotos(x, S, imgs, fs, px, py, pw, ph, clipFn, oneShape, strip) {
   const n = Math.max(1, imgs.length), cells = strip ? Array.from({ length: n }, (_, i) => [0, i / n, 1, 1 / n]) : (GRID[Math.min(n, 4)] || GRID[1]);
   const boxes = n === 1 ? [[px, py, pw, ph]] : insetCells(cells, px, py, pw, ph, 10);
@@ -794,7 +794,7 @@ function tileSize(S, img) {
 
 // ---------- 主畫面 ----------
 let cur = null, dChain = Promise.resolve();
-// v0.99.0 給短片用：把一張照片套上「復古膠片」和亮度，回傳新的 JPEG（短片面板每張先處理再錄）
+// v0.100.0 給短片用：把一張照片套上「復古膠片」和亮度，回傳新的 JPEG（短片面板每張先處理再錄）
 export async function fxPhoto(blob, fx, lum, max = 1800) {
   const base = await decode(blob, max); let t = base;
   if (fx && fx !== 'none') t = toonize(base, base.width, base.height, fx, { fx: .5, fy: .5, zm: 1 }, 50);
@@ -1054,7 +1054,7 @@ export function mountShare(root, ctx = {}) {
       const n = Math.min(selItems().length, 6) || 1, key = layOK(S.layout, n) ? S.layout : 'grid';
       box.innerHTML = `<div class="shr-seg one"><button type="button" data-lay="1">換版型　目前：${LAYS.find(l => l[0] === key)[1]} ›</button></div>`; return;
     }
-    if (S.style === 'cartoon' || S.style === 'shape') { // v0.99.0 造型卡：上面是造型框，下面是卡通背景，點哪個就用哪個
+    if (S.style === 'cartoon' || S.style === 'shape') { // v0.100.0 造型卡：上面是造型框，下面是卡通背景，點哪個就用哪個
       const isC = S.style === 'cartoon', seg2 = (k, arr, on) => `<div class="shr-seg g3" role="group">${arr.map(([v, n]) => `<button type="button" class="${on(v) ? 'on' : ''}" data-op="${k}:${v}">${n}</button>`).join('')}</div>`;
       if (isC) { box.innerHTML = `<p class="shr-lab2">造型</p>` + seg2('shp', SHP, () => false) + `<p class="shr-lab2">卡通背景</p>` + seg2('cbg', CBG, v => S.cbg === v); return; }
       box.innerHTML = `<p class="shr-lab2">造型</p>` + seg2('shp', SHP, v => S.shp === v) + `<p class="shr-lab2">卡通背景</p>` + seg2('cbg', CBG, () => false)
@@ -1301,7 +1301,7 @@ export function mountShare(root, ctx = {}) {
   const WKF = [['all', '全部'], ['collage', '拼貼'], ['postcard', '明信片'], ['shape', '造型卡'], ['grid', '九宮格'], ['tripcard', '旅行卡']];
   const WKN = { collage: '分鏡拼貼', postcard: '明信片', cartoon: '卡通可愛', grid: '九宮格', shape: '造型卡', tripcard: '旅行明信片' };
   const WD = '日一二三四五六';
-  let wkF = 'all', wkTab = 'img', wkUrls = [], wkAct = null, wkDel = false, wkShown = [], wkOpen = new Set(), wkMulti = [], wkCur = new Map(), wkNoClick = false;
+  let wkF = 'all', wkTab = 'img', wkUrls = [], wkAct = null, wkDel = false, wkShown = [], wkOpen = new Set(), wkMp = false, wkMpY = 0, wkMulti = [], wkCur = new Map(), wkNoClick = false;
   const edEl = () => $q('.shr'), wkEl = () => $q('#shrwkv');
   async function countWorks() {
     try { const n = (await workList()).length; wkN = n; drawWkBtn(); } catch (e) { /* 沒關係 */ }
@@ -1359,10 +1359,11 @@ export function mountShare(root, ctx = {}) {
       wkEl().innerHTML = h; return;
     }
     const multi = []; months.forEach((days, mk) => days.forEach((ws, dk) => { if (ws.length > 1) multi.push(mk + dk); }));
-    if (multi.length) { const allOpen = multi.every(k => wkOpen.has(k)); h += `<div class="wk-all"><button type="button" class="shr-chip" data-wk="all">${allOpen ? '全部 ▴' : '全部 ▾'}</button></div>`; wkMulti = multi; }
+    let allBtn = ''; if (multi.length) { const allOpen = multi.every(k => wkOpen.has(k)); allBtn = `<button type="button" class="shr-chip" data-wk="all">${allOpen ? '全部 ▴' : '全部 ▾'}</button>`; wkMulti = multi; }
     if (!shown.length) h += `<p class="shr-empty">${list.length ? '這個款式還沒有作品' : '還沒有作品。做好圖、按「複製文案並存圖」，就會自動收進來。'}</p>`;
+    let firstMo = true; const manyMo = months.size > 1;
     months.forEach((days, mk) => {
-      h += `<h3 class="wk-mo">${mk}</h3>`;
+      h += `<div class="wk-mh" data-mk="${esc(mk)}">${manyMo ? `<button type="button" class="wk-mo wk-mopick" data-wk="mpick" aria-label="選年月">${mk} ▾</button>` : `<h3 class="wk-mo">${mk}</h3>`}${firstMo ? allBtn : ''}</div>`; firstMo = false;
       h += '<div class="wk-tl">';
       days.forEach((ws, dk) => {
         const key = mk + dk, dd = new Date(ws[0].created), open = wkOpen.has(key), nn = ws.length;
@@ -1382,6 +1383,12 @@ export function mountShare(root, ctx = {}) {
         + `<div class="wk-stage"><button type="button" class="wk-nav l" data-wk="prev" aria-label="上一件"${ix > 0 ? '' : ' hidden'}>‹</button><img class="wk-vi${r.style === 'shape' && r.white === false ? ' alpha' : ''}" src="${su}" alt="" draggable="false"><button type="button" class="wk-nav r" data-wk="next" aria-label="下一件"${ix >= 0 && ix < n - 1 ? '' : ' hidden'}>›</button></div>`
         + `<p class="wk-meta">${ix >= 0 ? ix + 1 : 1} / ${n || 1}　${esc(WKN[r.style] || '')}　${d.getFullYear()}.${pad2(d.getMonth() + 1)}.${pad2(d.getDate())}</p>`
         + `<div class="wk-btns"><button type="button" class="btn wk-del${wkDel ? ' sure' : ''}" data-wk="del">${wkDel ? '再按一次刪除' : '刪除'}</button><button type="button" class="btn" data-wk="dl">再下載</button><button type="button" class="btn main" data-wk="edit">再編輯</button></div></div></div>`;
+    }
+    if (wkMp && manyMo) { // v0.100.0 選年月：有作品的月份才能點，點了就跳到那個月
+      const cnt = {}; months.forEach((days, mk) => { let n = 0; days.forEach(ws => { n += ws.length; }); cnt[mk] = n; });
+      const yrs = [...new Set([...months.keys()].map(k => +k.split(' ')[0]))];
+      if (!yrs.includes(wkMpY)) wkMpY = yrs[0];
+      h += `<div class="wk-mpv" data-wk="mpx"><div class="wk-mpc"><div class="wk-mpy">${yrs.map(y => `<button type="button" class="${y === wkMpY ? 'on' : ''}" data-wk="mpy" data-y="${y}">${y}</button>`).join('')}</div><div class="wk-mpg">${Array.from({ length: 12 }, (_, i) => { const k = `${wkMpY} 年 ${i + 1} 月`, n = cnt[k]; return n ? `<button type="button" data-wk="mpm" data-mk="${esc(k)}">${i + 1} 月<small>${n}</small></button>` : `<button type="button" disabled>${i + 1} 月</button>`; }).join('')}</div></div></div>`;
     }
     wkEl().innerHTML = h;
   }
@@ -1426,6 +1433,14 @@ export function mountShare(root, ctx = {}) {
     const wd = t.closest('[data-wday]');
     if (wd) { const k = wd.dataset.wday; if (wkOpen.has(k)) wkOpen.delete(k); else wkOpen.add(k); await drawWorks(); return; }
     if (t.closest('[data-wk="all"]')) { if (wkMulti.every(k => wkOpen.has(k))) wkMulti.forEach(k => wkOpen.delete(k)); else wkMulti.forEach(k => wkOpen.add(k)); await drawWorks(); return; }
+    { const mp = t.closest('[data-wk^="mp"]');
+      if (mp) {
+        const mk = mp.dataset.wk;
+        if (mk === 'mpick') { wkMp = true; const f = wkEl().querySelector('.wk-mh'); wkMpY = +(mp.closest('.wk-mh')?.dataset.mk || '').split(' ')[0] || wkMpY; await drawWorks(); return; }
+        if (mk === 'mpy') { wkMpY = +mp.dataset.y; await drawWorks(); return; }
+        if (mk === 'mpm') { wkMp = false; const key = mp.dataset.mk; await drawWorks(); const el = [...wkEl().querySelectorAll('.wk-mh')].find(x => x.dataset.mk === key); if (el) el.scrollIntoView({ block: 'start' }); return; }
+        if (mk === 'mpx' && t === mp) { wkMp = false; await drawWorks(); return; }
+      } }
     const c = t.closest('[data-wid]');
     if (c && String(c.dataset.wid).startsWith('pc:')) { goTo('card/' + c.dataset.wid.slice(3)); return; }
     if (c) {
@@ -1555,7 +1570,7 @@ export function mountShare(root, ctx = {}) {
 
   tx.value = newLine(); capSync(false); $q('#shrcapon').checked = true; refreshAll(); showEmpty(); schedule(10);
 
-  // ----- 草稿：離開再回來會恢復（只存一份，兩小時內有編輯過就保留，單純打開看不算（v0.99.0））-----
+  // ----- 草稿：離開再回來會恢復（只存一份，兩小時內有編輯過就保留，單純打開看不算（v0.100.0））-----
   const DKEYS = ['type', 'style', 'cut', 'fit', 'zoom', 'cx', 'cy', 'place', 'cap', 'ts', 'layout', 'fx', 'fxs', 'lum', 'capIn', 'capOn', 'txOn', 'txCp', 'nocap', 'fxUser', 'white', 'pcs', 'cbg', 'shp', 'wo', 'cutc', 'cgs', 'cgr', 'cgx', 'cgy', 'dateOn', 'workId', 'workAt'];
   const draftNote = $q('#shrdraft');
   function draftClear() { clearTimeout(dTmr); dSig = ''; dDirty = false; if (draftNote) draftNote.hidden = true; dChain = dChain.then(() => draftDel()).catch(() => {}); }
@@ -1592,7 +1607,7 @@ export function mountShare(root, ctx = {}) {
 
   draftLoad();
 
-  // ----- v0.99.0 做圖／做短片、從記錄挑（來源與範圍的畫面在 pick.js）-----
+  // ----- v0.100.0 做圖／做短片、從記錄挑（來源與範圍的畫面在 pick.js）-----
   let pkImg = null, pkVid = null, pkVidSel = null;
   const goTo = h => { if (ctx.go) ctx.go(h); else location.hash = h; };
   const vidMemo = s => { try { sessionStorage.setItem('fc-sharevid', JSON.stringify({ ...s, at: Date.now() })); } catch (e) { /* 沒關係 */ } };
