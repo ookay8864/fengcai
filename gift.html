@@ -86,6 +86,7 @@ h1{font-size:20px;margin:0 0 4px;font-weight:800}
       $('t').textContent = data.to ? '給 ' + data.to + ' 的小禮物' : '有人送你一份小禮物';
       $('from').textContent = data.from ? '來自 ' + data.from : '';
       $('hint').textContent = '輕輕點一下，打開看看'; $('hint').style.display = '';
+      if (pv) setTimeout(function () { $('box').click(); }, 250); // 預覽：自動拆開、直接有音樂
     }
     $('hint').textContent = '正在準備禮物…';
     if (pv) { $('foot').style.display = 'none'; window.addEventListener('message', function (e) { if (e.origin !== location.origin || !e.data || !e.data.fcGift) return; ready(e.data.fcGift); }); }
@@ -97,13 +98,16 @@ h1{font-size:20px;margin:0 0 4px;font-weight:800}
       if (!data || !data.music || startedM) return; startedM = true;
       try {
         var AC = window.AudioContext || window.webkitAudioContext; if (!AC) return;
+        try { if (navigator.audioSession) navigator.audioSession.type = 'playback'; } catch (e1) { /* 沒關係 */ }
+        try { var sil = new Audio('data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YQAAAAA='); sil.play().catch(function () {}); } catch (e2) { /* 讓靜音鍵不擋聲音 */ }
         ac = new AC(); ac.resume(); $('snd').hidden = false;
         import('./music.js').then(function (m) { return m.renderMusic(data.music, 80); }).then(function (buf) {
           if (!ac) return; var src = ac.createBufferSource(); src.buffer = buf; gain = ac.createGain(); gain.gain.value = muted ? 0 : 1; src.connect(gain); gain.connect(ac.destination); src.start();
         }).catch(function () { $('snd').hidden = true; });
       } catch (e) { /* 沒有聲音也沒關係 */ }
     }
-    $('snd').onclick = function () { muted = !muted; $('snd').textContent = muted ? '🔇' : '🔊'; if (gain) gain.gain.value = muted ? 0 : 1; };
+    function wake() { if (ac && ac.state !== 'running') { try { ac.resume(); } catch (e) { /* 沒關係 */ } } }
+    $('snd').onclick = function () { if (ac && ac.state !== 'running' && !muted) { wake(); return; } muted = !muted; $('snd').textContent = muted ? '🔇' : '🔊'; if (gain) gain.gain.value = muted ? 0 : 1; };
     var N = 0, dots = $('dots');
     function draw(dir) {
       var stg = $('stg'), sl = mk('div', 'sl' + (dir < 0 ? ' back' : '')), i;
@@ -126,7 +130,7 @@ h1{font-size:20px;margin:0 0 4px;font-weight:800}
       var stg = $('stg'); N = data.photos.length + 1; dots.textContent = '';
       for (var i = 0; i < N; i++) dots.appendChild(document.createElement('i'));
       var l = mk('button', '', ''), r = mk('button', '', ''); l.id = 'tl'; r.id = 'tr'; l.type = r.type = 'button'; l.setAttribute('aria-label', '上一張'); r.setAttribute('aria-label', '下一張');
-      l.onclick = function () { go(-1); }; r.onclick = function () { go(1); };
+      l.onclick = function () { wake(); go(-1); }; r.onclick = function () { wake(); go(1); };
       stg.appendChild(l); stg.appendChild(r); var tp = mk('p', 'tip', '點右邊翻下一張，點左邊回上一張'); tp.id = 'tip'; stg.appendChild(tp);
       var x0 = null; $('show').addEventListener('touchstart', function (e) { x0 = e.touches[0].clientX; }, { passive: true });
       $('show').addEventListener('touchend', function (e) { if (x0 == null) return; var dx = e.changedTouches[0].clientX - x0; x0 = null; if (Math.abs(dx) > 50) go(dx < 0 ? 1 : -1); }, { passive: true });

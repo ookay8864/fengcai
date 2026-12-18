@@ -246,3 +246,6 @@ Playwright chromium，390×844，`python3 -m http.server` 開資料夾；種資�
 - gift.js（新）：openGiftHub（入口＋做過的禮物，localStorage fc-gifts 只記 id/to/n/at）、openGiftWizard（三步精靈，照片縮到長邊 1280 q.72，超過約 3.4MB 降 1024 q.6，輸出 {v,id,to,from,end,music,at,photos:[{d,t}]}）、openGiftLink（舊的貼連結版）、qrDraw。
 - gift.html：新增 ?g=編號（讀 gifts/編號.json）與 ?pv=1（蜂采預覽，postMessage 傳資料）；照片翻頁、音樂用 music.js 的 renderMusic 在手機合成（點開禮物盒時啟動）；舊的 ?u= 模式不變。
 - share.js：移除 openGift/qrDraw，作品集 🎁 → openGiftHub。adult.js：旅行 ⋯ 與例行 ⋯ 選單加「做成小禮物」。app.css 末尾 .gh-* / .gw-*。
+
+## v0.105.1
+- adult.js：移除旅行／例行 ⋯ 選單的 openGiftHub 入口與 import。gift.html：pv 模式 ready 後自動點開禮物盒；startMusic 前設 navigator.audioSession.type='playback' 並播一段靜音 audio；wake() 在點翻頁或喇叭時 resume AudioContext。gift.js：預覽 iframe allow=autoplay、試聽同樣處理。
