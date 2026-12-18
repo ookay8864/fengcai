@@ -220,3 +220,7 @@ Playwright chromium，390×844，`python3 -m http.server` 開資料夾；種資�
 - qr.js：qrcode-generator 2.0.4 的 ES module（MIT），share.js 的 `qrDraw` 動態載入。
 - share.js：作品檢視 `.wk-gift` 按鈕 → `openGift(w)`（面板 `.gf-ov`，欄位 `#gfu/#gfm/#gff`，`mk()` 組網址、算長度提示、畫 QR；存 QR 走 shareFiles）。
 - app.css 末尾：`.wk-gift`、`.gf-*`。
+
+## v0.102.0
+- adult.js：新增 `moreSheet(rows)`；rtAlbum 的 `#rtmore`、trips() 的 `#tmore` 取代原本的 `.rt-acts` 按鈕列、`#rtunpin`、`#tunpin`；旅行分享抽成 `tripShare`。
+- app.css 末尾：`.topsearch.more`。
