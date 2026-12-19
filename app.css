@@ -2798,3 +2798,31 @@ a.tl-dc-h{display:block;color:inherit;text-decoration:none}
 .dv-sp{width:10px;flex:none}
 .dv-bar{position:fixed;left:0;right:0;z-index:8;display:flex;gap:10px;padding:10px 16px;background:color-mix(in srgb,var(--bg) 94%,transparent);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);border-top:.5px solid rgba(60,40,10,.12)}
 .dv-bar .btn{flex:1;justify-content:center}
+
+/* v0.107.10 這一天：每站最前面一格（例行＝圖示，其他＝黃點），跟「全部」一樣 */
+.dv-hd .dtl-ic{position:static;margin:0;flex:none;width:24px;height:24px;background:none}
+.dv-hd .dv-dot{flex:none;width:24px;height:24px;display:grid;place-items:center}
+.dv-hd .dv-dot::before{content:"";width:10px;height:10px;border-radius:50%;background:var(--glow-core,#F5B83A)}
+
+/* v0.107.10 短片設定頁：跟發朋友圈的「做成短片」同一套版面 */
+.vf .vtop{position:sticky;top:0;z-index:12;height:46px;display:flex;align-items:center;justify-content:space-between;background:var(--bg,#FFF9EC);margin:0 -16px;padding:0 10px;border-bottom:.5px solid rgba(60,40,10,.12)}
+.vf .vtop b{font-size:16px;font-weight:600}
+.vf .vtop .ed-x{display:grid;place-items:center;text-decoration:none}
+.vf-h{margin:14px 0 0}
+.vcard{background:var(--card,#fff);border-radius:var(--radius,16px);box-shadow:var(--shadow);padding:2px 14px;margin:6px 0 10px}
+.vcard .vrow{padding:10px 0;border-top:1px solid #f0e6cf}
+.vcard .vrow:first-child{border-top:0}
+.vcard .vrow .gs-lbl{margin:0 0 6px}
+.vcard .gs-chips{flex-wrap:wrap;margin-bottom:0}
+.vcard .gs-chips button{min-height:36px}
+.vcard #ven{margin-top:10px}
+.vcard #mfile{margin-top:10px}
+.switch small,.vcard .switch small{display:block;font-size:12px;color:var(--muted,#8a7a60);font-weight:400;margin-top:2px}
+.switch.vrow.off{opacity:.5}
+.vcard .switch.vrow{padding:12px 0}
+.gs .switch.vrow.off{padding:6px 2px;margin:4px 0}
+.vf .gs-more{margin:8px 0}
+.vf .gs-more .switch{padding:10px 0}
+.vf .gs-more .lbl{margin:12px 0 6px}
+.vf #vdet.gs-more{padding:0}
+.vf .vdet{margin-top:0}
