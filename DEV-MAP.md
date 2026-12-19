@@ -276,3 +276,6 @@ Playwright chromium，390×844，`python3 -m http.server` 開資料夾；種資�
 ## v0.107.5
 - gift.js drawGiftTab: 月/日時間軸 + .gt-r 橫條；record.gift 新增 end/c1，舊資料第一次讀檔補上
 - works.js giftList 回傳 files；share.js 短片紀錄時間軸；app.css 末尾 .gt-r/.gt-m/.gt-e
+
+## v0.107.6
+- adult.js backupNudge: snackbar→視窗，門檻 30→7 天，snooze key fc-bk-snooze（3 天）
