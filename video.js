@@ -163,7 +163,7 @@ export async function makeVideo(data, opt, ui) {
   const P = palette();
   const ac = opt.ac;
   // 地圖可加可不加；沒有任何定位時自動不放地圖
-  const svg = opt.map !== false ? adultMapSVG(data.cs, opt.style, MW, MH, data.trip.id, { video: true }) : '';
+  const svg = opt.map !== false && data.cs.filter(c => c.lat != null).length >= 2 ? adultMapSVG(data.cs, opt.style, MW, MH, data.trip.id, { video: true }) : '';
   const useMap = !!svg, endMode = opt.end === 'line' || opt.end === 'none' ? opt.end : 'card';
   if (useMap) ui.onStatus('準備地圖…');
   const bgImg = useMap ? await svgToImage(svg, MW, MH, K, s => s.querySelectorAll('.rt,.pick,.bee,.daypill').forEach(e => e.remove())) : null;
@@ -559,7 +559,7 @@ export async function makeVideo(data, opt, ui) {
 // 預估長度（不載入素材，大約值）
 export async function estimate(data, opt) {
   const L = adultLayout(data.cs, opt.style, MW, MH);
-  const useMap = opt.map !== false && L.pts.length > 0, em = opt.end === 'line' || opt.end === 'none' ? opt.end : 'card';
+  const useMap = opt.map !== false && L.pts.length > 1, em = opt.end === 'line' || opt.end === 'none' ? opt.end : 'card';
   let t = V.introSec + (useMap ? V.overviewSec : 0) + (em === 'none' ? 0 : em === 'line' ? V.lineSec || 3.4 : V.outroSec) + (L.days.length > 1 ? L.days.length * (V.daySec || 1.6) : 0), prev = false;
   const all = [...data.cs].sort((a, b) => a.ts - b.ts);
   for (const c of all) {

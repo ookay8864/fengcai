@@ -295,3 +295,6 @@ Playwright chromium，390×844，`python3 -m http.server` 開資料夾；種資�
 ## v0.107.10
 - adult.js: dayView 每站前面 `.dv-dot`／`.dtl-ic`；videoView 版面改成 `.vf`（`.vtop`、`.vcard`、`.gs-more`），移除 `#vstyw`／地圖樣式，`#vest` 改 `#vsub`，`#vback` 在製作中顯示；gs 短片頁加灰色地圖列。
 - app.css 末尾：`.dv-hd .dv-dot`、`.vf` 系列。
+
+## v0.107.11
+- adult.js videoView：`locN>=2` 才可勾地圖；video.js makeVideo／estimate 也要求至少 2 個定位點。
