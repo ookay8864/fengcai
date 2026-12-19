@@ -298,3 +298,6 @@ Playwright chromium，390×844，`python3 -m http.server` 開資料夾；種資�
 
 ## v0.107.11
 - adult.js videoView：`locN>=2` 才可勾地圖；video.js makeVideo／estimate 也要求至少 2 個定位點。
+
+## v0.107.12
+- adult.js: dayCard 改用 `.dc-phw/.dc-ph/.dc-tile[data-dkp]`＋`dayAll`；新增 `wireStrips(root)`（route 結尾呼叫）補 `.dc-left` +N。app.css 末尾 `.ft-day .dc-ph`。

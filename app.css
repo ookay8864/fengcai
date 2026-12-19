@@ -2826,3 +2826,9 @@ a.tl-dc-h{display:block;color:inherit;text-decoration:none}
 .vf .gs-more .lbl{margin:12px 0 6px}
 .vf #vdet.gs-more{padding:0}
 .vf .vdet{margin-top:0}
+
+/* v0.107.12 足跡「全部」每天卡片：照片可左右滑，右下角顯示還有幾張 */
+.ft-day .dc-phw{margin-bottom:6px;border-radius:10px;overflow:hidden}
+.ft-day .dc-ph{height:130px}
+.ft-day .dc-ph.strip .dc-tile{flex:0 0 130px;width:130px;height:130px}
+.dc-left:empty{display:none}
