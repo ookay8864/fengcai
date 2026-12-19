@@ -287,3 +287,7 @@ Playwright chromium，390×844，`python3 -m http.server` 開資料夾；種資�
 - video.js: drawMap 改亮點＋虛線（tracePath/lit/pop/cur），opt.map / opt.end(card|line|none) / opt.endText；無地圖時 li=-1，postcard 用 B 版
 - adult.js videoView: #vmap 開關、[data-en] 結尾、#ven 一句話；import video.js 加版本號
 - config.js video.lineSec
+
+## v0.107.9
+- adult.js: dayCheckins/collectDay/dayView（route r==="day"）；openShareFor kind "d"；videoView 支援 id "day-<k>"；checkin 返回連結改回這一天；dayCard/entryHTML 連結改 #day/<k>
+- app.css 末尾 .dv-*

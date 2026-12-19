@@ -2773,3 +2773,28 @@ textarea.gf-i{resize:none;line-height:1.5}
 .gt-m i{font-style:normal;font-size:13px;color:var(--ink-soft,#8A7A66);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .gt-e{flex:none;display:flex;flex-direction:column;align-items:flex-end;gap:2px;font-size:12px}
 .gt-e em{font-style:normal;color:var(--ink-soft,#8A7A66)}
+
+/* v0.107.9 日常的「這一天」頁面 */
+a.tl-date{display:block;color:inherit;text-decoration:none}
+a.tl-dc-h{display:block;color:inherit;text-decoration:none}
+.dv-page{padding-bottom:calc(150px + env(safe-area-inset-bottom))}
+.dv-page #mapbox{margin:10px 0 6px;border-radius:16px;overflow:hidden}
+.dv-list{display:flex;flex-direction:column;gap:14px;margin-top:10px}
+.dv-st{background:var(--card,#fff);border:1px solid var(--line,#eadfc6);border-radius:16px;padding:6px 12px 12px}
+.dv-hd{display:flex;align-items:center;gap:10px;min-height:48px;color:inherit;text-decoration:none}
+.dv-hd svg{flex:none}
+.dv-t{flex:none;font-size:13px;color:var(--ink-soft)}
+.dv-hd b{flex:1;min-width:0;font-size:16px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.dv-go{flex:none;font-style:normal;font-size:22px;color:var(--ink-soft)}
+.dv-ph{display:flex;flex-wrap:wrap;gap:6px;margin-top:4px}
+.dv-th,.dv-add{position:relative;width:calc((100% - 18px) / 4);aspect-ratio:1;border-radius:10px;overflow:hidden;border:0;padding:0;background:var(--line,#eee)}
+.dv-th img{width:100%;height:100%;object-fit:cover;display:block}
+.dv-th.star::after{content:"★";position:absolute;top:3px;right:5px;font-size:15px;color:#F7B500;text-shadow:0 1px 3px rgba(0,0,0,.45)}
+.dv-add{display:grid;place-items:center;background:var(--honey-soft,#FFF1C2);color:var(--hive,#7a5200);cursor:pointer}
+.dv-add .ic{width:26px;height:26px}
+.dv-add input{position:absolute;inset:0;opacity:0;width:100%;height:100%;cursor:pointer}
+.dv-meta{display:flex;align-items:center;gap:6px;margin:8px 2px 0;font-size:13px;color:var(--ink-soft);overflow:hidden;white-space:nowrap}
+.dv-meta .ic{width:14px;height:14px;margin-right:3px;vertical-align:-2px}
+.dv-sp{width:10px;flex:none}
+.dv-bar{position:fixed;left:0;right:0;z-index:8;display:flex;gap:10px;padding:10px 16px;background:color-mix(in srgb,var(--bg) 94%,transparent);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);border-top:.5px solid rgba(60,40,10,.12)}
+.dv-bar .btn{flex:1;justify-content:center}
