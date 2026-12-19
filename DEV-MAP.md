@@ -279,3 +279,6 @@ Playwright chromium，390×844，`python3 -m http.server` 開資料夾；種資�
 
 ## v0.107.6
 - adult.js backupNudge: snackbar→視窗，門檻 30→7 天，snooze key fc-bk-snooze（3 天）
+
+## v0.107.7
+- share.js drawGo 按鈕字改名
