@@ -3,7 +3,7 @@
 // 之後換成雲端儲存、換地圖服務、調整上限，主要改這裡。
 // ==========================================================
 export const CONFIG = {
-  version: '0.107.7',
+  version: '0.107.8',
   // 意見回饋送到企業微信群機器人「蜂采回饋」的 Webhook（公開在程式碼裡；被亂發就刪掉機器人換一個）。空白＝設定頁不顯示「關於」
   feedbackHook: 'https://qyapi.weixin.qq.com/cgi-bin/webhook/send?key=cb62d2cf-44b9-4953-931e-a66d8eb575c2',
   storage: 'local',      // 'local'＝存在手機本機；之後做好雲端改成 'cloud'
@@ -35,7 +35,7 @@ export const CONFIG = {
     introSec: 2.8,       // 片頭
     overviewSec: 1.6,    // 整張地圖
     daySec: 1.8,         // 換天的過場（第 N 天）
-    flySec: 1.3,         // 蜜蜂飛到下一站
+    flySec: 1.3,         // 亮點走到下一站
     photoSec: 1.9,       // 每張直拍照片（焦點拉遠）
     panSec: 2.8,         // 橫拍照片平移掃過
     cardSec: 2.4,        // 完整照片卡
@@ -43,6 +43,7 @@ export const CONFIG = {
     clipSec: 4,          // 影片片段最長秒數
     passSec: 1,          // 沒有照片的站
     outroSec: 4.6,       // 片尾（明信片）
+    lineSec: 3.4,        // 片尾（一句話淡出）
     tagline: '蜂采 · 飛到哪，甜到哪'
   }
 };

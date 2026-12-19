@@ -1,6 +1,6 @@
 // ==========================================================
 // 蜂采 一鍵短片（video.js）
-// 片頭 → 整張地圖 → 蜜蜂飛到每一站（照片／影片＋錄音）→ 明信片片尾
+// 片頭 → （可選）整張地圖，亮點＋虛線走到每一站（照片／影片＋錄音）→ （可選）明信片／一句話／直接結束
 // 9:16、1080×1920，在手機上即時合成並錄成影片。
 // 秒數等設定在 config.js 的 CONFIG.video；顏色來自 theme.css。
 // ==========================================================
@@ -162,11 +162,11 @@ export function stopDuration(items, vd) {
 export async function makeVideo(data, opt, ui) {
   const P = palette();
   const ac = opt.ac;
-  ui.onStatus('準備地圖…');
-  const svg = adultMapSVG(data.cs, opt.style, MW, MH, data.trip.id, { video: true });
-  if (!svg) throw new Error('這趟旅程還沒有定位資料，沒辦法做地圖短片');
-  const bgImg = await svgToImage(svg, MW, MH, K, s => s.querySelectorAll('.rt,.pick,.bee,.daypill').forEach(e => e.remove()));
-  const flImg = await svgToImage(svg, MW, MH, K, s => [...s.children].forEach(ch => { if (ch.tagName.toLowerCase() !== 'defs' && !ch.classList.contains('pick')) ch.remove(); }));
+  // 地圖可加可不加；沒有任何定位時自動不放地圖
+  const svg = opt.map !== false ? adultMapSVG(data.cs, opt.style, MW, MH, data.trip.id, { video: true }) : '';
+  const useMap = !!svg, endMode = opt.end === 'line' || opt.end === 'none' ? opt.end : 'card';
+  if (useMap) ui.onStatus('準備地圖…');
+  const bgImg = useMap ? await svgToImage(svg, MW, MH, K, s => s.querySelectorAll('.rt,.pick,.bee,.daypill').forEach(e => e.remove())) : null;
   const L = adultLayout(data.cs, opt.style, MW, MH);
   // 三種標記的圖：大人花、孩子蜜蜂、一起採蜜
   const mkImg = {};
@@ -204,14 +204,14 @@ export async function makeVideo(data, opt, ui) {
         catch (e) { console.warn('錄音解碼失敗', e); }
       }
     }
-    stops.push({ c, li: L.pts.indexOf(c), items: items.filter(it => it.el), voice });
+    stops.push({ c, li: useMap ? L.pts.indexOf(c) : -1, items: items.filter(it => it.el), voice });
   }
 
   // 排時間軸：照片停留時間固定，不自動縮短
   const scenes = []; let total = 0;
   const push = sc => { sc.start = total; total += sc.d; scenes.push(sc); };
   push({ type: 'intro', d: V.introSec });
-  push({ type: 'overview', d: V.overviewSec });
+  if (useMap) push({ type: 'overview', d: V.overviewSec });
   let prevLoc = -1;
   stops.forEach((st, i) => {
     const dk = L.dayOf(st.c);
@@ -226,11 +226,11 @@ export async function makeVideo(data, opt, ui) {
       push({ type: 'card', i, li: st.li, prog: prevLoc, d, items, vd });
     } else if (st.li >= 0) push({ type: 'pass', i, li: st.li, d: V.passSec });
   });
-  push({ type: 'outro', d: V.outroSec });
+  if (endMode !== 'none') push({ type: 'outro', d: endMode === 'line' ? V.lineSec || 3.4 : V.outroSec });
 
   // 片尾明信片
-  ui.onStatus('準備片尾…');
-  const pc = await renderPostcard(data, { template: 'map', style: opt.style, title: opt.title });
+  if (endMode === 'card') ui.onStatus('準備片尾…');
+  const pc = endMode === 'card' ? await renderPostcard(data, { template: useMap ? 'map' : 'photo', style: opt.style, title: opt.title }) : null;
 
   // 音樂
   let music = null;
@@ -248,30 +248,51 @@ export async function makeVideo(data, opt, ui) {
   const title = (opt.title || data.trip.name || '').trim();
   const playing = new Set();
 
-  function drawMap(cam, prog, bee, t, flip = 1) {
+  // 地圖：全程路線用淡淡的虛線先畫出來，走過的部分變亮；到過的地方點亮，現在的位置有光圈
+  const routeCol = () => (opt.style === 'cute' ? (P.routeC || P.petal) : opt.style === 'night' ? (P.nightGold || '#E8B84A') : (P.routeN || P.deep));
+  function tracePath(upto) {
+    ctx.beginPath();
+    const full = Math.floor(upto), fr = upto - full;
+    ctx.moveTo(L.segs[0][0][0], L.segs[0][0][1]);
+    for (let i = 0; i < L.segs.length && i <= full; i++) {
+      const seg = L.segs[i];
+      if (i < full) seg.forEach(p => ctx.lineTo(p[0], p[1]));
+      else if (fr > 0) { const n = Math.floor(fr * (seg.length - 1)); for (let k = 0; k <= n; k++) ctx.lineTo(seg[k][0], seg[k][1]); const p = along(seg, fr); ctx.lineTo(p[0], p[1]); }
+    }
+  }
+  // cur：飛行中的點 [x,y]，或 'here'（停在剛亮起的點上，畫光圈）；lit：已亮起幾個點；pop：最新那個點的彈出進度
+  function drawMap(cam, prog, cur, t, lit = 0, pop = 1) {
     ctx.save();
     ctx.fillStyle = P.mapBg || P.bg; ctx.fillRect(0, 0, CW, CH);
     const s = K * cam.z;
     const tx = clamp(CW / 2 - cam.x * s, CW - MW * s, 0), ty = clamp(CH / 2 - cam.y * s, CH - MH * s, 0);
     ctx.setTransform(s, 0, 0, s, tx, ty);
     ctx.drawImage(bgImg, 0, 0, MW, MH);
-    if (prog > 0 && L.segs.length) {
-      ctx.beginPath();
-      const full = Math.floor(prog), fr = prog - full;
-      ctx.moveTo(L.segs[0][0][0], L.segs[0][0][1]);
-      for (let i = 0; i < L.segs.length && i <= full; i++) {
-        const seg = L.segs[i];
-        if (i < full) seg.forEach(p => ctx.lineTo(p[0], p[1]));
-        else if (fr > 0) { const n = Math.floor(fr * (seg.length - 1)); for (let k = 0; k <= n; k++) ctx.lineTo(seg[k][0], seg[k][1]); const p = along(seg, fr); ctx.lineTo(p[0], p[1]); }
-      }
-      ctx.lineCap = 'round'; ctx.lineJoin = 'round';
-      if (opt.style === 'cute') { ctx.setLineDash([0.1, 10]); ctx.lineWidth = 5; ctx.strokeStyle = P.routeC || P.petal; }
-      else if (opt.style === 'night') { ctx.setLineDash([0.1, 7]); ctx.lineWidth = 3.4; ctx.strokeStyle = P.nightGold || '#E8B84A'; }
-      else { ctx.lineWidth = 3.5; ctx.strokeStyle = P.routeN || P.deep; }
-      ctx.stroke(); ctx.setLineDash([]);
+    const col = routeCol();
+    if (L.segs.length) {
+      ctx.lineCap = 'butt'; ctx.lineJoin = 'round'; ctx.setLineDash([8, 6]); ctx.strokeStyle = col;
+      ctx.globalAlpha = .26; ctx.lineWidth = 2.4; tracePath(L.segs.length); ctx.stroke();
+      if (prog > 0) { ctx.globalAlpha = 1; ctx.lineWidth = 3; tracePath(prog); ctx.stroke(); }
+      ctx.setLineDash([]); ctx.globalAlpha = 1;
     }
-    ctx.drawImage(flImg, 0, 0, MW, MH);
-    if (bee) drawBee(ctx, bee[0], bee[1] - 5, 0.95, t, P, flip);
+    L.xy.forEach((q, i) => {
+      if (i < lit) {
+        const newest = i === lit - 1, z = newest ? Math.max(.01, back(clamp(pop, 0, 1))) : 1;
+        const g = ctx.createRadialGradient(q[0], q[1], 1, q[0], q[1], 18 * z);
+        g.addColorStop(0, 'rgba(255,214,90,.6)'); g.addColorStop(1, 'rgba(255,214,90,0)');
+        ctx.fillStyle = g; ctx.beginPath(); ctx.arc(q[0], q[1], 18 * z, 0, 6.3); ctx.fill();
+        const im = mkOf(L.pts[i]); if (im) { const sz = 19 * z; ctx.drawImage(im, q[0] - sz / 2, q[1] - sz / 2 - 1, sz, sz); }
+        if (newest && cur === 'here') { const pr = (t * 1.3) % 1; ctx.beginPath(); ctx.arc(q[0], q[1], 9 + 9 * pr, 0, 6.3); ctx.lineWidth = 1.5; ctx.strokeStyle = col; ctx.globalAlpha = .55 * (1 - pr); ctx.stroke(); ctx.globalAlpha = 1; }
+      } else {
+        ctx.beginPath(); ctx.arc(q[0], q[1], 2.7, 0, 6.3); ctx.fillStyle = '#fff'; ctx.fill();
+        ctx.lineWidth = 1.3; ctx.strokeStyle = col; ctx.globalAlpha = .55; ctx.stroke(); ctx.globalAlpha = 1;
+      }
+    });
+    if (Array.isArray(cur)) {
+      const pr = (t * 1.6) % 1;
+      ctx.beginPath(); ctx.arc(cur[0], cur[1], 5 + 9 * pr, 0, 6.3); ctx.lineWidth = 1.5; ctx.strokeStyle = col; ctx.globalAlpha = .5 * (1 - pr); ctx.stroke(); ctx.globalAlpha = 1;
+      ctx.beginPath(); ctx.arc(cur[0], cur[1], 3.6, 0, 6.3); ctx.fillStyle = col; ctx.fill(); ctx.lineWidth = 1.6; ctx.strokeStyle = '#fff'; ctx.stroke();
+    }
     ctx.restore();
   }
   const stopXY = i => L.xy[i];
@@ -410,11 +431,27 @@ export async function makeVideo(data, opt, ui) {
     ctx.save(); ctx.globalAlpha = a; ctx.fillStyle = P.ink; ctx.textAlign = 'center'; ctx.font = `700 44px ${FONT}`;
     ctx.fillText(`今天去了 ${stops.filter(st => L.dayOf(st.c) === s.k).length} 個地方`, CW / 2, 1340); ctx.restore();
   }
-  function drawOutro(lt) {
-    const last = L.xy[L.xy.length - 1], k = ease(clamp(lt / 1.4, 0, 1));
-    drawMap({ x: lerp(last[0], MW / 2, k), y: lerp(last[1], MH / 2, k), z: lerp(ZOOM, 1, k) }, L.segs.length, last, lt);
-    if (lt > 1.2) {
-      const a = clamp((lt - 1.2) / .6, 0, 1);
+  const endLine = (opt.endText || '').trim() || V.tagline;
+  function drawLineOutro(lt, d) {
+    ctx.fillStyle = '#1b1208'; ctx.fillRect(0, 0, CW, CH);
+    ctx.save(); ctx.globalAlpha = clamp(lt / .7, 0, 1);
+    const g = ctx.createLinearGradient(0, 0, 0, CH); g.addColorStop(0, P.soft2 || '#FFE9A8'); g.addColorStop(1, P.honey);
+    ctx.fillStyle = g; ctx.fillRect(0, 0, CW, CH); hexBg(ctx, P, .12); ctx.restore();
+    ctx.save(); ctx.globalAlpha = clamp((lt - .3) / .7, 0, 1); ctx.fillStyle = P.ink; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.font = `800 78px ${FONT}`;
+    const ls = wrap(ctx, endLine, 860, 3), lh = 112; let y = CH / 2 - (ls.length - 1) * lh / 2;
+    ls.forEach(l => { ctx.fillText(l, CW / 2, y + (1 - clamp((lt - .3) / .7, 0, 1)) * 24); y += lh; });
+    ctx.restore();
+    const o = clamp((d - lt) / .7, 0, 1);
+    if (o < 1) { ctx.fillStyle = `rgba(27,18,8,${1 - o})`; ctx.fillRect(0, 0, CW, CH); }
+  }
+  function drawOutro(lt, d) {
+    if (endMode === 'line') { drawLineOutro(lt, d); return; }
+    const last = L.xy[L.xy.length - 1], k = ease(clamp(lt / 1.4, 0, 1)), T0 = useMap ? 1.2 : .3;
+    if (useMap && last) drawMap({ x: lerp(last[0], MW / 2, k), y: lerp(last[1], MH / 2, k), z: lerp(ZOOM, 1, k) }, L.segs.length, null, lt, L.pts.length);
+    else { const g = ctx.createLinearGradient(0, 0, 0, CH); g.addColorStop(0, P.soft2 || '#FFE9A8'); g.addColorStop(1, P.honey); ctx.fillStyle = g; ctx.fillRect(0, 0, CW, CH); hexBg(ctx, P, .12); }
+    if (lt > T0) {
+      const a = clamp((lt - T0) / .6, 0, 1);
       ctx.save(); ctx.fillStyle = `rgba(43,27,10,${.5 * a})`; ctx.fillRect(0, 0, CW, CH);
       const w = 900, h = 1125, sc = .9 + .1 * ease(a);
       ctx.translate(CW / 2, 230 + h / 2); ctx.scale(sc, sc); ctx.globalAlpha = a;
@@ -423,7 +460,7 @@ export async function makeVideo(data, opt, ui) {
       ctx.shadowColor = 'transparent';
       ctx.drawImage(pc, -w / 2, -h / 2, w, h);
       ctx.restore();
-      ctx.save(); ctx.globalAlpha = a; ctx.fillStyle = '#fff'; ctx.textAlign = 'center'; ctx.font = `800 52px ${FONT}`;
+      ctx.save(); ctx.globalAlpha = a; ctx.fillStyle = useMap ? '#fff' : P.ink; ctx.textAlign = 'center'; ctx.font = `800 52px ${FONT}`;
       ctx.fillText(V.tagline, CW / 2, 1560);
       ctx.restore();
     }
@@ -434,7 +471,7 @@ export async function makeVideo(data, opt, ui) {
     ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.globalAlpha = 1;
     if (s.type === 'intro') drawIntro(lt);
     else if (s.type === 'overview') {
-      drawMap({ x: MW / 2, y: MH / 2, z: 1 }, 0, null, e);
+      drawMap({ x: MW / 2, y: MH / 2, z: 1 }, 0, null, e, 0);
       ctx.save(); ctx.globalAlpha = clamp(lt / .4, 0, 1);
       pill(ctx, `${L.pts.length} 個地點，出發！`, CW / 2, 150, `800 52px ${FONT}`, '#fff', P.ink, 44, 104, 'center');
       ctx.restore();
@@ -443,23 +480,25 @@ export async function makeVideo(data, opt, ui) {
       if (s.from < 0) {
         const to = stopXY(s.li), from = [to[0], MH + 40];
         const b = [lerp(from[0], to[0], k), lerp(from[1], to[1], k)];
-        drawMap({ x: lerp(MW / 2, to[0], k), y: lerp(MH / 2, to[1], k), z: lerp(1, ZOOM, k) }, Math.max(0, s.li), b, e);
+        const arr = k > .9;
+        drawMap({ x: lerp(MW / 2, to[0], k), y: lerp(MH / 2, to[1], k), z: lerp(1, ZOOM, k) }, 0, arr ? 'here' : b, e, arr ? 1 : 0, (k - .9) / .1);
       } else {
-        const seg = L.segs[s.li - 1], b = along(seg, k), b2 = along(seg, Math.min(1, k + .02));
-        drawMap({ x: b[0], y: b[1], z: ZOOM }, s.li - 1 + k, b, e, b2[0] < b[0] ? -1 : 1);
+        const seg = L.segs[s.li - 1], b = along(seg, k), arr = k > .9;
+        drawMap({ x: b[0], y: b[1], z: ZOOM }, s.li - 1 + k, arr ? 'here' : b, e, s.li + (arr ? 1 : 0), (k - .9) / .1);
       }
     } else if (s.type === 'pass') {
       const q = stopXY(s.li);
-      drawMap({ x: q[0], y: q[1], z: ZOOM }, s.li, [q[0], q[1] - 8 + Math.sin(e * 5) * 3], e);
+      drawMap({ x: q[0], y: q[1], z: ZOOM }, s.li, 'here', e, s.li + 1, lt / .35);
       nameBanner(stops[s.i].c, s.i, clamp(lt / .3, 0, 1));
     } else if (s.type === 'card') {
       if (lt < .4) {
-        if (s.li >= 0) { const q = stopXY(s.li); drawMap({ x: q[0], y: q[1], z: ZOOM }, s.li, q, e); }
+        if (s.li >= 0) { const q = stopXY(s.li); drawMap({ x: q[0], y: q[1], z: ZOOM }, s.li, 'here', e, s.li + 1, 1); }
         else { const g = ctx.createLinearGradient(0, 0, 0, CH); g.addColorStop(0, P.soft2 || '#FFE9A8'); g.addColorStop(1, P.honey); ctx.fillStyle = g; ctx.fillRect(0, 0, CW, CH); }
       }
       ctx.save(); ctx.globalAlpha = clamp(lt / .4, 0, 1); drawCard(s, lt); ctx.restore();
     } else if (s.type === 'day') drawDay(s, lt);
-    else if (s.type === 'outro') drawOutro(lt);
+    else if (s.type === 'outro') drawOutro(lt, s.d);
+    if (endMode === 'none') { const k = clamp((e - (total - .6)) / .6, 0, 1); if (k > 0) { ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.globalAlpha = 1; ctx.fillStyle = `rgba(27,18,8,${k})`; ctx.fillRect(0, 0, CW, CH); } }
   }
 
   // ---------- 錄製 ----------
@@ -520,13 +559,14 @@ export async function makeVideo(data, opt, ui) {
 // 預估長度（不載入素材，大約值）
 export async function estimate(data, opt) {
   const L = adultLayout(data.cs, opt.style, MW, MH);
-  let t = V.introSec + V.overviewSec + V.outroSec + (L.days.length > 1 ? L.days.length * (V.daySec || 1.6) : 0), prev = false;
+  const useMap = opt.map !== false && L.pts.length > 0, em = opt.end === 'line' || opt.end === 'none' ? opt.end : 'card';
+  let t = V.introSec + (useMap ? V.overviewSec : 0) + (em === 'none' ? 0 : em === 'line' ? V.lineSec || 3.4 : V.outroSec) + (L.days.length > 1 ? L.days.length * (V.daySec || 1.6) : 0), prev = false;
   const all = [...data.cs].sort((a, b) => a.ts - b.ts);
   for (const c of all) {
     const ms = await store.listMedia(c.id);
     const items = layoutItems(c, selectVisuals(ms), opt);
     const au = opt.voices ? pickVoice(c, ms) : null;
-    const located = c.lat != null;
+    const located = useMap && c.lat != null;
     if (located) { t += prev ? V.flySec : 1.1; prev = true; }
     t += stopDuration(items, au ? voiceLen(c, au) : 0) || (located ? V.passSec : 0);
   }

@@ -282,3 +282,8 @@ Playwright chromium，390×844，`python3 -m http.server` 開資料夾；種資�
 
 ## v0.107.7
 - share.js drawGo 按鈕字改名
+
+## v0.107.8
+- video.js: drawMap 改亮點＋虛線（tracePath/lit/pop/cur），opt.map / opt.end(card|line|none) / opt.endText；無地圖時 li=-1，postcard 用 B 版
+- adult.js videoView: #vmap 開關、[data-en] 結尾、#ven 一句話；import video.js 加版本號
+- config.js video.lineSec
