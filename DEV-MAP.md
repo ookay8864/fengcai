@@ -311,3 +311,6 @@ Playwright chromium，390×844，`python3 -m http.server` 開資料夾；種資�
 
 ## v0.107.15
 - app.css 末尾：`.top .topgear,.top .safety-btn` 共用同一組尺寸／邊框／陰影。
+
+## v0.107.16
+- adult.js：`placeOf/setPlace/isRtHidden/setRtHidden`（設定 fc-rtHide）；設定「我的例行」`.rt-row/.rt-seg`（app.css 末尾）；`tabSec` 候選只剩孩子、發朋友圈；足跡切換列 `item()` 略過 isRtHidden。tripsSheet 已無入口（可刪）。
