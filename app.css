@@ -2861,3 +2861,6 @@ div.rt-open{cursor:default}
 .rt-row .rt-open .st-t{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .rt-row .rt-seg{flex:none;margin:0}
 .rt-row .rt-seg button{min-height:34px;padding:0 9px;font-size:13px}
+
+/* v0.107.17 拖拉點點放最右邊 */
+.rt-row .rt-hd{margin:0 -4px 0 0;padding:10px 6px 10px 8px;flex:none}
