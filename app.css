@@ -2849,3 +2849,7 @@ body.no-help .safety-btn{display:none!important}
 
 /* v0.107.14 求助關掉時，右上角設定鈕仍留在最右邊 */
 body.no-help .top .topgear{margin-left:auto}
+
+/* v0.107.15 右上角兩顆圓鈕（求助、設定）大小、邊框、陰影一致 */
+.top .topgear,.top .safety-btn{box-sizing:border-box;width:40px;height:40px;flex:0 0 40px;border:1px solid #E8DFC9;border-radius:50%;background:var(--card,#fff);box-shadow:0 1px 4px rgba(80,60,20,.1);padding:0;display:grid;place-items:center;align-self:center}
+.top .topgear .ic,.top .safety-btn .ic{width:21px;height:21px;display:block}

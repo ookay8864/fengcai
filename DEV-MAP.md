@@ -308,3 +308,6 @@ Playwright chromium，390×844，`python3 -m http.server` 開資料夾；種資�
 
 ## v0.107.14
 - app.css 末尾：`body.no-help .top .topgear{margin-left:auto}`（求助鈕藏起來時設定鈕靠右；注意 `.safety-btn + .topgear` 相鄰選擇器在 display:none 時仍成立，不能用）。
+
+## v0.107.15
+- app.css 末尾：`.top .topgear,.top .safety-btn` 共用同一組尺寸／邊框／陰影。
