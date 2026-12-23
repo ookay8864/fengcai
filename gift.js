@@ -1,21 +1,21 @@
 // ==========================================================
-// 蜂采 小禮物（gift.js，v0.107.12）
+// 蜂采 小禮物（gift.js，v0.107.13）
 // 用照片做一份「照片翻頁」的小禮物：選照片 → 寫祝福、挑音樂 → 預覽 → 存成禮物檔 + 網址（寫進 NFC 貼紙或做 QR 碼）。
 // 禮物檔（gifts/編號.json）要放進網站資料夾上傳；朋友碰貼紙打開 gift.html?g=編號 就會看到。
 // 蜂采本身不會上傳任何東西。
 // 所有畫面上的字都集中在下面的 T，之後做英文版只要換這一張表。
 // ==========================================================
 import { esc, toast, uid, confirmDlg } from './ui.js';
-import { mountPicker, collectPick } from './pick.js?v=0.107.12';
+import { mountPicker, collectPick } from './pick.js?v=0.107.13';
 import { renderMusic } from './music.js';
-import { workPut, workGet, workDel, giftList } from './works.js?v=0.107.12';
+import { workPut, workGet, workDel, giftList } from './works.js?v=0.107.13';
 
 const MAXP = 9, GKEY = 'fc-gifts';
 const T = {
   title: '🎁 小禮物', make: '📷 用照片做一份禮物', made: '做過的禮物', none: '還沒有做過。', link: '我已經有作品連結（進階）', to: n => `給 ${n}`, noto: '給朋友',
   cp: '複製網址', qr: '存 QR 碼', del: '拿掉', delAsk: '從這份清單拿掉？（已經放到網站上的檔案不會被刪掉）',
   s1: '選照片', s2: '寫祝福', s3: '選風格', pickHint: '挑 1–9 張照片或影片，順序就是翻頁的順序', picked: n => `已選 ${n} / ${MAXP} 張`, fromRec: '從記錄挑', fromAlb: '從相簿選', max: `最多 ${MAXP} 張`,
-  toL: '給誰（開箱時會顯示）', toPh: '例如：阿姨', fromL: '署名', fromPh: '例如：Kay', capL: '每張照片想說的一句話（可不填）', capPh: '一句話', endL: '最後一頁的祝福', endPh: '例如：生日快樂，天天開心！',
+  toL: '給誰（開箱時會顯示）', toPh: '例如：阿姨', fromL: '署名', fromPh: '例如：媽媽', capL: '每張照片想說的一句話（可不填）', capPh: '一句話', endL: '最後一頁的祝福', endPh: '例如：生日快樂，天天開心！',
   musL: '背景音樂', musNo: '不放', musB: '輕快', musG: '溫柔', try: '試聽', stop: '停止',
   prev: '上一步', next: '下一步', done: '完成', build: '正在把照片打包…', again: '重新打包',
   pv: '▶ 先拆一次看看', save: '① 存禮物檔案', saveNote: id => `檔名 ${id}.json。用 AirDrop 傳到電腦，放進網站資料夾裡的 gifts 資料夾，再用 GitHub Desktop 上傳。上傳完網址才打得開。`,
@@ -59,7 +59,7 @@ async function shareFiles(files) {
 // QR 碼畫到 canvas：黑白、四邊留白，適合黑白印表機
 export async function qrDraw(text, cv) {
   try {
-    const { default: qrcode } = await import('./qr.js?v=0.107.12');
+    const { default: qrcode } = await import('./qr.js?v=0.107.13');
     const qr = qrcode(0, 'M'); qr.addData(text); qr.make();
     const n = qr.getModuleCount(), cell = Math.max(4, Math.floor(720 / (n + 8))), sz = (n + 8) * cell;
     cv.width = cv.height = sz; const x = cv.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, sz, sz); x.fillStyle = '#000';
@@ -518,7 +518,7 @@ function openGiftWizard(pre) {
   draw();
 }
 
-// ----- 進階：我已經有作品連結（v0.107.12 的做法保留） -----
+// ----- 進階：我已經有作品連結（v0.107.13 的做法保留） -----
 export function openGiftLink() {
   const base = baseUrl() + 'gift.html';
   const ov = document.createElement('div'); ov.className = 'gf-ov';

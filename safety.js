@@ -87,12 +87,15 @@ let pointerAction = null;
 let suppressClickUntil = 0;
 let installed = false;
 
+// 求助功能關掉時，打卡頁的定位鈕不作用；但求助貼紙開出來的求助頁一定要能用
+const blocked = btn => document.body.classList.contains('no-help') && !btn.classList.contains('help-send');
 export function installSafetyActions() {
   if (installed) return;
   installed = true;
 
   document.addEventListener('pointerdown', e => {
     const btn = e.target.closest('[data-safety-action]');
+    if (btn && blocked(btn)) return;
     if (!btn || (e.pointerType === 'mouse' && e.button !== 0)) return;
     e.preventDefault();
     pointerAction = { btn, x: e.clientX, y: e.clientY, started: Date.now(), long: false, timer: null };
@@ -134,7 +137,7 @@ export function installSafetyActions() {
 
   document.addEventListener('click', e => {
     const btn = e.target.closest('[data-safety-action]');
-    if (!btn || e.detail !== 0 || Date.now() < suppressClickUntil) return;
+    if (!btn || blocked(btn) || e.detail !== 0 || Date.now() < suppressClickUntil) return;
     openSafetyMessage(btn.dataset.safetyMode || 'share', btn.dataset.safetyName).catch(err => {
       console.error(err);
       toast('無法開啟簡訊，請再試一次');
