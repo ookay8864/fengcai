@@ -320,3 +320,6 @@ Playwright chromium，390×844，`python3 -m http.server` 開資料夾；種資�
 
 ## v0.107.18
 - adult.js settings()：區塊順序重排（功能→tabsec→我的例行→孩子→吊飾與貼紙→求助→地圖→資料與備份→skinsec→進階→關於）；`#kimp` 搬進孩子區；求助貼紙網址列併入吊飾與貼紙。
+
+## v0.107.19
+- ui.js：confirmDlg / inputDlg 點外面關閉（輸入有改動先確認）；app.css 末尾 .dlg/.dlg-card 動畫 dlgin/dlgbg。

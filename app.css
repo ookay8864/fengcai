@@ -2864,3 +2864,10 @@ div.rt-open{cursor:default}
 
 /* v0.107.17 拖拉點點放最右邊 */
 .rt-row .rt-hd{margin:0 -4px 0 0;padding:10px 6px 10px 8px;flex:none}
+
+/* v0.107.19 中間小視窗：統一淡入＋輕微放大（與底部面板同速） */
+@keyframes dlgin{from{opacity:0;transform:scale(.94)}}
+@keyframes dlgbg{from{opacity:0}}
+.dlg{animation:dlgbg .18s ease-out}
+.dlg-card{animation:dlgin .18s ease-out}
+@media (prefers-reduced-motion:reduce){.dlg,.dlg-card{animation:none}}

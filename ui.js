@@ -35,7 +35,9 @@ export function confirmDlg(msg, ok = '確定', cancel = '取消') {
     const ov = modal(`<p class="dlg-msg">${esc(msg)}</p><div class="row end">${cancel ? `<button class="btn" data-v="0">${esc(cancel)}</button>` : ''}<button class="btn main" data-v="1">${esc(ok)}</button></div>`);
     ov.onclick = e => {
       const b = e.target.closest('[data-v]');
-      if (b) { ov.remove(); res(b.dataset.v === '1'); }
+      if (b) { ov.remove(); res(b.dataset.v === '1'); return; }
+      // 點外面：兩個按鈕＝取消；只有一個按鈕的提示＝知道了
+      if (e.target === ov) { ov.remove(); res(!cancel); }
     };
   });
 }
@@ -45,7 +47,18 @@ export function inputDlg(title, value = '', placeholder = '') {
     const ov = modal(`<form><label class="dlg-msg" for="dlgin">${esc(title)}</label><input id="dlgin" class="inp" value="${esc(value)}" placeholder="${esc(placeholder)}" autocomplete="off"><div class="row end"><button type="button" class="btn" data-x>取消</button><button class="btn main">確定</button></div></form>`);
     const inp = ov.querySelector('input');
     setTimeout(() => inp.focus(), 50);
+    const v0 = inp.value;
     ov.querySelector('[data-x]').onclick = () => { ov.remove(); res(null); };
+    // 點外面：沒改動直接關；打了字先問一次，免得白打
+    let asking = false;
+    ov.addEventListener('click', async e => {
+      if (e.target !== ov || asking) return;
+      if (inp.value === v0) { ov.remove(); res(null); return; }
+      asking = true;
+      const leave = await confirmDlg('還沒儲存，要關掉嗎？', '關掉', '繼續編輯');
+      asking = false;
+      if (leave) { ov.remove(); res(null); }
+    });
     ov.querySelector('form').onsubmit = e => { e.preventDefault(); const v = inp.value.trim(); ov.remove(); res(v || null); };
   });
 }
