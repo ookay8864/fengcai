@@ -305,3 +305,6 @@ Playwright chromium，390×844，`python3 -m http.server` 開資料夾；種資�
 ## v0.107.13
 - 新增 feat.js（功能開關、介紹小卡）：`featOn/setFeat/applyFeats/featCard/FEATS`；body class `no-trips／no-cap／no-help`（app.css 末尾）；設定頁最上面「功能」群組，孩子沿用 kidMode／kidGrow。safety.js 加 `blocked()`（求助關閉時定位鈕不作用，help-send 例外）。
 - 規則：README／DEV-MAP 不寫孩子真名（用小童／大童）。
+
+## v0.107.14
+- app.css 末尾：`body.no-help .top .topgear{margin-left:auto}`（求助鈕藏起來時設定鈕靠右；注意 `.safety-btn + .topgear` 相鄰選擇器在 display:none 時仍成立，不能用）。
