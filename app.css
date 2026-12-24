@@ -2974,3 +2974,19 @@ div.rt-open{cursor:default}
 .shr-two .shr-nav .shr-link{padding:6px 2px;white-space:nowrap}
 .shr-two .shr-nav .shr-link:disabled{opacity:.35}
 .shr-kwm{top:auto;bottom:100%;margin:0 0 6px;max-height:min(300px,45vh);overflow-y:auto;-webkit-overflow-scrolling:touch}
+
+/* v0.107.30 文字分頁間距收緊 */
+#shrpvn{margin:6px 0 0;white-space:pre-line;line-height:1.5;font-size:12px}
+.ed-pane[data-pane="2"]{gap:6px;padding:6px 0 4px;min-height:0}
+.ed-pane[data-pane="2"] .shr-date{margin:0}
+.shr-dseg .dseg-l,.shr-dseg .dseg-r{min-height:32px;padding:0 12px;font-size:13px}
+.ed-pane[data-pane="2"] .shr-hr{margin:2px 0}
+.ed-pane[data-pane="2"] .shr-chips .shr-chip{height:28px;padding:0 11px;font-size:13px}
+.shr-txw{margin-top:0}
+.shr-txw .shr-tx{padding:8px 10px 18px;line-height:1.5;min-height:0}
+.shr-txw .shr-plh{bottom:3px}
+.ed-pane[data-pane="2"] .shr-two{margin:0}
+.ed-pane[data-pane="2"] .shr-chk{margin:0}
+.ed-pane[data-pane="2"] .shr-nav .shr-link{padding:2px}
+.shr-fr .fr-hd{min-height:32px}
+.shr-fr .fr-bd{margin-top:6px;gap:6px}

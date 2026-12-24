@@ -356,3 +356,6 @@ Playwright chromium，390×844，`python3 -m http.server` 開資料夾；種資�
 
 ## v0.107.29
 - share.js：主題 `#shrkwm` 下拉（`[data-kwt]` 開關、`[data-kw]` 選、`[data-kwc]` 自己輸入走 `inputDlg`，點外面關）；`#shrkw/#shrkws/#shrkwrow` 移除；`.shr-two` 內含 `#shrpr/#shrnx`
+
+## v0.107.30
+- share.js：`drawHint` 提示句縮短（`#shrpvn` pre-line 兩行）、`setTab` 呼叫 `drawHint`；文字分頁移除第一條 `shr-hr`、文字框 rows=2；app.css 文字分頁間距收緊
