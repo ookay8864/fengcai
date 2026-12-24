@@ -344,3 +344,6 @@ Playwright chromium，390×844，`python3 -m http.server` 開資料夾；種資�
 
 ## v0.107.25
 - share.js：`frOn` 預設關（舊作品疊卡自動 frOn=true）；`#shrfr` 移到文字分頁最後；`hitText` 加 34px 容錯；文字分頁且疊字開時 pointerdown 不拖照片、scroll 不進 mini
+
+## v0.107.26
+- share.js：`renderShape` 包 `shBase`，`S.deco`（CBG key／none）：造型以透明底畫一次 → 取外形遮罩 M → 底紋 multiply（疊卡不鋪）→ 還原 `S.shapes` 照片 → `cartoonBg().deco` 貼紙 contain 縮放並裁在 M 內；造型卡 UI「卡通裝飾」`data-op="deco:*"`；`deco` 進 workPut／restore／DKEYS／收藏快照。舊的 cartoon 樣式仍可顯示

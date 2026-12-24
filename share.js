@@ -1,21 +1,21 @@
-// 蜂采 發朋友圈（share.js，v0.107.25）
+// 蜂采 發朋友圈（share.js，v0.107.26）
 // 選照片 → 選文案類型 → 選配圖樣式（分鏡拼貼／明信片／卡通可愛／九宮格切圖）→ 存圖並複製文案。
 // 圖都在手機上用 canvas 畫，照片不會上傳；文案是內建的句子庫，不連網。
 // 這個檔案獨立：打卡、地圖、孩子頁都不用它。入口在 adult.js（底部分頁、打卡內頁、旅行頁、明信片頁）。
 import { esc, toast, uid } from './ui.js';
-import { mountPicker, collectPick, vlogGet, vlogText, TXT as PKT } from './pick.js?v=0.107.25';
-import { themeLines, THEME_CHIPS } from './lines.js?v=0.107.25';
-import { fitLines } from './textfit.js?v=0.107.25';
+import { mountPicker, collectPick, vlogGet, vlogText, TXT as PKT } from './pick.js?v=0.107.26';
+import { themeLines, THEME_CHIPS } from './lines.js?v=0.107.26';
+import { fitLines } from './textfit.js?v=0.107.26';
 import { store } from './store.js';
-import { openGiftHub, drawGiftTab } from './gift.js?v=0.107.25';
-import { workPut, workGet, workDel, workList, draftPut, draftGet, draftDel } from './works.js?v=0.107.25';
+import { openGiftHub, drawGiftTab } from './gift.js?v=0.107.26';
+import { workPut, workGet, workDel, workList, draftPut, draftGet, draftDel } from './works.js?v=0.107.26';
 
 const W = 1080, H = 1440;
 // × 要回到你從哪一頁來的（記著上一個網址）
 let prevHash = null, curHash = location.hash;
 window.addEventListener('hashchange', () => { prevHash = curHash; curHash = location.hash; });
 const MT = { mkImg:'做成圖', mkVid:'做成短片', albN:n=>`手機相簿・${n} 張`, recN:(d,n,p)=>`${d} 天・${n} 張${p?`・${p} 個地點`:''}`, tripNote:'旅行：會做成有地圖的短片', pickNone:'還沒有挑照片', albClear:'清除', src:'照片來源', album:'手機相簿', mapHi:'✨ 旅行有打卡，才做得出「地圖短片」', mapLo:'手機相簿的照片會做成照片加音樂的短片', albumRe:'相簿的照片要重新選。', img: '做圖', vid: '挑照片', fromRec: '從記錄', pickTitle: '從記錄挑', use: '用這些照片', vTrip: '做這趟的短片', vRange: '做短片', vRangeNote: '選好日子後，下一步可以挑範圍、音樂和長度。', none: '這段時間沒有照片', added: n => `加入 ${n} 張` }; // 新增畫面的字集中在這裡，之後做英文版換這張表
-const STYLES = [['collage', '分鏡拼貼'], ['postcard', '明信片'], ['shape', '造型卡'], ['grid', '九宮格']]; // v0.107.25 卡通可愛併進造型卡（內部仍叫 cartoon，舊作品照樣能開）
+const STYLES = [['collage', '分鏡拼貼'], ['postcard', '明信片'], ['shape', '造型卡'], ['grid', '九宮格']]; // v0.107.26 卡通可愛併進造型卡（內部仍叫 cartoon，舊作品照樣能開）
 const STYLE_NAME = { collage: '分鏡拼貼', postcard: '明信片', shape: '造型卡', cartoon: '造型卡', grid: '九宮格' };
 const TYPES = [['daily', '日常'], ['poem', '詩句'], ['family', '親子'], ['funny', '俏皮']];
 const MAXSEL = 9;
@@ -511,7 +511,7 @@ function wrapLines(x, t, maxW) {
   for (const ch of [...t]) { if (cur && x.measureText(cur + ch).width > maxW) { out.push(cur); cur = ch; } else cur += ch; }
   if (cur) out.push(cur); return out;
 }
-// v0.107.25 圖上的字（textfit.js）：一行放得下就一行；差一點就縮字；不然平均分行，標點不落單。maxH＝這塊字可用的高度
+// v0.107.26 圖上的字（textfit.js）：一行放得下就一行；差一點就縮字；不然平均分行，標點不落單。maxH＝這塊字可用的高度
 function capLines(x, t, maxW, maxLines, size, min, weight, family, gap = 0, maxH = Infinity) {
   const r1 = capLines1(x, t, maxW, maxLines, size, min, weight, family, gap, maxH);
   if (gap && r1.lines[r1.lines.length - 1].endsWith('…')) return capLines1(x, t, maxW, maxLines, size, min, weight, family, 0, maxH); // 字距太寬放不下：字距收掉
@@ -598,7 +598,7 @@ function pcDual(S, imgs, fs) { // 雙版卡（v0.61.0）：一張大卡，左白
 
 // ----- 造型卡（v0.54.0：直接輸出造型本身；白底可勾選，取消就是透明 PNG） -----
 function capPlan(x, S, size = 56, maxW = 560) { return capLines(x, capOr(S, '今天的好時光'), maxW, 2, size, 34, 400, HAND); }
-// v0.107.25：日期跟著文字行數往下排；整塊（最後是日期那行）不超過 lim，放不下就把字縮小
+// v0.107.26：日期跟著文字行數往下排；整塊（最後是日期那行）不超過 lim，放不下就把字縮小
 function capDate(x, S, y, col, col2, size = 56, maxW = 560, lim = Infinity) {
   x.textAlign = 'center'; x.fillStyle = col;
   const dt = ds(S); let s0 = size, f, dateB;
@@ -620,7 +620,7 @@ function finishShape(S, c, box) { // 裁成造型的外形；白底就墊白，�
   return o;
 }
 const shCanvas = () => { const c = newCanvas(W, H), x = c.getContext('2d'); x.textBaseline = 'alphabetic'; return [c, x]; };
-// v0.107.25 造型外框裡放 1～4 張照片：整體還是一個造型，照片在裡面自動排好（strip＝長條，由上往下疊）
+// v0.107.26 造型外框裡放 1～4 張照片：整體還是一個造型，照片在裡面自動排好（strip＝長條，由上往下疊）
 function shPhotos(x, S, imgs, fs, px, py, pw, ph, clipFn, oneShape, strip) {
   const n = Math.max(1, imgs.length), cells = strip ? Array.from({ length: n }, (_, i) => [0, i / n, 1, 1 / n]) : (GRID[Math.min(n, 4)] || GRID[1]);
   const boxes = n === 1 ? [[px, py, pw, ph]] : insetCells(cells, px, py, pw, ph, 10);
@@ -681,7 +681,7 @@ function shWin(S, imgs, fs) { // 窗框
   return finishShape(S, c, [70, 50, 940, 1310 + ex]);
 }
 const CUTLAY = { 1: [690, [[0, 0]]], 2: [470, [[0, -245], [0, 245]]], 3: [330, [[0, -330], [0, 0], [0, 330]]], 4: [360, [[-190, -210], [190, -210], [-190, 210], [190, 210]]] };
-// v0.107.25 疊字・霧面大字：字的範圍變成柔邊的磨砂失焦。疊卡樣式和所有樣式的「疊字」共用這一組設定
+// v0.107.26 疊字・霧面大字：字的範圍變成柔邊的磨砂失焦。疊卡樣式和所有樣式的「疊字」共用這一組設定
 const FR_FONTS = [['round', '粗圓'], ['song', '宋體'], ['kai', '楷體'], ['hei', '黑體']];
 const FR_COLS = { white: [255, 255, 255], gold: [255, 206, 110], pink: [255, 160, 196], blue: [140, 196, 255], black: [24, 22, 30] };
 const FR_COLN = [['white', '磨砂白'], ['gold', '暖黃'], ['pink', '粉'], ['blue', '天藍'], ['black', '黑']];
@@ -745,7 +745,28 @@ function shCut(S, imgs, fs) { // 疊卡：兩張卡片疊在一起，字（疊�
   capDate(x, S, 1262, '#5A4B3A', '#9A8B76', 50, 560, 1372); brand(x, '#A89A84', false, 1418);
   const out = finishShape(S, c, [20, 40, 1040, 1400]); S.hit = hitFn; return out;
 }
-function renderShape(S, imgs, fs) { return ({ arch: shArch, cloud: shCloud, long: shLong, win: shWin, cut: shCut }[S.shp] || shArch)(S, imgs, fs); }
+const shBase = (S, imgs, fs) => ({ arch: shArch, cloud: shCloud, long: shLong, win: shWin, cut: shCut }[S.shp] || shArch)(S, imgs, fs);
+// v0.107.26 造型＋卡通裝飾：裝飾只在造型裡面。底紋用「正片疊底」鋪在造型的底色上（字還是看得到），貼紙疊在最上面；都只留在造型的範圍內
+function renderShape(S, imgs, fs) {
+  const key = S.deco;
+  if (!key || key === 'none' || !CBG.some(a => a[0] === key)) return shBase(S, imgs, fs);
+  const w0 = S.white; S.white = false; let T; try { T = shBase(S, imgs, fs); } finally { S.white = w0; }
+  const bw = T.width, bh = T.height, R = newCanvas(bw, bh), r = R.getContext('2d'), B = cartoonBg(key);
+  if (S.white !== false) { r.fillStyle = '#fff'; r.fillRect(0, 0, bw, bh); }
+  r.drawImage(T, 0, 0);
+  const M = newCanvas(bw, bh), mg = M.getContext('2d'); mg.drawImage(T, 0, 0);
+  const id = mg.getImageData(0, 0, bw, bh), d = id.data; for (let i = 3; i < d.length; i += 4) { d[i] = d[i] >= 200 ? 255 : 0; } mg.putImageData(id, 0, 0);
+  const cover1 = (src, sc) => { const t = newCanvas(bw, bh), g = t.getContext('2d'), dw = W * sc, dh = H * sc; g.drawImage(src, (bw - dw) / 2, (bh - dh) / 2, dw, dh); return [t, g]; };
+  const [bt, bg] = cover1(B.c, Math.max(bw / W, bh / H));
+  if (B.glass) { bg.fillStyle = 'rgba(255,255,255,.55)'; bg.fillRect(0, 0, bw, bh); } // 夜空太黑，字會看不見，淡一點
+  bg.globalCompositeOperation = 'destination-in'; bg.drawImage(M, 0, 0);
+  if (S.shp !== 'cut') { r.save(); r.globalCompositeOperation = 'multiply'; r.drawImage(bt, 0, 0); r.restore(); } // 疊卡的底是兩張照片，不鋪底紋，只放貼紙
+  (S.shapes || []).forEach(sh => { r.save(); sh.path(r); r.clip(); r.drawImage(T, 0, 0); r.restore(); }); // 照片還原，不被底紋蓋到
+  const D = newCanvas(W, H); B.deco(D.getContext('2d'));
+  const [dt2, dg] = cover1(D, Math.min(bw / W, bh / H)); dg.globalCompositeOperation = 'destination-in'; dg.drawImage(M, 0, 0);
+  r.drawImage(dt2, 0, 0);
+  return R;
+}
 
 function renderPostcard(S, imgs, fs) { return ({ classic: pcClassic, journal: pcJournal, mag: pcMag, gold: pcGold, glass: pcGlass, hand: pcHand, dual: pcDual }[S.pcs] || pcClassic)(S, imgs, fs); }
 
@@ -872,7 +893,7 @@ function tileSize(S, img) {
 
 // ---------- 主畫面 ----------
 let cur = null, dChain = Promise.resolve();
-// v0.107.25 給短片用：把一張照片套上「復古膠片」和亮度，回傳新的 JPEG（短片面板每張先處理再錄）
+// v0.107.26 給短片用：把一張照片套上「復古膠片」和亮度，回傳新的 JPEG（短片面板每張先處理再錄）
 export async function fxPhoto(blob, fx, lum, max = 1800) {
   const base = await decode(blob, max); let t = base;
   if (fx && fx !== 'none') t = toonize(base, base.width, base.height, fx, { fx: .5, fy: .5, zm: 1 }, 50);
@@ -1097,7 +1118,7 @@ export function mountShare(root, ctx = {}) {
     refreshAll(); schedule();
   };
   let recBag = [], recN = -1, recLast = '', recHist = [];
-  const recSnap = () => ({ style: S.style, pcs: S.pcs, cbg: S.cbg, shp: S.shp, wo: S.wo, layout: S.layout });
+  const recSnap = () => ({ style: S.style, pcs: S.pcs, cbg: S.cbg, deco: S.deco, shp: S.shp, wo: S.wo, layout: S.layout });
   function recNext() {
     const n = Math.max(1, Math.min(selItems().length, 9));
     if (recN !== n || !recBag.length) { recN = n; recBag = shuffle(RECS(n)); if (recBag.length > 1 && recLast && JSON.stringify(recBag[recBag.length - 1]) === recLast) recBag.reverse(); }
@@ -1116,12 +1137,12 @@ export function mountShare(root, ctx = {}) {
   const favSet = a => { try { localStorage.setItem(FAVK, JSON.stringify(a)); } catch (e) { /* 沒關係 */ } };
   function drawFavs() {
     const a = favGet(), box = $q('#shrfavs'); box.hidden = true;
-    const cur = { style: S.style, pcs: S.pcs, cbg: S.cbg, shp: S.shp, wo: S.wo, layout: S.layout, fx: S.fx, white: S.white }, lb = nameOf(cur), on = a.some(f => f.label === lb && f.fx === cur.fx && f.white === cur.white && f.wo === cur.wo), fb = $q('#shrfavadd');
+    const cur = { style: S.style, pcs: S.pcs, cbg: S.cbg, deco: S.deco, shp: S.shp, wo: S.wo, layout: S.layout, fx: S.fx, white: S.white }, lb = nameOf(cur), on = a.some(f => f.label === lb && f.fx === cur.fx && f.white === cur.white && f.wo === cur.wo), fb = $q('#shrfavadd');
     if (fb) { fb.textContent = on ? '♥ 已收藏' : '♡ 收藏'; fb.setAttribute('aria-label', on ? '已收藏這個樣式，再按一次取消' : '收藏這個樣式'); fb.classList.toggle('on', on); }
     $q('#shrfavl').innerHTML = `<button type="button" class="fv-add${on ? ' on' : ''}" data-favtoggle>${on ? '♥ 已收藏　再按一下取消' : '♡ 把現在的加入收藏'}</button>` + (a.length ? a.map(f => `<div class="fv"><button type="button" data-fav="${esc(f.id)}">${esc(f.label)}</button><button type="button" class="xx" data-favx="${esc(f.id)}" aria-label="刪除 ${esc(f.label)}">×</button></div>`).join('') : '');
   }
   function favAdd() {
-    const p = { style: S.style, pcs: S.pcs, cbg: S.cbg, shp: S.shp, wo: S.wo, layout: S.layout, fx: S.fx, white: S.white }, label = nameOf(p), a = favGet();
+    const p = { style: S.style, pcs: S.pcs, cbg: S.cbg, deco: S.deco, shp: S.shp, wo: S.wo, layout: S.layout, fx: S.fx, white: S.white }, label = nameOf(p), a = favGet();
     const dup = a.find(f => f.label === label && f.fx === p.fx && f.white === p.white && f.wo === p.wo);
     if (dup) { favSet(a.filter(f => f.id !== dup.id)); drawFavs(); toast(`已取消收藏：${label}`); return; }
     if (a.length >= 8) { toast('最多收藏 8 個，請先刪掉一個'); return; }
@@ -1178,10 +1199,10 @@ export function mountShare(root, ctx = {}) {
       const n = Math.min(selItems().length, 6) || 1, key = layOK(S.layout, n) ? S.layout : 'grid';
       box.innerHTML = `<div class="shr-seg one"><button type="button" data-lay="1">換版型　目前：${LAYS.find(l => l[0] === key)[1]} ›</button></div>`; return;
     }
-    if (S.style === 'cartoon' || S.style === 'shape') { // v0.107.25 造型卡：上面是造型框，下面是卡通背景，點哪個就用哪個
+    if (S.style === 'cartoon' || S.style === 'shape') { // v0.107.26 造型卡：上面是造型框，下面是卡通背景，點哪個就用哪個
       const isC = S.style === 'cartoon', seg2 = (k, arr, on) => `<div class="shr-seg g3" role="group">${arr.map(([v, n]) => `<button type="button" class="${on(v) ? 'on' : ''}" data-op="${k}:${v}">${n}</button>`).join('')}</div>`;
       if (isC) { box.innerHTML = `<p class="shr-lab2">造型</p>` + seg2('shp', SHP, () => false) + `<p class="shr-lab2">卡通背景</p>` + seg2('cbg', CBG, v => S.cbg === v); return; }
-      box.innerHTML = `<p class="shr-lab2">造型</p>` + seg2('shp', SHP, v => S.shp === v) + `<p class="shr-lab2">卡通背景</p>` + seg2('cbg', CBG, () => false)
+      box.innerHTML = `<p class="shr-lab2">造型</p>` + seg2('shp', SHP, v => S.shp === v) + `<p class="shr-lab2">卡通裝飾（疊在造型裡面）</p>` + seg2('deco', [['none', '無'], ...CBG], v => (S.deco || 'none') === v)
         + `<label class="shr-chk"><input type="checkbox" id="shrwh"${S.white !== false ? ' checked' : ''}> 白色背景<small>　取消勾選＝透明背景（存成 PNG）</small></label>`
         + (S.shp === 'win' && usedCount() === 2 ? `<p class="shr-lab2">兩張怎麼排</p>` + seg('wo', [['v', '上下排'], ['h', '左右排']]) : '')
         ;
@@ -1428,7 +1449,7 @@ export function mountShare(root, ctx = {}) {
     for (const it of used) { const c = await getImg(it, max); items.push({ blob: await toBlob(c, .88), fx: it.fx, fy: it.fy, zm: it.zm, mask: it.mask && it.mask.strokes.length ? it.mask : null }); }
     const tw = 360, th = Math.round(tw * S.lastC.height / S.lastC.width), t = newCanvas(tw, th), tg = t.getContext('2d'); tg.fillStyle = '#fff'; tg.fillRect(0, 0, tw, th); tg.drawImage(S.lastC, 0, 0, tw, th);
     if (!S.workId) { S.workId = uid(); S.workAt = Date.now(); }
-    await workPut({ id: S.workId, created: S.workAt, saved: Date.now(), style: S.style, layout: S.layout, fx: S.fx, fxs: S.fxs, lum: S.lum, white: S.white, pcs: S.pcs, cbg: S.cbg, shp: S.shp, wo: S.wo, cutc: S.cutc, frOn: S.frOn, frF: S.frF, frCol: S.frCol, frA: S.frA, cgs: S.cgs, cgr: S.cgr, cgx: S.cgx, cgy: S.cgy, cut: S.cut, fit: S.fit, zoom: S.zoom, cx: S.cx, cy: S.cy, cap: S.cap, capIn: S.capIn, capOn: S.capOn, txOn: S.txOn, txCp: S.txCp, ts: S.ts, dateOn: S.dateOn, type: S.type, text, items, files: files.map(f => f.slice(0, f.size, f.type || 'image/jpeg')), thumb: await toBlob(t, .82) });
+    await workPut({ id: S.workId, created: S.workAt, saved: Date.now(), style: S.style, layout: S.layout, fx: S.fx, fxs: S.fxs, lum: S.lum, white: S.white, pcs: S.pcs, cbg: S.cbg, shp: S.shp, wo: S.wo, cutc: S.cutc, deco: S.deco, frOn: S.frOn, frF: S.frF, frCol: S.frCol, frA: S.frA, cgs: S.cgs, cgr: S.cgr, cgx: S.cgx, cgy: S.cgy, cut: S.cut, fit: S.fit, zoom: S.zoom, cx: S.cx, cy: S.cy, cap: S.cap, capIn: S.capIn, capOn: S.capOn, txOn: S.txOn, txCp: S.txCp, ts: S.ts, dateOn: S.dateOn, type: S.type, text, items, files: files.map(f => f.slice(0, f.size, f.type || 'image/jpeg')), thumb: await toBlob(t, .82) });
     draftClear(); $q('#shrnew').hidden = false; countWorks(); return true;
   }
   function resetWorkUi() { pl.value = S.capIn; $q('#shrcapon').checked = S.capOn !== false; $q('#shrtxon').checked = !!S.txOn; $q('#shrtxcp').checked = S.txCp !== false; capSync(false); drawDate(); drawFrost(); refreshAll(); showEmpty(); window.scrollTo?.(0, 0); }
@@ -1440,7 +1461,7 @@ export function mountShare(root, ctx = {}) {
   function loadWork(w) {
     tok++; urls.forEach(u => URL.revokeObjectURL(u)); urls.length = 0;
     const b = base();
-    Object.assign(S, b, { items: w.items.map((p, i) => ({ id: uid(), blob: p.blob, url: mkUrl(p.blob), sel: i + 1, cache: {}, fx: p.fx, fy: p.fy, zm: p.zm, mask: p.mask || null })), style: w.style, layout: w.layout, fx: w.fx != null ? w.fx : (w.style === 'cartoon' ? (w.toon && w.toon !== 'crayon' ? w.toon : 'comic') : 'none'), fxUser: true, fxs: w.fxs || {}, lum: w.lum || 0, white: w.white !== false, pcs: w.pcs, cbg: w.cbg, shp: w.shp || 'arch', wo: w.wo || 'v', cutc: w.cutc, frOn: w.frOn != null ? w.frOn : (w.shp === 'cut' && (w.style === 'shape' || w.style === 'cartoon')) ? true : undefined, frF: w.frF, frCol: w.frCol, frA: w.frA, cgs: w.cgs, cgr: w.cgr || 0, cgx: w.cgx || 0, cgy: w.cgy || 0, cut: w.cut, fit: w.fit, zoom: w.zoom, cx: w.cx, cy: w.cy, cap: w.cap, capIn: w.capIn != null ? w.capIn : (w.cap || ''), capOn: w.capOn !== false, txOn: !!w.txOn, txCp: w.txCp !== false, ts: w.ts, dateOn: w.dateOn, type: w.type, workId: w.id, workAt: w.created });
+    Object.assign(S, b, { items: w.items.map((p, i) => ({ id: uid(), blob: p.blob, url: mkUrl(p.blob), sel: i + 1, cache: {}, fx: p.fx, fy: p.fy, zm: p.zm, mask: p.mask || null })), style: w.style, layout: w.layout, fx: w.fx != null ? w.fx : (w.style === 'cartoon' ? (w.toon && w.toon !== 'crayon' ? w.toon : 'comic') : 'none'), fxUser: true, fxs: w.fxs || {}, lum: w.lum || 0, white: w.white !== false, pcs: w.pcs, cbg: w.cbg, shp: w.shp || 'arch', wo: w.wo || 'v', cutc: w.cutc, deco: w.deco, frOn: w.frOn != null ? w.frOn : (w.shp === 'cut' && (w.style === 'shape' || w.style === 'cartoon')) ? true : undefined, frF: w.frF, frCol: w.frCol, frA: w.frA, cgs: w.cgs, cgr: w.cgr || 0, cgx: w.cgx || 0, cgy: w.cgy || 0, cut: w.cut, fit: w.fit, zoom: w.zoom, cx: w.cx, cy: w.cy, cap: w.cap, capIn: w.capIn != null ? w.capIn : (w.cap || ''), capOn: w.capOn !== false, txOn: !!w.txOn, txCp: w.txCp !== false, ts: w.ts, dateOn: w.dateOn, type: w.type, workId: w.id, workAt: w.created });
     S.hist = [w.text || '']; S.hp = 0; tx.value = w.text || ''; resetWorkUi(); schedule(10);
     $q('#shrnew').hidden = false; setBack(true); closeWorks();
   }
@@ -1503,7 +1524,7 @@ export function mountShare(root, ctx = {}) {
         + `<p class="wk-meta">${ix >= 0 ? ix + 1 : 1} / ${n || 1}　${esc(WKN[r.style] || '')}　${d.getFullYear()}.${pad2(d.getMonth() + 1)}.${pad2(d.getDate())}</p>`
         + `<div class="wk-btns"><button type="button" class="btn wk-del${wkDel ? ' sure' : ''}" data-wk="del">${wkDel ? '再按一次刪除' : '刪除'}</button><button type="button" class="btn" data-wk="dl">再下載</button><button type="button" class="btn main" data-wk="edit">再編輯</button></div></div></div>`;
     }
-    if (wkMp && manyMo) { // v0.107.25 選年月：有作品的月份才能點，點了就跳到那個月
+    if (wkMp && manyMo) { // v0.107.26 選年月：有作品的月份才能點，點了就跳到那個月
       const cnt = {}; months.forEach((days, mk) => { let n = 0; days.forEach(ws => { n += ws.length; }); cnt[mk] = n; });
       const yrs = [...new Set([...months.keys()].map(k => +k.split(' ')[0]))];
       if (!yrs.includes(wkMpY)) wkMpY = yrs[0];
@@ -1690,8 +1711,8 @@ export function mountShare(root, ctx = {}) {
 
   tx.value = newLine(); capSync(false); $q('#shrcapon').checked = true; refreshAll(); showEmpty(); schedule(10);
 
-  // ----- 草稿：離開再回來會恢復（只存一份，兩小時內有編輯過就保留，單純打開看不算（v0.107.25））-----
-  const DKEYS = ['type', 'style', 'cut', 'fit', 'zoom', 'cx', 'cy', 'place', 'cap', 'ts', 'layout', 'fx', 'fxs', 'lum', 'capIn', 'capOn', 'txOn', 'txCp', 'nocap', 'fxUser', 'white', 'pcs', 'cbg', 'shp', 'wo', 'cutc', 'frOn', 'frF', 'frCol', 'frA', 'cgs', 'cgr', 'cgx', 'cgy', 'dateOn', 'workId', 'workAt'];
+  // ----- 草稿：離開再回來會恢復（只存一份，兩小時內有編輯過就保留，單純打開看不算（v0.107.26））-----
+  const DKEYS = ['type', 'style', 'cut', 'fit', 'zoom', 'cx', 'cy', 'place', 'cap', 'ts', 'layout', 'fx', 'fxs', 'lum', 'capIn', 'capOn', 'txOn', 'txCp', 'nocap', 'fxUser', 'white', 'pcs', 'cbg', 'shp', 'wo', 'cutc', 'deco', 'frOn', 'frF', 'frCol', 'frA', 'cgs', 'cgr', 'cgx', 'cgy', 'dateOn', 'workId', 'workAt'];
   const draftNote = $q('#shrdraft');
   function draftClear() { clearTimeout(dTmr); dSig = ''; dDirty = false; if (draftNote) draftNote.hidden = true; dChain = dChain.then(() => draftDel()).catch(() => {}); }
   function draftSave() {
@@ -1727,7 +1748,7 @@ export function mountShare(root, ctx = {}) {
 
   draftLoad();
 
-  // ----- v0.107.25 做圖／做短片、從記錄挑（來源與範圍的畫面在 pick.js）-----
+  // ----- v0.107.26 做圖／做短片、從記錄挑（來源與範圍的畫面在 pick.js）-----
   let pkImg = null, pkVid = null, pkVidSel = null;
   const goTo = h => { if (ctx.go) ctx.go(h); else location.hash = h; };
   const vidMemo = s => { try { sessionStorage.setItem('fc-sharevid', JSON.stringify({ ...s, at: Date.now() })); } catch (e) { /* 沒關係 */ } };
