@@ -353,3 +353,6 @@ Playwright chromium，390×844，`python3 -m http.server` 開資料夾；種資�
 
 ## v0.107.28
 - share.js：文字分頁 pane 2 重排；圖上字＝`#shrtx`（`S.txOn` 印在圖上、`S.txCp` 複製）；`#shrpl/#shrcapon` 移除；`S.legacy`（舊作品 `!w.u1`）沿用 `capIn/capOn` 直到使用者動文字框或勾選；workPut 加 `u1:1`；主題 `#shrkwrow` 由 `[data-kwt]` 切換；疊字面板緊湊版
+
+## v0.107.29
+- share.js：主題 `#shrkwm` 下拉（`[data-kwt]` 開關、`[data-kw]` 選、`[data-kwc]` 自己輸入走 `inputDlg`，點外面關）；`#shrkw/#shrkws/#shrkwrow` 移除；`.shr-two` 內含 `#shrpr/#shrnx`

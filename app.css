@@ -2960,3 +2960,17 @@ div.rt-open{cursor:default}
 .shr-fr .fr-r2 .shr-seg{min-width:132px}
 .shr-fr .fr-r2 .shr-seg button{flex:1;min-width:40px;padding:0 6px}
 .ed-pane[data-pane="2"] .shr-note:empty,.ed-pane[data-pane="2"] #shrone:empty{display:none}
+
+/* v0.107.29 主題下拉、勾選和換一句同一排 */
+.shr-tyrow{position:relative}
+.shr-kwm{position:absolute;right:0;top:100%;margin-top:6px;z-index:30;width:min(100%,320px);box-sizing:border-box;background:var(--surface-popover,#fff);border:1px solid var(--line,#eadfc9);border-radius:14px;box-shadow:0 8px 24px rgba(60,40,0,.16);padding:8px;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;animation:dlgin .15s}
+.shr-kwm[hidden]{display:none}
+.shr-kwm .kwi{height:36px;border-radius:10px;border:1px solid var(--line,#eadfc9);background:#fff;font-size:14px;color:var(--ink);cursor:pointer;padding:0 4px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.shr-kwm .kwi.on{background:var(--honey-soft,#fff4dc);border-color:var(--honey,#e9a825);font-weight:800}
+.shr-kwm .kwo{grid-column:1/-1;border-style:dashed}
+.shr-two{flex-wrap:nowrap;align-items:center;gap:4px 14px}
+.shr-two .shr-chk{white-space:nowrap}
+.shr-two .shr-nav{margin-left:auto;display:flex;gap:10px;align-items:center}
+.shr-two .shr-nav .shr-link{padding:6px 2px;white-space:nowrap}
+.shr-two .shr-nav .shr-link:disabled{opacity:.35}
+.shr-kwm{top:auto;bottom:100%;margin:0 0 6px;max-height:min(300px,45vh);overflow-y:auto;-webkit-overflow-scrolling:touch}
