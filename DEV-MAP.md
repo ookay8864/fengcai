@@ -334,3 +334,6 @@ Playwright chromium，390×844，`python3 -m http.server` 開資料夾；種資�
 
 ## v0.107.22
 - share.js：#shrdon 改成按鈕（.dseg-l）、#shrdl 變成 .shr-dseg 分段按鈕；app.css 末尾 .shr-dseg 系列。
+
+## v0.107.23
+- textfit.js：normText（連續點→…）、fitLines 改成行數優先、同行數內優先在逗號斷開。share.js：各款文字移除第二行縮進；#shrplh 字數提示（capSync 內更新）。postcard.js import textfit 版本號改 0.107.23。

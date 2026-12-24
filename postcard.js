@@ -8,7 +8,7 @@ import { store, isKid, isAdult } from './store.js';
 import { adultMapSVG, svgToImage, finishRoute, markerOnlySVG, markerNumSVG, gardenSVG, dayInfo, SHAPES } from './map.js';
 import { distM } from './geo.js';
 import { getTheme } from './themes.js';
-import { wrapBalanced } from './textfit.js?v=0.107.20';
+import { wrapBalanced } from './textfit.js?v=0.107.23';
 import { dayKey, fmtDate, fmtTime } from './ui.js';
 
 export const FONT = '-apple-system,BlinkMacSystemFont,"PingFang TC","PingFang SC","Noto Sans TC",sans-serif';

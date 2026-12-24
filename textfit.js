@@ -7,8 +7,11 @@ const SOFT = '，、；：, ;:　 ';                              // 在這些�
 const isW = c => /[A-Za-z0-9_'’\-]/.test(c);
 
 // 把文字切成 n 行（n>=1）。measure(s) 回傳像素寬。回傳 null＝切不出每行都不超過 maxW 的方案。
+// 連續的點（......、。。。、……）當成一個「…」，不會被拆開
+export const normText = t => String(t || '').replace(/[.。．·・]{3,}|…{2,}|[.。．]{2}…+/g, '…').trim();
+
 export function balanced(text, n, maxW, measure) {
-  const ch = [...String(text || '')];
+  const ch = [...normText(text)];
   const N = ch.length;
   if (!N) return [''];
   const part = (a, b) => ch.slice(a, b).join('').replace(/^[ 　]+|[ 　]+$/g, '');
@@ -43,6 +46,7 @@ export function balanced(text, n, maxW, measure) {
 
 // 字體固定：一行 → 平均分 2 行 → 平均分 3 行 …，都放不下就回傳 null
 export function wrapBalanced(measure, text, maxW, maxLines) {
+  text = normText(text);
   for (let n = 1; n <= Math.max(1, maxLines); n++) { const r = balanced(text, n, maxW, measure); if (r) return r; }
   return null;
 }
@@ -51,33 +55,36 @@ export function wrapBalanced(measure, text, maxW, maxLines) {
 // setFont(sz) 要把 ctx.font 設好；回傳 { lines, sz }
 export function fitLines(ctx, setFont, text, maxW, maxLines, size, min, shrink = .85, measure) {
   const m = measure || (s => ctx.measureText(s).width);
-  const t = String(text || '');
+  const t = normText(text);
   const oneMin = Math.max(min, Math.round(size * shrink));
-  for (let sz = size; sz >= oneMin; sz -= 2) { setFont(sz); if (m(t) <= maxW) return { lines: [t], sz }; }
-  let first = null;
-  for (let sz = size; sz >= min; sz -= 2) {
-    setFont(sz);
-    const r = wrapBalanced(m, t, maxW, maxLines);
-    if (!r) continue;
-    if (r.length === 1) return { lines: r, sz };
-    if (!first) first = { lines: r, sz };
-    if (r.soft) return { lines: r, sz };                       // 在逗號／空格斷開，最漂亮
-    if (sz < first.sz * .85) break;                            // 為了斷在逗號，字最多再縮 15%
-  }
-  if (first) { setFont(first.sz); return first; }
-  // 還是放不下：字再縮小一點（最多到 6 成），比出現「…」好
-  for (let sz = min - 2; sz >= Math.max(8, Math.round(min * .6)); sz -= 2) {
-    setFont(sz);
-    const r = wrapBalanced(m, t, maxW, maxLines);
-    if (r) return { lines: r, sz };
-  }
-  // 真的放不下：用最小字、最後一行加「…」
-  setFont(Math.max(8, Math.round(min * .6))); min = Math.max(8, Math.round(min * .6));
-  const r = wrapBalanced(m, t, 1e9, 1) ; let lines = r ? r : [t];
+  // 行數優先：能一行就一行，能兩行就不用三行；同樣行數裡，盡量大字、盡量在逗號斷開
+  const pass = (lo) => {
+    for (let n = 1; n <= Math.max(1, maxLines); n++) {
+      let first = null;
+      const floor = n === 1 ? Math.max(lo, oneMin) : lo;
+      for (let sz = size; sz >= floor; sz -= 2) {
+        setFont(sz);
+        const r = balanced(t, n, maxW, m);
+        if (!r) continue;
+        if (n === 1 || r.soft) return { lines: r, sz };
+        if (!first) first = { lines: r, sz };
+        if (sz < first.sz * .85) break;               // 為了斷在逗號，字最多再縮 15%
+      }
+      if (first) { setFont(first.sz); return first; }
+    }
+    return null;
+  };
+  let r = pass(min);
+  if (r) return r;
+  const floor = Math.max(8, Math.round(min * .6));     // 還是放不下：字再縮小一點（最多到 6 成）
+  r = pass(floor);
+  if (r) return r;
+  // 真的放不下：最小字、最後一行加「…」
+  setFont(floor);
   const out = []; let cur = '';
   for (const c of [...t]) { if (cur && m(cur + c) > maxW) { out.push(cur); cur = c; } else cur += c; }
   if (cur) out.push(cur);
-  lines = out.slice(0, maxLines);
+  const lines = out.slice(0, maxLines);
   if (out.length > maxLines) { let l = lines[maxLines - 1]; while (l && m(l + '…') > maxW) l = l.slice(0, -1); lines[maxLines - 1] = l + '…'; }
-  return { lines, sz: min };
+  return { lines, sz: floor };
 }

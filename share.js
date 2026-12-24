@@ -1,21 +1,21 @@
-// 蜂采 發朋友圈（share.js，v0.107.22）
+// 蜂采 發朋友圈（share.js，v0.107.23）
 // 選照片 → 選文案類型 → 選配圖樣式（分鏡拼貼／明信片／卡通可愛／九宮格切圖）→ 存圖並複製文案。
 // 圖都在手機上用 canvas 畫，照片不會上傳；文案是內建的句子庫，不連網。
 // 這個檔案獨立：打卡、地圖、孩子頁都不用它。入口在 adult.js（底部分頁、打卡內頁、旅行頁、明信片頁）。
 import { esc, toast, uid } from './ui.js';
-import { mountPicker, collectPick, vlogGet, vlogText, TXT as PKT } from './pick.js?v=0.107.22';
-import { themeLines, THEME_CHIPS } from './lines.js?v=0.107.22';
-import { fitLines } from './textfit.js?v=0.107.22';
+import { mountPicker, collectPick, vlogGet, vlogText, TXT as PKT } from './pick.js?v=0.107.23';
+import { themeLines, THEME_CHIPS } from './lines.js?v=0.107.23';
+import { fitLines } from './textfit.js?v=0.107.23';
 import { store } from './store.js';
-import { openGiftHub, drawGiftTab } from './gift.js?v=0.107.22';
-import { workPut, workGet, workDel, workList, draftPut, draftGet, draftDel } from './works.js?v=0.107.22';
+import { openGiftHub, drawGiftTab } from './gift.js?v=0.107.23';
+import { workPut, workGet, workDel, workList, draftPut, draftGet, draftDel } from './works.js?v=0.107.23';
 
 const W = 1080, H = 1440;
 // × 要回到你從哪一頁來的（記著上一個網址）
 let prevHash = null, curHash = location.hash;
 window.addEventListener('hashchange', () => { prevHash = curHash; curHash = location.hash; });
 const MT = { mkImg:'做成圖', mkVid:'做成短片', albN:n=>`手機相簿・${n} 張`, recN:(d,n,p)=>`${d} 天・${n} 張${p?`・${p} 個地點`:''}`, tripNote:'旅行：會做成有地圖的短片', pickNone:'還沒有挑照片', albClear:'清除', src:'照片來源', album:'手機相簿', mapHi:'✨ 旅行有打卡，才做得出「地圖短片」', mapLo:'手機相簿的照片會做成照片加音樂的短片', albumRe:'相簿的照片要重新選。', img: '做圖', vid: '挑照片', fromRec: '從記錄', pickTitle: '從記錄挑', use: '用這些照片', vTrip: '做這趟的短片', vRange: '做短片', vRangeNote: '選好日子後，下一步可以挑範圍、音樂和長度。', none: '這段時間沒有照片', added: n => `加入 ${n} 張` }; // 新增畫面的字集中在這裡，之後做英文版換這張表
-const STYLES = [['collage', '分鏡拼貼'], ['postcard', '明信片'], ['shape', '造型卡'], ['grid', '九宮格']]; // v0.107.22 卡通可愛併進造型卡（內部仍叫 cartoon，舊作品照樣能開）
+const STYLES = [['collage', '分鏡拼貼'], ['postcard', '明信片'], ['shape', '造型卡'], ['grid', '九宮格']]; // v0.107.23 卡通可愛併進造型卡（內部仍叫 cartoon，舊作品照樣能開）
 const STYLE_NAME = { collage: '分鏡拼貼', postcard: '明信片', shape: '造型卡', cartoon: '造型卡', grid: '九宮格' };
 const TYPES = [['daily', '日常'], ['poem', '詩句'], ['family', '親子'], ['funny', '俏皮']];
 const MAXSEL = 9;
@@ -419,7 +419,7 @@ function pcClassic(S, imgs, fs) {
   for (let i = 0; i < 3; i++) { pm.beginPath(); pm.moveTo(560, 130 + i * 28); pm.lineTo(660, 130 + i * 28); pm.stroke(); }
   x.textAlign = 'left'; x.fillStyle = '#2B1B0A';
   const cf = capLines(x, capOr(S, '今天的好時光'), 470, 3, 64, 38, 700, SERIF), cy0 = cf.lines.length > 1 ? 1076 : 1100;
-  cf.lines.forEach((l, i) => x.fillText(l, 90 + (i ? 22 : 0), cy0 + i * cf.lh)); // 兩行：第二行稍微往右，看起來整齊
+  cf.lines.forEach((l, i) => x.fillText(l, 90, cy0 + i * cf.lh)); // 每一行都靠同一邊
   if (dt) { x.fillStyle = '#8A7A60'; x.font = `500 32px ${FONT}`; x.fillText(dt, 90, cy0 + (cf.lines.length - 1) * cf.lh + 60); }
   x.strokeStyle = '#DCCB9C'; x.lineWidth = 3;
   for (let i = 0; i < 3; i++) { x.beginPath(); x.moveTo(600, 1090 + i * 54); x.lineTo(990, 1090 + i * 54); x.stroke(); }
@@ -438,7 +438,7 @@ function pcJournal(S, imgs, fs) { // 手帳貼紙：牛皮紙、紙膠帶、拍�
   star(x, 990, 1350, 34, '#E0577A'); heart(x, 920, 1390, 20, '#4FA58F');
   x.fillStyle = '#4A3420';
   const jb = Math.max(0, ...L.shapes.map(q => q.bb[1] + q.bb[3])), jf = capLines(x, capOr(S, '今天的好時光'), 800, 2, 64, 38, 800, FONT, 0, 1372 - Math.min(jb + 30, 1290));
-  jf.lines.forEach((l, i) => x.fillText(l, 60 + (i ? 22 : 0), 1372 - (jf.lines.length - 1 - i) * jf.lh));
+  jf.lines.forEach((l, i) => x.fillText(l, 60, 1372 - (jf.lines.length - 1 - i) * jf.lh));
   if (dt) { x.fillStyle = '#7A6648'; x.font = `500 32px ${FONT}`; x.fillText(dt, 60, 1418); }
   brand(x, '#7A6648', false, 1418);
   return c;
@@ -454,7 +454,7 @@ function pcMag(S, imgs, fs) { // 雜誌留白
   cells.forEach((b, i) => cover(x, imgs[i], ...b, 0, fs && fs[i]));
   S.shapes = cells.map(b => rectShape(...b.map(v => v * K), 0));
   x.fillStyle = '#1d1d1d'; const mf = capLines(x, capOr(S, '今天的好時光'), 192, 2, 25, 15, 700, SERIF, 0, 324 - 290);
-  mf.lines.forEach((l, i) => x.fillText(l, 22 + (i ? 4 : 0), 324 - (mf.lines.length - 1 - i) * mf.lh));
+  mf.lines.forEach((l, i) => x.fillText(l, 22, 324 - (mf.lines.length - 1 - i) * mf.lh));
   x.fillStyle = '#C8A24A'; x.fillRect(218, 318, 30, 2);
   brand(x, '#8a8478', true, 350);
   return c;
@@ -492,7 +492,7 @@ function pcGlass(S, imgs, fs) { // 透明玻璃（雙層）：字寫在前面那
   const dt = ds(S);
   x.save(); x.shadowColor = 'rgba(0,0,0,.28)'; x.shadowBlur = 4; x.fillStyle = '#fff'; x.textAlign = 'left';
   const lb = dt ? 272 : 284, lf = capLines(x, capOr(S, '今天的好時光'), 190, 2, 20, 12, 300, FONT, 4, lb - 246);
-  lf.lines.forEach((l, i) => spaced(x, l, 42 + (i ? 3 : 0), lb - (lf.lines.length - 1 - i) * lf.lh, lf.gap));
+  lf.lines.forEach((l, i) => spaced(x, l, 42, lb - (lf.lines.length - 1 - i) * lf.lh, lf.gap));
   if (dt) { x.font = `9px ${FONT}`; x.fillStyle = 'rgba(255,255,255,.9)'; spaced(x, dt, 42, 290, 2); }
   x.restore();
   brand(x, 'rgba(255,255,255,.85)', true, 344, true);
@@ -511,7 +511,7 @@ function wrapLines(x, t, maxW) {
   for (const ch of [...t]) { if (cur && x.measureText(cur + ch).width > maxW) { out.push(cur); cur = ch; } else cur += ch; }
   if (cur) out.push(cur); return out;
 }
-// v0.107.22 圖上的字（textfit.js）：一行放得下就一行；差一點就縮字；不然平均分行，標點不落單。maxH＝這塊字可用的高度
+// v0.107.23 圖上的字（textfit.js）：一行放得下就一行；差一點就縮字；不然平均分行，標點不落單。maxH＝這塊字可用的高度
 function capLines(x, t, maxW, maxLines, size, min, weight, family, gap = 0, maxH = Infinity) {
   const r1 = capLines1(x, t, maxW, maxLines, size, min, weight, family, gap, maxH);
   if (gap && r1.lines[r1.lines.length - 1].endsWith('…')) return capLines1(x, t, maxW, maxLines, size, min, weight, family, 0, maxH); // 字距太寬放不下：字距收掉
@@ -598,7 +598,7 @@ function pcDual(S, imgs, fs) { // 雙版卡（v0.61.0）：一張大卡，左白
 
 // ----- 造型卡（v0.54.0：直接輸出造型本身；白底可勾選，取消就是透明 PNG） -----
 function capPlan(x, S, size = 56, maxW = 560) { return capLines(x, capOr(S, '今天的好時光'), maxW, 2, size, 34, 400, HAND); }
-// v0.107.22：日期跟著文字行數往下排；整塊（最後是日期那行）不超過 lim，放不下就把字縮小
+// v0.107.23：日期跟著文字行數往下排；整塊（最後是日期那行）不超過 lim，放不下就把字縮小
 function capDate(x, S, y, col, col2, size = 56, maxW = 560, lim = Infinity) {
   x.textAlign = 'center'; x.fillStyle = col;
   const dt = ds(S); let s0 = size, f, dateB;
@@ -620,7 +620,7 @@ function finishShape(S, c, box) { // 裁成造型的外形；白底就墊白，�
   return o;
 }
 const shCanvas = () => { const c = newCanvas(W, H), x = c.getContext('2d'); x.textBaseline = 'alphabetic'; return [c, x]; };
-// v0.107.22 造型外框裡放 1～4 張照片：整體還是一個造型，照片在裡面自動排好（strip＝長條，由上往下疊）
+// v0.107.23 造型外框裡放 1～4 張照片：整體還是一個造型，照片在裡面自動排好（strip＝長條，由上往下疊）
 function shPhotos(x, S, imgs, fs, px, py, pw, ph, clipFn, oneShape, strip) {
   const n = Math.max(1, imgs.length), cells = strip ? Array.from({ length: n }, (_, i) => [0, i / n, 1, 1 / n]) : (GRID[Math.min(n, 4)] || GRID[1]);
   const boxes = n === 1 ? [[px, py, pw, ph]] : insetCells(cells, px, py, pw, ph, 10);
@@ -832,7 +832,7 @@ function tileSize(S, img) {
 
 // ---------- 主畫面 ----------
 let cur = null, dChain = Promise.resolve();
-// v0.107.22 給短片用：把一張照片套上「復古膠片」和亮度，回傳新的 JPEG（短片面板每張先處理再錄）
+// v0.107.23 給短片用：把一張照片套上「復古膠片」和亮度，回傳新的 JPEG（短片面板每張先處理再錄）
 export async function fxPhoto(blob, fx, lum, max = 1800) {
   const base = await decode(blob, max); let t = base;
   if (fx && fx !== 'none') t = toonize(base, base.width, base.height, fx, { fx: .5, fy: .5, zm: 1 }, 50);
@@ -892,6 +892,7 @@ export function mountShare(root, ctx = {}) {
     <p class="shr-lab">圖上的字</p>
     <label class="shr-chk"><input type="checkbox" id="shrcapon" checked> 印在圖上：地點或自己的字</label>
     <input class="inp shr-pl" id="shrpl" placeholder="地點、心情、一句話都可以" maxlength="40" autocomplete="off">
+    <p class="shr-plh" id="shrplh"></p>
     <p class="shr-lab">文案</p>
     <input class="inp shr-kw" id="shrkw" placeholder="主題（選填）：聖誕、旅行、生日…" maxlength="7" autocomplete="off" aria-label="文案主題，七個字以內">
     <div class="shr-kws" id="shrkws" hidden></div>
@@ -951,6 +952,7 @@ export function mountShare(root, ctx = {}) {
     const a = S.capOn !== false ? (S.capIn || '') : '', b = S.txOn ? tx.value.trim() : '', old = S.cap + '|' + S.nocap;
     S.cap = a && b ? a + '　' + b : a || b; S.nocap = S.capOn === false && !b; CAPLOOSE = !!b;
     pl.disabled = S.capOn === false; pl.classList.toggle('dim', S.capOn === false);
+    const n = [...(S.capIn || '')].length, h = $q('#shrplh'); h.textContent = S.capOn === false ? '' : n > 24 ? `${n} 字：超過 24 字，字會縮小一點` : `建議 24 字以內，排版最好看${n ? `（${n}／24）` : ''}`; h.classList.toggle('over', n > 24);
     if (go && old !== S.cap + '|' + S.nocap) schedule(200);
   }
   let tab = 0;
@@ -1093,7 +1095,7 @@ export function mountShare(root, ctx = {}) {
       const n = Math.min(selItems().length, 6) || 1, key = layOK(S.layout, n) ? S.layout : 'grid';
       box.innerHTML = `<div class="shr-seg one"><button type="button" data-lay="1">換版型　目前：${LAYS.find(l => l[0] === key)[1]} ›</button></div>`; return;
     }
-    if (S.style === 'cartoon' || S.style === 'shape') { // v0.107.22 造型卡：上面是造型框，下面是卡通背景，點哪個就用哪個
+    if (S.style === 'cartoon' || S.style === 'shape') { // v0.107.23 造型卡：上面是造型框，下面是卡通背景，點哪個就用哪個
       const isC = S.style === 'cartoon', seg2 = (k, arr, on) => `<div class="shr-seg g3" role="group">${arr.map(([v, n]) => `<button type="button" class="${on(v) ? 'on' : ''}" data-op="${k}:${v}">${n}</button>`).join('')}</div>`;
       if (isC) { box.innerHTML = `<p class="shr-lab2">造型</p>` + seg2('shp', SHP, () => false) + `<p class="shr-lab2">卡通背景</p>` + seg2('cbg', CBG, v => S.cbg === v); return; }
       box.innerHTML = `<p class="shr-lab2">造型</p>` + seg2('shp', SHP, v => S.shp === v) + `<p class="shr-lab2">卡通背景</p>` + seg2('cbg', CBG, () => false)
@@ -1426,7 +1428,7 @@ export function mountShare(root, ctx = {}) {
         + `<p class="wk-meta">${ix >= 0 ? ix + 1 : 1} / ${n || 1}　${esc(WKN[r.style] || '')}　${d.getFullYear()}.${pad2(d.getMonth() + 1)}.${pad2(d.getDate())}</p>`
         + `<div class="wk-btns"><button type="button" class="btn wk-del${wkDel ? ' sure' : ''}" data-wk="del">${wkDel ? '再按一次刪除' : '刪除'}</button><button type="button" class="btn" data-wk="dl">再下載</button><button type="button" class="btn main" data-wk="edit">再編輯</button></div></div></div>`;
     }
-    if (wkMp && manyMo) { // v0.107.22 選年月：有作品的月份才能點，點了就跳到那個月
+    if (wkMp && manyMo) { // v0.107.23 選年月：有作品的月份才能點，點了就跳到那個月
       const cnt = {}; months.forEach((days, mk) => { let n = 0; days.forEach(ws => { n += ws.length; }); cnt[mk] = n; });
       const yrs = [...new Set([...months.keys()].map(k => +k.split(' ')[0]))];
       if (!yrs.includes(wkMpY)) wkMpY = yrs[0];
@@ -1613,7 +1615,7 @@ export function mountShare(root, ctx = {}) {
 
   tx.value = newLine(); capSync(false); $q('#shrcapon').checked = true; refreshAll(); showEmpty(); schedule(10);
 
-  // ----- 草稿：離開再回來會恢復（只存一份，兩小時內有編輯過就保留，單純打開看不算（v0.107.22））-----
+  // ----- 草稿：離開再回來會恢復（只存一份，兩小時內有編輯過就保留，單純打開看不算（v0.107.23））-----
   const DKEYS = ['type', 'style', 'cut', 'fit', 'zoom', 'cx', 'cy', 'place', 'cap', 'ts', 'layout', 'fx', 'fxs', 'lum', 'capIn', 'capOn', 'txOn', 'txCp', 'nocap', 'fxUser', 'white', 'pcs', 'cbg', 'shp', 'wo', 'cutc', 'cgs', 'cgr', 'cgx', 'cgy', 'dateOn', 'workId', 'workAt'];
   const draftNote = $q('#shrdraft');
   function draftClear() { clearTimeout(dTmr); dSig = ''; dDirty = false; if (draftNote) draftNote.hidden = true; dChain = dChain.then(() => draftDel()).catch(() => {}); }
@@ -1650,7 +1652,7 @@ export function mountShare(root, ctx = {}) {
 
   draftLoad();
 
-  // ----- v0.107.22 做圖／做短片、從記錄挑（來源與範圍的畫面在 pick.js）-----
+  // ----- v0.107.23 做圖／做短片、從記錄挑（來源與範圍的畫面在 pick.js）-----
   let pkImg = null, pkVid = null, pkVidSel = null;
   const goTo = h => { if (ctx.go) ctx.go(h); else location.hash = h; };
   const vidMemo = s => { try { sessionStorage.setItem('fc-sharevid', JSON.stringify({ ...s, at: Date.now() })); } catch (e) { /* 沒關係 */ } };
