@@ -347,3 +347,6 @@ Playwright chromium，390×844，`python3 -m http.server` 開資料夾；種資�
 
 ## v0.107.26
 - share.js：`renderShape` 包 `shBase`，`S.deco`（CBG key／none）：造型以透明底畫一次 → 取外形遮罩 M → 底紋 multiply（疊卡不鋪）→ 還原 `S.shapes` 照片 → `cartoonBg().deco` 貼紙 contain 縮放並裁在 M 內；造型卡 UI「卡通裝飾」`data-op="deco:*"`；`deco` 進 workPut／restore／DKEYS／收藏快照。舊的 cartoon 樣式仍可顯示
+
+## v0.107.27
+- share.js：`shapeDeco(key,d,bw,bh,P,Mc)` 依照片區邊緣（`topY/botY`）放貼紙；`geoBack` 幾何底；照片還原用 `S.pclip`（shPhotos 記下的真正外形）∩ 每格；疊字 `softBlur`（逐半縮放）＋`frRound`（先糊再切邊磨圓）＋`frShape`；字體只剩 `frKey`＝bold/thin/ital（舊值當 bold）

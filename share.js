@@ -1,21 +1,21 @@
-// 蜂采 發朋友圈（share.js，v0.107.26）
+// 蜂采 發朋友圈（share.js，v0.107.27）
 // 選照片 → 選文案類型 → 選配圖樣式（分鏡拼貼／明信片／卡通可愛／九宮格切圖）→ 存圖並複製文案。
 // 圖都在手機上用 canvas 畫，照片不會上傳；文案是內建的句子庫，不連網。
 // 這個檔案獨立：打卡、地圖、孩子頁都不用它。入口在 adult.js（底部分頁、打卡內頁、旅行頁、明信片頁）。
 import { esc, toast, uid } from './ui.js';
-import { mountPicker, collectPick, vlogGet, vlogText, TXT as PKT } from './pick.js?v=0.107.26';
-import { themeLines, THEME_CHIPS } from './lines.js?v=0.107.26';
-import { fitLines } from './textfit.js?v=0.107.26';
+import { mountPicker, collectPick, vlogGet, vlogText, TXT as PKT } from './pick.js?v=0.107.27';
+import { themeLines, THEME_CHIPS } from './lines.js?v=0.107.27';
+import { fitLines } from './textfit.js?v=0.107.27';
 import { store } from './store.js';
-import { openGiftHub, drawGiftTab } from './gift.js?v=0.107.26';
-import { workPut, workGet, workDel, workList, draftPut, draftGet, draftDel } from './works.js?v=0.107.26';
+import { openGiftHub, drawGiftTab } from './gift.js?v=0.107.27';
+import { workPut, workGet, workDel, workList, draftPut, draftGet, draftDel } from './works.js?v=0.107.27';
 
 const W = 1080, H = 1440;
 // × 要回到你從哪一頁來的（記著上一個網址）
 let prevHash = null, curHash = location.hash;
 window.addEventListener('hashchange', () => { prevHash = curHash; curHash = location.hash; });
 const MT = { mkImg:'做成圖', mkVid:'做成短片', albN:n=>`手機相簿・${n} 張`, recN:(d,n,p)=>`${d} 天・${n} 張${p?`・${p} 個地點`:''}`, tripNote:'旅行：會做成有地圖的短片', pickNone:'還沒有挑照片', albClear:'清除', src:'照片來源', album:'手機相簿', mapHi:'✨ 旅行有打卡，才做得出「地圖短片」', mapLo:'手機相簿的照片會做成照片加音樂的短片', albumRe:'相簿的照片要重新選。', img: '做圖', vid: '挑照片', fromRec: '從記錄', pickTitle: '從記錄挑', use: '用這些照片', vTrip: '做這趟的短片', vRange: '做短片', vRangeNote: '選好日子後，下一步可以挑範圍、音樂和長度。', none: '這段時間沒有照片', added: n => `加入 ${n} 張` }; // 新增畫面的字集中在這裡，之後做英文版換這張表
-const STYLES = [['collage', '分鏡拼貼'], ['postcard', '明信片'], ['shape', '造型卡'], ['grid', '九宮格']]; // v0.107.26 卡通可愛併進造型卡（內部仍叫 cartoon，舊作品照樣能開）
+const STYLES = [['collage', '分鏡拼貼'], ['postcard', '明信片'], ['shape', '造型卡'], ['grid', '九宮格']]; // v0.107.27 卡通可愛併進造型卡（內部仍叫 cartoon，舊作品照樣能開）
 const STYLE_NAME = { collage: '分鏡拼貼', postcard: '明信片', shape: '造型卡', cartoon: '造型卡', grid: '九宮格' };
 const TYPES = [['daily', '日常'], ['poem', '詩句'], ['family', '親子'], ['funny', '俏皮']];
 const MAXSEL = 9;
@@ -511,7 +511,7 @@ function wrapLines(x, t, maxW) {
   for (const ch of [...t]) { if (cur && x.measureText(cur + ch).width > maxW) { out.push(cur); cur = ch; } else cur += ch; }
   if (cur) out.push(cur); return out;
 }
-// v0.107.26 圖上的字（textfit.js）：一行放得下就一行；差一點就縮字；不然平均分行，標點不落單。maxH＝這塊字可用的高度
+// v0.107.27 圖上的字（textfit.js）：一行放得下就一行；差一點就縮字；不然平均分行，標點不落單。maxH＝這塊字可用的高度
 function capLines(x, t, maxW, maxLines, size, min, weight, family, gap = 0, maxH = Infinity) {
   const r1 = capLines1(x, t, maxW, maxLines, size, min, weight, family, gap, maxH);
   if (gap && r1.lines[r1.lines.length - 1].endsWith('…')) return capLines1(x, t, maxW, maxLines, size, min, weight, family, 0, maxH); // 字距太寬放不下：字距收掉
@@ -598,7 +598,7 @@ function pcDual(S, imgs, fs) { // 雙版卡（v0.61.0）：一張大卡，左白
 
 // ----- 造型卡（v0.54.0：直接輸出造型本身；白底可勾選，取消就是透明 PNG） -----
 function capPlan(x, S, size = 56, maxW = 560) { return capLines(x, capOr(S, '今天的好時光'), maxW, 2, size, 34, 400, HAND); }
-// v0.107.26：日期跟著文字行數往下排；整塊（最後是日期那行）不超過 lim，放不下就把字縮小
+// v0.107.27：日期跟著文字行數往下排；整塊（最後是日期那行）不超過 lim，放不下就把字縮小
 function capDate(x, S, y, col, col2, size = 56, maxW = 560, lim = Infinity) {
   x.textAlign = 'center'; x.fillStyle = col;
   const dt = ds(S); let s0 = size, f, dateB;
@@ -620,11 +620,11 @@ function finishShape(S, c, box) { // 裁成造型的外形；白底就墊白，�
   return o;
 }
 const shCanvas = () => { const c = newCanvas(W, H), x = c.getContext('2d'); x.textBaseline = 'alphabetic'; return [c, x]; };
-// v0.107.26 造型外框裡放 1～4 張照片：整體還是一個造型，照片在裡面自動排好（strip＝長條，由上往下疊）
+// v0.107.27 造型外框裡放 1～4 張照片：整體還是一個造型，照片在裡面自動排好（strip＝長條，由上往下疊）
 function shPhotos(x, S, imgs, fs, px, py, pw, ph, clipFn, oneShape, strip) {
   const n = Math.max(1, imgs.length), cells = strip ? Array.from({ length: n }, (_, i) => [0, i / n, 1, 1 / n]) : (GRID[Math.min(n, 4)] || GRID[1]);
   const boxes = n === 1 ? [[px, py, pw, ph]] : insetCells(cells, px, py, pw, ph, 10);
-  x.save(); clipFn(x); x.clip();
+  S.pclip = clipFn; x.save(); clipFn(x); x.clip();
   boxes.forEach((b, i) => { x.save(); x.beginPath(); x.rect(b[0] - .5, b[1] - .5, b[2] + 1, b[3] + 1); x.clip(); cover(x, imgs[i], b[0], b[1], b[2], b[3], 0, fs && fs[i]); x.restore(); });
   x.restore();
   S.shapes = n === 1 ? [oneShape] : boxes.map(b => rectShape(b[0], b[1], b[2], b[3], 0));
@@ -681,8 +681,8 @@ function shWin(S, imgs, fs) { // 窗框
   return finishShape(S, c, [70, 50, 940, 1310 + ex]);
 }
 const CUTLAY = { 1: [690, [[0, 0]]], 2: [470, [[0, -245], [0, 245]]], 3: [330, [[0, -330], [0, 0], [0, 330]]], 4: [360, [[-190, -210], [190, -210], [-190, 210], [190, 210]]] };
-// v0.107.26 疊字・霧面大字：字的範圍變成柔邊的磨砂失焦。疊卡樣式和所有樣式的「疊字」共用這一組設定
-const FR_FONTS = [['round', '粗圓'], ['song', '宋體'], ['kai', '楷體'], ['hei', '黑體']];
+// v0.107.27 疊字・霧面大字：字的範圍變成柔邊的磨砂失焦。疊卡樣式和所有樣式的「疊字」共用這一組設定
+const FR_FONTS = [['bold', '粗'], ['thin', '細'], ['ital', '斜']];
 const FR_COLS = { white: [255, 255, 255], gold: [255, 206, 110], pink: [255, 160, 196], blue: [140, 196, 255], black: [24, 22, 30] };
 const FR_COLN = [['white', '磨砂白'], ['gold', '暖黃'], ['pink', '粉'], ['blue', '天藍'], ['black', '黑']];
 const FR_Q = ['旅', '玩', '家', '愛', '樂'];
@@ -691,30 +691,45 @@ const frOn = S => !!S.frOn;
 const frTint = (S, a) => { const c = FR_COLS[S.frCol] || FR_COLS.white; return `rgba(${c[0]},${c[1]},${c[2]},${a})`; };
 const frAlpha = S => (S.frA == null ? 40 : S.frA) / 100;
 const frScale = S => (S.cgs == null ? .85 : S.cgs);
-function frFontOf(S, s) {
-  switch (S.frF || 'round') {
-    case 'song': return { font: `900 ${s}px ${SERIF}`, lw: 6 * s / 470 };
-    case 'kai': return { font: `700 ${s}px "Kaiti TC","BiauKai","STKaiti","Kaiti SC","Noto Serif CJK TC",${SERIF}`, lw: 12 * s / 470 };
-    case 'hei': return { font: `900 ${s}px ${FONT}`, lw: 8 };
-    default: return { font: `900 ${s}px ${FONT}`, lw: 15 * s / 470 }; // 粗圓：加粗描邊＋圓角
-  }
+const frKey = S => (S.frF === 'thin' || S.frF === 'ital' ? S.frF : 'bold'); // 舊作品的字體一律當成粗
+function frFontOf(S, s) { // 字體固定一種，只有粗／細／斜；轉角在 frRound 再磨圓
+  const k = frKey(S);
+  if (k === 'thin') return { font: `300 ${s}px ${FONT}`, lw: 8 * s / 470, rf: 3, skew: 0 };
+  return { font: `900 ${s}px ${FONT}`, lw: 9 * s / 470, rf: 4.5, skew: k === 'ital' ? -.2 : 0 };
+}
+// 乾淨的模糊：一半一半縮小、再一半一半放大，不會有一格一格的方塊
+function softBlur(src, w, h, f) {
+  const n = Math.max(1, Math.round(Math.log2(Math.max(2, f)))), sz = [[w, h]];
+  for (let i = 1; i <= n; i++) sz.push([Math.max(4, Math.ceil(w / 2 ** i)), Math.max(4, Math.ceil(h / 2 ** i))]);
+  let cur = src;
+  for (let i = 1; i < sz.length; i++) { const t = newCanvas(...sz[i]), g = t.getContext('2d'); g.imageSmoothingEnabled = true; g.imageSmoothingQuality = 'high'; g.drawImage(cur, 0, 0, sz[i][0], sz[i][1]); cur = t; }
+  for (let i = sz.length - 2; i >= 0; i--) { const t = newCanvas(...sz[i]), g = t.getContext('2d'); g.imageSmoothingEnabled = true; g.imageSmoothingQuality = 'high'; g.drawImage(cur, 0, 0, sz[i][0], sz[i][1]); cur = t; }
+  return cur;
+}
+// 把字的轉角磨圓：先模糊再切回清楚的邊（像水滴靠在一起），尖角就變成圓角
+function frRound(M, W, H, f) {
+  const B = softBlur(M, W, H, f), g = B.getContext('2d'), id = g.getImageData(0, 0, W, H), d = id.data;
+  for (let i = 3; i < d.length; i += 4) { const t = (d[i] / 255 - .5) * 4.5 + .5; d[i] = t <= 0 ? 0 : t >= 1 ? 255 : t * 255; d[i - 1] = d[i - 2] = d[i - 3] = 0; }
+  g.putImageData(id, 0, 0); return B;
 }
 function frMask(S, W, H, cx, cy, k) { // 字的形狀（黑色），cx, cy＝字的中心，k＝跟 740×960 的卡片比的縮放
   const M = newCanvas(W, H), g = M.getContext('2d'), chars = frChars(S), lay = CUTLAY[Math.max(1, chars.length)], f = frFontOf(S, lay[0]);
   g.fillStyle = g.strokeStyle = '#000'; g.save(); g.translate(cx, cy); g.rotate(S.cgr || 0); g.scale(frScale(S) * k, frScale(S) * k);
+  if (f.skew) g.transform(1, 0, f.skew, 1, 0, 0);
   g.font = f.font; g.textAlign = 'center'; g.textBaseline = 'middle'; g.lineJoin = 'round'; g.lineWidth = f.lw;
   chars.forEach((ch, i) => { g.strokeText(ch, lay[1][i][0], lay[1][i][1]); g.fillText(ch, lay[1][i][0], lay[1][i][1]); });
-  g.restore(); return M;
+  g.restore(); M.rf = f.rf; return M;
 }
+const frShape = (S, W, H, cx, cy, k) => { const M = frMask(S, W, H, cx, cy, k); return softBlur(frRound(M, W, H, Math.max(2, M.rf * k * (frScale(S) || 1))), W, H, 2); }; // 磨圓＋一點柔邊
 // 疊在任何樣式的第一張照片上：只動字的範圍，照片外面不受影響
 function addFrost(S, c) {
   S.frK = 1; S.hit = null; if (S.style !== 'shape') S.off = [0, 0];
   const sh = S.shapes && S.shapes[0], chars = frChars(S); if (!sh || !chars.length) return c;
   const W = c.width, H = c.height, [bx, by, bw, bh] = sh.bb, k = Math.max(.15, Math.min(bw / 740, bh / 960)); S.frK = k;
   const cx = bx + bw / 2 + (S.cgx || 0) * k, cy = by + bh / 2 + (30 + (S.cgy || 0)) * k;
-  const M = frMask(S, W, H, cx, cy, k), mg = M.getContext('2d');
+  const Ms = frShape(S, W, H, cx, cy, k), mg = Ms.getContext('2d');
   mg.globalCompositeOperation = 'destination-in'; mg.fillStyle = '#000'; sh.path(mg); mg.fill(); mg.globalCompositeOperation = 'source-over'; // 只留在這張照片裡面
-  const Ms = smooth(M, W, H, Math.max(2, Math.round(7 * k))), B = smooth(c, W, H, Math.max(3, Math.round(18 * k))), bg = B.getContext('2d');
+  const B = softBlur(c, W, H, Math.max(4, 22 * k)), bg = B.getContext('2d');
   bg.fillStyle = frTint(S, frAlpha(S)); bg.fillRect(0, 0, W, H); bg.globalCompositeOperation = 'destination-in'; bg.drawImage(Ms, 0, 0);
   const o = newCanvas(W, H), og = o.getContext('2d'); og.drawImage(c, 0, 0); og.drawImage(B, 0, 0);
   const off = S.style === 'shape' ? (S.off || [0, 0]) : [0, 0];
@@ -725,13 +740,13 @@ function shCut(S, imgs, fs) { // 疊卡：兩張卡片疊在一起，字（疊�
   const [c, x] = shCanvas();
   const chars = frChars(S), on = frOn(S) && chars.length > 0, n = imgs.length, w = 740, h = 960;
   const gx = w / 2 + (S.cgx || 0), gy = h / 2 + 30 + (S.cgy || 0);
-  const M = on ? frMask(S, w, h, gx, gy, 1) : null, Ms = M ? smooth(M, w, h, 7) : null, cells = insetCells(n >= 4 ? GRID[4] : GRID[n] || GRID[1], 0, 0, w, h, 0);
+  const Ms = on ? frShape(S, w, h, gx, gy, 1) : null, M = Ms, cells = insetCells(n >= 4 ? GRID[4] : GRID[n] || GRID[1], 0, 0, w, h, 0);
   S.frK = 1;
   const card = (cx, cy, a, f, dark) => {
     const P = newCanvas(w, h), pg = P.getContext('2d');
     cells.forEach((b, i) => { pg.save(); pg.beginPath(); pg.rect(b[0] - .5, b[1] - .5, b[2] + 1, b[3] + 1); pg.clip(); cover(pg, imgs[i], b[0], b[1], b[2], b[3], 0, f(i)); pg.restore(); });
     let B = null;
-    if (Ms) { B = smooth(P, w, h, 18); const bg = B.getContext('2d'); bg.fillStyle = frTint(S, dark ? frAlpha(S) * .55 : frAlpha(S)); bg.fillRect(0, 0, w, h); bg.globalCompositeOperation = 'destination-in'; bg.drawImage(Ms, 0, 0); bg.globalCompositeOperation = 'source-over'; }
+    if (Ms) { B = softBlur(P, w, h, 16); const bg = B.getContext('2d'); bg.fillStyle = frTint(S, dark ? frAlpha(S) * .55 : frAlpha(S)); bg.fillRect(0, 0, w, h); bg.globalCompositeOperation = 'destination-in'; bg.drawImage(Ms, 0, 0); bg.globalCompositeOperation = 'source-over'; }
     x.save(); x.translate(cx, cy); x.rotate(a);
     x.save(); softShadow(x, .3, 34, 14); x.fillStyle = '#fff'; x.fillRect(-w / 2, -h / 2, w, h); x.restore();
     x.drawImage(P, -w / 2, -h / 2); if (dark) { x.fillStyle = 'rgba(0,0,0,.2)'; x.fillRect(-w / 2, -h / 2, w, h); }
@@ -746,25 +761,73 @@ function shCut(S, imgs, fs) { // 疊卡：兩張卡片疊在一起，字（疊�
   const out = finishShape(S, c, [20, 40, 1040, 1400]); S.hit = hitFn; return out;
 }
 const shBase = (S, imgs, fs) => ({ arch: shArch, cloud: shCloud, long: shLong, win: shWin, cut: shCut }[S.shp] || shArch)(S, imgs, fs);
-// v0.107.26 造型＋卡通裝飾：裝飾只在造型裡面。底紋用「正片疊底」鋪在造型的底色上（字還是看得到），貼紙疊在最上面；都只留在造型的範圍內
+// v0.107.27 造型＋卡通裝飾：貼紙跟著「照片區的邊緣」走（站在照片上緣、長在下緣），不再放在畫布四角；標題和日期那一塊不放貼紙
+function shapeDeco(key, d, bw, bh, P, Mc) {
+  const Md = Mc.getImageData(0, 0, bw, bh).data, topM = x => { x = Math.max(0, Math.min(bw - 1, x | 0)); for (let y = 0; y < bh; y++) if (Md[(y * bw + x) * 4 + 3] > 128) return y; return 0; };
+  const Pd = P.getImageData(0, 0, bw, bh).data, A = (x, y) => Pd[((y | 0) * bw + (x | 0)) * 4 + 3] > 128;
+  let x0 = bw, x1 = 0, y0 = bh, y1 = 0;
+  for (let y = 0; y < bh; y += 4) for (let x = 0; x < bw; x += 4) if (A(x, y)) { if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; }
+  if (x1 <= x0) return;
+  const pw = x1 - x0, topY = x => { x = Math.max(0, Math.min(bw - 1, x)); for (let y = 0; y < bh; y++) if (A(x, y)) return y; return y0; };
+  const botY = x => { x = Math.max(0, Math.min(bw - 1, x)); for (let y = bh - 1; y >= 0; y--) if (A(x, y)) return y; return y1; };
+  const fx = f => x0 + pw * f, sc = Math.max(.7, Math.min(1.25, pw / 560)); d.save(); d.lineCap = 'round'; d.lineJoin = 'round';
+  if (key === 'stick') {
+    const ink = '#222', S0 = 86 * sc;
+    [[.24, POSE.run], [.52, POSE.wave], [.8, POSE.jump]].forEach(([f, pose], i) => { const x = fx(f), tp = topY(x), room = tp - topM(x) - 10, z = Math.max(34, Math.min(S0, room / 1.2)), y = tp + 6; stick(d, x, y - z * 1.12, z, pose, ink); if (i === 2) heart(d, x + 50 * sc, y - z * 1.2, 12 * sc, '#E8505B'); });
+    star(d, fx(.38), topY(fx(.38)) - 22 * sc, 12 * sc, '#FFC400'); star(d, fx(.66), topY(fx(.66)) - 26 * sc, 9 * sc, '#FFC400');
+    const yb = botY(x1 - 10) - 8; stick(d, x1 - 16 * sc, yb - 64 * sc * 1.12, 64 * sc, { ...POSE.flag, flag: '#E8505B' }, ink);
+  } else if (key === 'grass') {
+    const hill = [], st = 14; for (let x = x0; x <= x1; x += st) { const b = botY(x); hill.push([x, b - 26 * sc + Math.sin(x / 38) * 9 * sc, b + 6]); }
+    d.fillStyle = '#6DBB5E'; d.beginPath(); hill.forEach(([x, yt], i) => (i ? d.lineTo(x, yt) : d.moveTo(x, yt))); for (let i = hill.length - 1; i >= 0; i--) d.lineTo(hill[i][0], hill[i][2]); d.closePath(); d.fill();
+    d.strokeStyle = '#3E9E48'; d.lineWidth = 5 * sc; for (let x = x0 + 8; x <= x1; x += 22) { const h = hill[Math.min(hill.length - 1, Math.round((x - x0) / st))][1], n = 22 + ((x / 22) % 3) * 12 * sc; d.beginPath(); d.moveTo(x, h + 10); d.quadraticCurveTo(x + 4, h - n * .5, x + ((x / 22) % 2 ? 12 : -12), h - n); d.stroke(); }
+    [[.16, '#fff', '#FFC83D', 1], [.5, '#FFB3C7', '#FFE27A', .85], [.84, '#fff', '#FFC83D', 1]].forEach(([f, c1, c2, z]) => { const x = fx(f), h = hill[Math.min(hill.length - 1, Math.round((x - x0) / st))][1]; d.strokeStyle = '#3E9E48'; d.lineWidth = 5; seg2(d, x, h + 8, x, h - 40 * sc * z); flower(d, x, h - 52 * sc * z, 22 * sc * z, c1, c2); });
+    d.fillStyle = '#E53935'; d.beginPath(); d.arc(fx(.7), hill[Math.min(hill.length - 1, Math.round((fx(.7) - x0) / st))][1] - 6, 11 * sc, Math.PI, 0); d.fill(); d.fillStyle = '#222'; d.fillRect(fx(.7) - 11 * sc, hill[Math.min(hill.length - 1, Math.round((fx(.7) - x0) / st))][1] - 7, 22 * sc, 2);
+  } else if (key === 'geo') {
+    d.strokeStyle = '#2B1B0A'; d.lineWidth = 6 * sc; d.beginPath(); const zy = topY(fx(.5)) - 24 * sc; for (let i = 0; i < 9; i++) { const x = fx(.3) + i * 16 * sc; (i ? d.lineTo(x, zy + (i % 2 ? 12 : -12) * sc) : d.moveTo(x, zy)); } d.stroke();
+    d.fillStyle = '#2B1B0A'; [0, 1, 2].forEach(i => { d.beginPath(); d.arc(x1 - 36 * sc - i * 22 * sc, botY(x1 - 30) - 22 * sc, 6 * sc, 0, 7); d.fill(); });
+    d.fillStyle = '#FF8A7A'; d.beginPath(); d.arc(fx(.82), topY(fx(.82)) - 6, 12 * sc, 0, 7); d.fill();
+  } else if (key === 'pink') {
+    flower(d, fx(.1), topY(fx(.1)) + 6, 46 * sc, '#FF8FB1', '#FFF6D6'); star(d, fx(.9), topY(fx(.9)) + 2, 38 * sc, '#FFC400');
+    flower(d, fx(.9), botY(fx(.9)) - 6, 30 * sc, '#FFC400', '#fff'); heart(d, fx(.06), botY(fx(.06)) - 18, 26 * sc, '#FF8FB1'); sparkle(d, fx(.5), topY(fx(.5)) - 20 * sc, 28 * sc, '#fff'); sparkle(d, fx(.78), botY(fx(.78)) - 6, 22 * sc, '#fff');
+  } else if (key === 'cloud') {
+    const puff = (x, y, z) => { d.save(); d.shadowColor = 'rgba(70,140,210,.35)'; d.shadowBlur = 14; d.fillStyle = '#fff'; [[0, 0, 28], [34, -14, 36], [76, -2, 28], [40, 8, 30]].forEach(([a, b, r]) => { d.beginPath(); d.arc(x + a * z, y + b * z, r * z, 0, 7); d.fill(); }); d.restore(); };
+    puff(fx(.04), topY(fx(.2)) + 14, 1.3 * sc); puff(fx(.7), botY(fx(.8)) - 34 * sc, .95 * sc); puff(fx(.56), topY(fx(.56)) - 6, .8 * sc);
+    star(d, fx(.9), topY(fx(.9)) + 6, 26 * sc, '#FFC400'); heart(d, fx(.12), botY(fx(.12)) - 14, 20 * sc, '#FF8FB0'); sparkle(d, fx(.3), topY(fx(.3)) - 16 * sc, 16 * sc, '#fff');
+  } else if (key === 'night') {
+    const mx = fx(.84), my = topY(mx) - 6; d.fillStyle = '#F1D9A0'; d.beginPath(); d.arc(mx, my, 34 * sc, 0, 7); d.fill(); d.fillStyle = 'rgba(70,50,120,.9)'; d.beginPath(); d.arc(mx + 16 * sc, my - 8 * sc, 30 * sc, 0, 7); d.fill();
+    d.strokeStyle = 'rgba(255,255,255,.55)'; d.lineWidth = 6 * sc; seg2(d, fx(.06), topY(fx(.1)) - 4, fx(.26), topY(fx(.26)) - 40 * sc); d.strokeStyle = '#fff'; d.lineWidth = 3 * sc; seg2(d, fx(.12), topY(fx(.12)) - 10 * sc, fx(.26), topY(fx(.26)) - 40 * sc);
+    sparkle(d, fx(.5), topY(fx(.5)) - 24 * sc, 22 * sc, '#fff'); sparkle(d, fx(.06), botY(fx(.06)) - 20, 20 * sc, '#E8D29A'); sparkle(d, fx(.92), botY(fx(.92)) - 16, 18 * sc, '#fff'); sparkle(d, fx(.6), botY(fx(.6)) + 0, 12 * sc, '#E8D29A');
+  }
+  d.restore();
+}
+function geoBack(g, bw, bh, bb) { // 幾何色塊：大塊的色塊從照片後面探出來，標題那一塊保持乾淨
+  const [x0, y0, x1, y1] = bb; g.fillStyle = '#FFF3DC'; g.fillRect(0, 0, bw, bh);
+  g.fillStyle = '#FFB3A7'; g.beginPath(); g.arc(x0 + 10, y0 + 20, 170, 0, 7); g.fill();
+  g.fillStyle = '#8FD3C4'; g.beginPath(); g.moveTo(x1 + 20, y0 - 60); g.lineTo(x1 + 20, y0 + 230); g.lineTo(x1 - 230, y0 - 60); g.fill();
+  g.fillStyle = '#FFD966'; g.fillRect(x1 - 150, y1 - 110, 190, 130);
+  g.fillStyle = '#9DB8FF'; g.beginPath(); g.moveTo(x0 - 30, y1 + 14); g.lineTo(x0 + 80, y1 - 140); g.lineTo(x0 + 200, y1 + 14); g.fill();
+}
 function renderShape(S, imgs, fs) {
   const key = S.deco;
   if (!key || key === 'none' || !CBG.some(a => a[0] === key)) return shBase(S, imgs, fs);
-  const w0 = S.white; S.white = false; let T; try { T = shBase(S, imgs, fs); } finally { S.white = w0; }
-  const bw = T.width, bh = T.height, R = newCanvas(bw, bh), r = R.getContext('2d'), B = cartoonBg(key);
+  const w0 = S.white; S.white = false; S.pclip = null; let T; try { T = shBase(S, imgs, fs); } finally { S.white = w0; }
+  const bw = T.width, bh = T.height, R = newCanvas(bw, bh), r = R.getContext('2d'), B = cartoonBg(key), [ox, oy] = S.off || [0, 0];
   if (S.white !== false) { r.fillStyle = '#fff'; r.fillRect(0, 0, bw, bh); }
   r.drawImage(T, 0, 0);
   const M = newCanvas(bw, bh), mg = M.getContext('2d'); mg.drawImage(T, 0, 0);
-  const id = mg.getImageData(0, 0, bw, bh), d = id.data; for (let i = 3; i < d.length; i += 4) { d[i] = d[i] >= 200 ? 255 : 0; } mg.putImageData(id, 0, 0);
-  const cover1 = (src, sc) => { const t = newCanvas(bw, bh), g = t.getContext('2d'), dw = W * sc, dh = H * sc; g.drawImage(src, (bw - dw) / 2, (bh - dh) / 2, dw, dh); return [t, g]; };
-  const [bt, bg] = cover1(B.c, Math.max(bw / W, bh / H));
+  const id = mg.getImageData(0, 0, bw, bh), dd = id.data; for (let i = 3; i < dd.length; i += 4) { dd[i] = dd[i] >= 200 ? 255 : 0; } mg.putImageData(id, 0, 0);
+  const photoClip = (g, sh) => { g.beginPath(); if (S.pclip) { g.save(); g.translate(-ox, -oy); S.pclip(g); g.restore(); g.clip(); } sh.path(g); g.clip(); }; // 照片真正的外形：圓弧 ∩ 每格
+  const P = newCanvas(bw, bh), pg = P.getContext('2d');
+  (S.shapes || []).forEach(sh => { pg.save(); photoClip(pg, sh); pg.fillStyle = '#000'; pg.fillRect(0, 0, bw, bh); pg.restore(); });
+  const bt = newCanvas(bw, bh), bg = bt.getContext('2d');
+  if (key === 'geo') { const sb = (S.shapes || []).reduce((a, sh) => [Math.min(a[0], sh.bb[0]), Math.min(a[1], sh.bb[1]), Math.max(a[2], sh.bb[0] + sh.bb[2]), Math.max(a[3], sh.bb[1] + sh.bb[3])], [bw, bh, 0, 0]); geoBack(bg, bw, bh, sb); }
+  else { const sc = Math.max(bw / W, bh / H), dw = W * sc, dh = H * sc; bg.drawImage(B.c, (bw - dw) / 2, (bh - dh) / 2, dw, dh); }
   if (B.glass) { bg.fillStyle = 'rgba(255,255,255,.55)'; bg.fillRect(0, 0, bw, bh); } // 夜空太黑，字會看不見，淡一點
   bg.globalCompositeOperation = 'destination-in'; bg.drawImage(M, 0, 0);
   if (S.shp !== 'cut') { r.save(); r.globalCompositeOperation = 'multiply'; r.drawImage(bt, 0, 0); r.restore(); } // 疊卡的底是兩張照片，不鋪底紋，只放貼紙
-  (S.shapes || []).forEach(sh => { r.save(); sh.path(r); r.clip(); r.drawImage(T, 0, 0); r.restore(); }); // 照片還原，不被底紋蓋到
-  const D = newCanvas(W, H); B.deco(D.getContext('2d'));
-  const [dt2, dg] = cover1(D, Math.min(bw / W, bh / H)); dg.globalCompositeOperation = 'destination-in'; dg.drawImage(M, 0, 0);
-  r.drawImage(dt2, 0, 0);
+  (S.shapes || []).forEach(sh => { r.save(); photoClip(r, sh); r.drawImage(T, 0, 0); r.restore(); }); // 照片還原（照著真正的外形，拱門上面的角不會留白）
+  const D = newCanvas(bw, bh), dg = D.getContext('2d'); shapeDeco(key, dg, bw, bh, pg, mg); dg.globalCompositeOperation = 'destination-in'; dg.drawImage(M, 0, 0);
+  r.drawImage(D, 0, 0);
   return R;
 }
 
@@ -893,7 +956,7 @@ function tileSize(S, img) {
 
 // ---------- 主畫面 ----------
 let cur = null, dChain = Promise.resolve();
-// v0.107.26 給短片用：把一張照片套上「復古膠片」和亮度，回傳新的 JPEG（短片面板每張先處理再錄）
+// v0.107.27 給短片用：把一張照片套上「復古膠片」和亮度，回傳新的 JPEG（短片面板每張先處理再錄）
 export async function fxPhoto(blob, fx, lum, max = 1800) {
   const base = await decode(blob, max); let t = base;
   if (fx && fx !== 'none') t = toonize(base, base.width, base.height, fx, { fx: .5, fy: .5, zm: 1 }, 50);
@@ -1004,7 +1067,7 @@ export function mountShare(root, ctx = {}) {
     if (!q('#shrfron')) return;
     q('#shrfron').checked = on; q('#shrfron').disabled = g; q('#shrfrb').hidden = !on; q('#shrfrg').hidden = !g; q('#shrfr').classList.toggle('off', !on);
     const ci = q('#shrcut'); if (document.activeElement !== ci) ci.value = S.cutc == null ? '旅' : S.cutc;
-    q('#shrfrf').querySelectorAll('button').forEach(b => b.classList.toggle('on', b.dataset.frf === (S.frF || 'round')));
+    q('#shrfrf').querySelectorAll('button').forEach(b => b.classList.toggle('on', b.dataset.frf === frKey(S)));
     q('#shrfrc').querySelectorAll('button').forEach(b => b.classList.toggle('on', b.dataset.frc === (S.frCol || 'white')));
     q('#shrfra').value = S.frA == null ? 40 : S.frA; q('#shrcs').value = Math.round(frScale(S) * 100);
   }
@@ -1199,7 +1262,7 @@ export function mountShare(root, ctx = {}) {
       const n = Math.min(selItems().length, 6) || 1, key = layOK(S.layout, n) ? S.layout : 'grid';
       box.innerHTML = `<div class="shr-seg one"><button type="button" data-lay="1">換版型　目前：${LAYS.find(l => l[0] === key)[1]} ›</button></div>`; return;
     }
-    if (S.style === 'cartoon' || S.style === 'shape') { // v0.107.26 造型卡：上面是造型框，下面是卡通背景，點哪個就用哪個
+    if (S.style === 'cartoon' || S.style === 'shape') { // v0.107.27 造型卡：上面是造型框，下面是卡通背景，點哪個就用哪個
       const isC = S.style === 'cartoon', seg2 = (k, arr, on) => `<div class="shr-seg g3" role="group">${arr.map(([v, n]) => `<button type="button" class="${on(v) ? 'on' : ''}" data-op="${k}:${v}">${n}</button>`).join('')}</div>`;
       if (isC) { box.innerHTML = `<p class="shr-lab2">造型</p>` + seg2('shp', SHP, () => false) + `<p class="shr-lab2">卡通背景</p>` + seg2('cbg', CBG, v => S.cbg === v); return; }
       box.innerHTML = `<p class="shr-lab2">造型</p>` + seg2('shp', SHP, v => S.shp === v) + `<p class="shr-lab2">卡通裝飾（疊在造型裡面）</p>` + seg2('deco', [['none', '無'], ...CBG], v => (S.deco || 'none') === v)
@@ -1524,7 +1587,7 @@ export function mountShare(root, ctx = {}) {
         + `<p class="wk-meta">${ix >= 0 ? ix + 1 : 1} / ${n || 1}　${esc(WKN[r.style] || '')}　${d.getFullYear()}.${pad2(d.getMonth() + 1)}.${pad2(d.getDate())}</p>`
         + `<div class="wk-btns"><button type="button" class="btn wk-del${wkDel ? ' sure' : ''}" data-wk="del">${wkDel ? '再按一次刪除' : '刪除'}</button><button type="button" class="btn" data-wk="dl">再下載</button><button type="button" class="btn main" data-wk="edit">再編輯</button></div></div></div>`;
     }
-    if (wkMp && manyMo) { // v0.107.26 選年月：有作品的月份才能點，點了就跳到那個月
+    if (wkMp && manyMo) { // v0.107.27 選年月：有作品的月份才能點，點了就跳到那個月
       const cnt = {}; months.forEach((days, mk) => { let n = 0; days.forEach(ws => { n += ws.length; }); cnt[mk] = n; });
       const yrs = [...new Set([...months.keys()].map(k => +k.split(' ')[0]))];
       if (!yrs.includes(wkMpY)) wkMpY = yrs[0];
@@ -1711,7 +1774,7 @@ export function mountShare(root, ctx = {}) {
 
   tx.value = newLine(); capSync(false); $q('#shrcapon').checked = true; refreshAll(); showEmpty(); schedule(10);
 
-  // ----- 草稿：離開再回來會恢復（只存一份，兩小時內有編輯過就保留，單純打開看不算（v0.107.26））-----
+  // ----- 草稿：離開再回來會恢復（只存一份，兩小時內有編輯過就保留，單純打開看不算（v0.107.27））-----
   const DKEYS = ['type', 'style', 'cut', 'fit', 'zoom', 'cx', 'cy', 'place', 'cap', 'ts', 'layout', 'fx', 'fxs', 'lum', 'capIn', 'capOn', 'txOn', 'txCp', 'nocap', 'fxUser', 'white', 'pcs', 'cbg', 'shp', 'wo', 'cutc', 'deco', 'frOn', 'frF', 'frCol', 'frA', 'cgs', 'cgr', 'cgx', 'cgy', 'dateOn', 'workId', 'workAt'];
   const draftNote = $q('#shrdraft');
   function draftClear() { clearTimeout(dTmr); dSig = ''; dDirty = false; if (draftNote) draftNote.hidden = true; dChain = dChain.then(() => draftDel()).catch(() => {}); }
@@ -1748,7 +1811,7 @@ export function mountShare(root, ctx = {}) {
 
   draftLoad();
 
-  // ----- v0.107.26 做圖／做短片、從記錄挑（來源與範圍的畫面在 pick.js）-----
+  // ----- v0.107.27 做圖／做短片、從記錄挑（來源與範圍的畫面在 pick.js）-----
   let pkImg = null, pkVid = null, pkVidSel = null;
   const goTo = h => { if (ctx.go) ctx.go(h); else location.hash = h; };
   const vidMemo = s => { try { sessionStorage.setItem('fc-sharevid', JSON.stringify({ ...s, at: Date.now() })); } catch (e) { /* 沒關係 */ } };
