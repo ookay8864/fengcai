@@ -331,3 +331,6 @@ Playwright chromium，390×844，`python3 -m http.server` 開資料夾；種資�
 
 ## v0.107.21
 - share.js：#shrdoff 改成開關 #shrdon（在文字分頁最上面 .shr-date）；#shrmos 移到 .shr-labrow（照片效果同一行）。app.css 末尾 .shr-labrow / .shr-dsw。
+
+## v0.107.22
+- share.js：#shrdon 改成按鈕（.dseg-l）、#shrdl 變成 .shr-dseg 分段按鈕；app.css 末尾 .shr-dseg 系列。

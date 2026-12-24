@@ -2883,3 +2883,17 @@ div.rt-open{cursor:default}
 .shr-dsw input::after{content:"";position:absolute;top:3px;left:3px;width:26px;height:26px;border-radius:50%;background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.25);transition:transform .2s}
 .shr-dsw input:checked{background:var(--honey)}
 .shr-dsw input:checked::after{transform:translateX(20px)}
+
+/* v0.107.22 日期：分段按鈕（左＝印在圖上開關，右＝改日期）；手指打碼緊貼在「照片效果」右邊 */
+.shr-labrow{justify-content:flex-start;gap:12px}
+.shr-date{justify-content:flex-start}
+.shr-dseg{display:inline-flex;align-items:stretch;border:1px solid var(--line);border-radius:99px;background:var(--card,#fff);overflow:hidden;max-width:100%}
+.shr-dseg .dseg-l,.shr-dseg .dseg-r{position:relative;display:inline-flex;align-items:center;gap:4px;min-height:40px;padding:0 14px;font-size:14px;font-weight:700;color:var(--ink);background:none;border:0;cursor:pointer;white-space:nowrap;font-family:inherit}
+.shr-dseg .dseg-l{background:var(--honey-soft);padding-right:12px}
+.shr-dseg .dseg-l b{font-weight:800}
+.shr-dseg .dseg-l i{font-style:normal;font-weight:800;color:var(--honey-deep,#B07A00)}
+.shr-dseg .dseg-r{border-left:1px solid var(--line);color:var(--ink-soft);overflow:hidden}
+.shr-dseg .dseg-r input[type=date]{position:absolute;inset:0;opacity:0;width:100%;height:100%;cursor:pointer}
+.shr-dseg.dim .dseg-l{background:#EFEBE3;color:var(--ink-soft)}
+.shr-dseg.dim .dseg-l b{text-decoration:line-through;opacity:.55}
+.shr-dseg.dim .dseg-l i{color:var(--ink-soft);font-weight:700}
