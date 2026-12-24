@@ -1,21 +1,21 @@
-// 蜂采 發朋友圈（share.js，v0.107.23）
+// 蜂采 發朋友圈（share.js，v0.107.24）
 // 選照片 → 選文案類型 → 選配圖樣式（分鏡拼貼／明信片／卡通可愛／九宮格切圖）→ 存圖並複製文案。
 // 圖都在手機上用 canvas 畫，照片不會上傳；文案是內建的句子庫，不連網。
 // 這個檔案獨立：打卡、地圖、孩子頁都不用它。入口在 adult.js（底部分頁、打卡內頁、旅行頁、明信片頁）。
 import { esc, toast, uid } from './ui.js';
-import { mountPicker, collectPick, vlogGet, vlogText, TXT as PKT } from './pick.js?v=0.107.23';
-import { themeLines, THEME_CHIPS } from './lines.js?v=0.107.23';
-import { fitLines } from './textfit.js?v=0.107.23';
+import { mountPicker, collectPick, vlogGet, vlogText, TXT as PKT } from './pick.js?v=0.107.24';
+import { themeLines, THEME_CHIPS } from './lines.js?v=0.107.24';
+import { fitLines } from './textfit.js?v=0.107.24';
 import { store } from './store.js';
-import { openGiftHub, drawGiftTab } from './gift.js?v=0.107.23';
-import { workPut, workGet, workDel, workList, draftPut, draftGet, draftDel } from './works.js?v=0.107.23';
+import { openGiftHub, drawGiftTab } from './gift.js?v=0.107.24';
+import { workPut, workGet, workDel, workList, draftPut, draftGet, draftDel } from './works.js?v=0.107.24';
 
 const W = 1080, H = 1440;
 // × 要回到你從哪一頁來的（記著上一個網址）
 let prevHash = null, curHash = location.hash;
 window.addEventListener('hashchange', () => { prevHash = curHash; curHash = location.hash; });
 const MT = { mkImg:'做成圖', mkVid:'做成短片', albN:n=>`手機相簿・${n} 張`, recN:(d,n,p)=>`${d} 天・${n} 張${p?`・${p} 個地點`:''}`, tripNote:'旅行：會做成有地圖的短片', pickNone:'還沒有挑照片', albClear:'清除', src:'照片來源', album:'手機相簿', mapHi:'✨ 旅行有打卡，才做得出「地圖短片」', mapLo:'手機相簿的照片會做成照片加音樂的短片', albumRe:'相簿的照片要重新選。', img: '做圖', vid: '挑照片', fromRec: '從記錄', pickTitle: '從記錄挑', use: '用這些照片', vTrip: '做這趟的短片', vRange: '做短片', vRangeNote: '選好日子後，下一步可以挑範圍、音樂和長度。', none: '這段時間沒有照片', added: n => `加入 ${n} 張` }; // 新增畫面的字集中在這裡，之後做英文版換這張表
-const STYLES = [['collage', '分鏡拼貼'], ['postcard', '明信片'], ['shape', '造型卡'], ['grid', '九宮格']]; // v0.107.23 卡通可愛併進造型卡（內部仍叫 cartoon，舊作品照樣能開）
+const STYLES = [['collage', '分鏡拼貼'], ['postcard', '明信片'], ['shape', '造型卡'], ['grid', '九宮格']]; // v0.107.24 卡通可愛併進造型卡（內部仍叫 cartoon，舊作品照樣能開）
 const STYLE_NAME = { collage: '分鏡拼貼', postcard: '明信片', shape: '造型卡', cartoon: '造型卡', grid: '九宮格' };
 const TYPES = [['daily', '日常'], ['poem', '詩句'], ['family', '親子'], ['funny', '俏皮']];
 const MAXSEL = 9;
@@ -499,7 +499,7 @@ function pcGlass(S, imgs, fs) { // 透明玻璃（雙層）：字寫在前面那
   return c;
 }
 // ---------- v0.53.0：手寫字卡、雙版卡、造型卡（拱門／雲朵／長條／窗框／鏤空字） ----------
-const SHP = [['arch', '拱門'], ['cloud', '雲朵'], ['long', '長條'], ['win', '窗框'], ['cut', '鏤空字']];
+const SHP = [['arch', '拱門'], ['cloud', '雲朵'], ['long', '長條'], ['win', '窗框'], ['cut', '疊卡']];
 const HAND = '"Hannotate TC","HanziPen TC","Kaiti TC","BiauKai","STKaiti",cursive,' + FONT;
 const rotPt = (px, py, cx, cy, a) => { const c = Math.cos(a), s = Math.sin(a), dx = px - cx, dy = py - cy; return [cx + dx * c - dy * s, cy + dx * s + dy * c]; };
 function polyRect(cx, cy, w, h, a) { // 轉了角度的方塊，拿來做手勢的點擊範圍
@@ -511,7 +511,7 @@ function wrapLines(x, t, maxW) {
   for (const ch of [...t]) { if (cur && x.measureText(cur + ch).width > maxW) { out.push(cur); cur = ch; } else cur += ch; }
   if (cur) out.push(cur); return out;
 }
-// v0.107.23 圖上的字（textfit.js）：一行放得下就一行；差一點就縮字；不然平均分行，標點不落單。maxH＝這塊字可用的高度
+// v0.107.24 圖上的字（textfit.js）：一行放得下就一行；差一點就縮字；不然平均分行，標點不落單。maxH＝這塊字可用的高度
 function capLines(x, t, maxW, maxLines, size, min, weight, family, gap = 0, maxH = Infinity) {
   const r1 = capLines1(x, t, maxW, maxLines, size, min, weight, family, gap, maxH);
   if (gap && r1.lines[r1.lines.length - 1].endsWith('…')) return capLines1(x, t, maxW, maxLines, size, min, weight, family, 0, maxH); // 字距太寬放不下：字距收掉
@@ -598,7 +598,7 @@ function pcDual(S, imgs, fs) { // 雙版卡（v0.61.0）：一張大卡，左白
 
 // ----- 造型卡（v0.54.0：直接輸出造型本身；白底可勾選，取消就是透明 PNG） -----
 function capPlan(x, S, size = 56, maxW = 560) { return capLines(x, capOr(S, '今天的好時光'), maxW, 2, size, 34, 400, HAND); }
-// v0.107.23：日期跟著文字行數往下排；整塊（最後是日期那行）不超過 lim，放不下就把字縮小
+// v0.107.24：日期跟著文字行數往下排；整塊（最後是日期那行）不超過 lim，放不下就把字縮小
 function capDate(x, S, y, col, col2, size = 56, maxW = 560, lim = Infinity) {
   x.textAlign = 'center'; x.fillStyle = col;
   const dt = ds(S); let s0 = size, f, dateB;
@@ -620,7 +620,7 @@ function finishShape(S, c, box) { // 裁成造型的外形；白底就墊白，�
   return o;
 }
 const shCanvas = () => { const c = newCanvas(W, H), x = c.getContext('2d'); x.textBaseline = 'alphabetic'; return [c, x]; };
-// v0.107.23 造型外框裡放 1～4 張照片：整體還是一個造型，照片在裡面自動排好（strip＝長條，由上往下疊）
+// v0.107.24 造型外框裡放 1～4 張照片：整體還是一個造型，照片在裡面自動排好（strip＝長條，由上往下疊）
 function shPhotos(x, S, imgs, fs, px, py, pw, ph, clipFn, oneShape, strip) {
   const n = Math.max(1, imgs.length), cells = strip ? Array.from({ length: n }, (_, i) => [0, i / n, 1, 1 / n]) : (GRID[Math.min(n, 4)] || GRID[1]);
   const boxes = n === 1 ? [[px, py, pw, ph]] : insetCells(cells, px, py, pw, ph, 10);
@@ -681,27 +681,67 @@ function shWin(S, imgs, fs) { // 窗框
   return finishShape(S, c, [70, 50, 940, 1310 + ex]);
 }
 const CUTLAY = { 1: [690, [[0, 0]]], 2: [470, [[0, -245], [0, 245]]], 3: [330, [[0, -330], [0, 0], [0, 330]]], 4: [360, [[-190, -210], [190, -210], [-190, 210], [190, 210]]] };
-function shCut(S, imgs, fs) { // 鏤空字：整張照片都在，字的範圍變成柔邊的磨砂失焦
+// v0.107.24 疊字・霧面大字：字的範圍變成柔邊的磨砂失焦。疊卡樣式和所有樣式的「疊字」共用這一組設定
+const FR_FONTS = [['round', '粗圓'], ['song', '宋體'], ['kai', '楷體'], ['hei', '黑體']];
+const FR_COLS = { white: [255, 255, 255], gold: [255, 206, 110], pink: [255, 160, 196], blue: [140, 196, 255], black: [24, 22, 30] };
+const FR_COLN = [['white', '磨砂白'], ['gold', '暖黃'], ['pink', '粉'], ['blue', '天藍'], ['black', '黑']];
+const FR_Q = ['旅', '玩', '家', '愛', '樂'];
+const frChars = S => [...(S.cutc == null ? '旅' : S.cutc)].slice(0, 4);
+const frOn = S => (S.frOn != null ? !!S.frOn : S.style === 'shape' && S.shp === 'cut');
+const frTint = (S, a) => { const c = FR_COLS[S.frCol] || FR_COLS.white; return `rgba(${c[0]},${c[1]},${c[2]},${a})`; };
+const frAlpha = S => (S.frA == null ? 40 : S.frA) / 100;
+const frScale = S => (S.cgs == null ? .85 : S.cgs);
+function frFontOf(S, s) {
+  switch (S.frF || 'round') {
+    case 'song': return { font: `900 ${s}px ${SERIF}`, lw: 6 * s / 470 };
+    case 'kai': return { font: `700 ${s}px "Kaiti TC","BiauKai","STKaiti","Kaiti SC","Noto Serif CJK TC",${SERIF}`, lw: 12 * s / 470 };
+    case 'hei': return { font: `900 ${s}px ${FONT}`, lw: 8 };
+    default: return { font: `900 ${s}px ${FONT}`, lw: 15 * s / 470 }; // 粗圓：加粗描邊＋圓角
+  }
+}
+function frMask(S, W, H, cx, cy, k) { // 字的形狀（黑色），cx, cy＝字的中心，k＝跟 740×960 的卡片比的縮放
+  const M = newCanvas(W, H), g = M.getContext('2d'), chars = frChars(S), lay = CUTLAY[Math.max(1, chars.length)], f = frFontOf(S, lay[0]);
+  g.fillStyle = g.strokeStyle = '#000'; g.save(); g.translate(cx, cy); g.rotate(S.cgr || 0); g.scale(frScale(S) * k, frScale(S) * k);
+  g.font = f.font; g.textAlign = 'center'; g.textBaseline = 'middle'; g.lineJoin = 'round'; g.lineWidth = f.lw;
+  chars.forEach((ch, i) => { g.strokeText(ch, lay[1][i][0], lay[1][i][1]); g.fillText(ch, lay[1][i][0], lay[1][i][1]); });
+  g.restore(); return M;
+}
+// 疊在任何樣式的第一張照片上：只動字的範圍，照片外面不受影響
+function addFrost(S, c) {
+  S.frK = 1; S.hit = null; if (S.style !== 'shape') S.off = [0, 0];
+  const sh = S.shapes && S.shapes[0], chars = frChars(S); if (!sh || !chars.length) return c;
+  const W = c.width, H = c.height, [bx, by, bw, bh] = sh.bb, k = Math.max(.15, Math.min(bw / 740, bh / 960)); S.frK = k;
+  const cx = bx + bw / 2 + (S.cgx || 0) * k, cy = by + bh / 2 + (30 + (S.cgy || 0)) * k;
+  const M = frMask(S, W, H, cx, cy, k), mg = M.getContext('2d');
+  mg.globalCompositeOperation = 'destination-in'; mg.fillStyle = '#000'; sh.path(mg); mg.fill(); mg.globalCompositeOperation = 'source-over'; // 只留在這張照片裡面
+  const Ms = smooth(M, W, H, Math.max(2, Math.round(7 * k))), B = smooth(c, W, H, Math.max(3, Math.round(18 * k))), bg = B.getContext('2d');
+  bg.fillStyle = frTint(S, frAlpha(S)); bg.fillRect(0, 0, W, H); bg.globalCompositeOperation = 'destination-in'; bg.drawImage(Ms, 0, 0);
+  const o = newCanvas(W, H), og = o.getContext('2d'); og.drawImage(c, 0, 0); og.drawImage(B, 0, 0);
+  const off = S.style === 'shape' ? (S.off || [0, 0]) : [0, 0];
+  S.hit = (px, py) => { const lx = Math.round(px - off[0]), ly = Math.round(py - off[1]); if (lx < 0 || ly < 0 || lx >= W || ly >= H) return false; return mg.getImageData(lx, ly, 1, 1).data[3] > 40; };
+  return o;
+}
+function shCut(S, imgs, fs) { // 疊卡：兩張卡片疊在一起，字（疊字）可以有、可以沒有
   const [c, x] = shCanvas();
-  const chars = [...(S.cutc || '旅')].slice(0, 4), nc = Math.max(1, chars.length), lay = CUTLAY[nc], n = imgs.length, w = 740, h = 960;
-  const gs = S.cgs || 1, gr = S.cgr || 0, gx = w / 2 + (S.cgx || 0), gy = h / 2 + 30 + (S.cgy || 0);
-  const glyphs = (g, fn) => { g.save(); g.translate(gx, gy); g.rotate(gr); g.scale(gs, gs); g.font = `900 ${lay[0]}px ${FONT}`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.lineJoin = 'round'; chars.forEach((ch, i) => fn(g, ch, lay[1][i][0], lay[1][i][1])); g.restore(); };
-  const M = newCanvas(w, h), mg = M.getContext('2d'); mg.fillStyle = '#000'; mg.strokeStyle = '#000'; mg.lineWidth = 8; glyphs(mg, (q, ch, px, py) => { q.strokeText(ch, px, py); q.fillText(ch, px, py); });
-  const Ms = smooth(M, w, h, 7), cells = insetCells(n >= 4 ? GRID[4] : GRID[n] || GRID[1], 0, 0, w, h, 0);
+  const chars = frChars(S), on = frOn(S) && chars.length > 0, n = imgs.length, w = 740, h = 960;
+  const gx = w / 2 + (S.cgx || 0), gy = h / 2 + 30 + (S.cgy || 0);
+  const M = on ? frMask(S, w, h, gx, gy, 1) : null, Ms = M ? smooth(M, w, h, 7) : null, cells = insetCells(n >= 4 ? GRID[4] : GRID[n] || GRID[1], 0, 0, w, h, 0);
+  S.frK = 1;
   const card = (cx, cy, a, f, dark) => {
     const P = newCanvas(w, h), pg = P.getContext('2d');
     cells.forEach((b, i) => { pg.save(); pg.beginPath(); pg.rect(b[0] - .5, b[1] - .5, b[2] + 1, b[3] + 1); pg.clip(); cover(pg, imgs[i], b[0], b[1], b[2], b[3], 0, f(i)); pg.restore(); });
-    const B = smooth(P, w, h, 18), bg = B.getContext('2d'); bg.fillStyle = dark ? 'rgba(255,255,255,.22)' : 'rgba(255,255,255,.4)'; bg.fillRect(0, 0, w, h);
-    bg.globalCompositeOperation = 'destination-in'; bg.drawImage(Ms, 0, 0); bg.globalCompositeOperation = 'source-over';
+    let B = null;
+    if (Ms) { B = smooth(P, w, h, 18); const bg = B.getContext('2d'); bg.fillStyle = frTint(S, dark ? frAlpha(S) * .55 : frAlpha(S)); bg.fillRect(0, 0, w, h); bg.globalCompositeOperation = 'destination-in'; bg.drawImage(Ms, 0, 0); bg.globalCompositeOperation = 'source-over'; }
     x.save(); x.translate(cx, cy); x.rotate(a);
     x.save(); softShadow(x, .3, 34, 14); x.fillStyle = '#fff'; x.fillRect(-w / 2, -h / 2, w, h); x.restore();
     x.drawImage(P, -w / 2, -h / 2); if (dark) { x.fillStyle = 'rgba(0,0,0,.2)'; x.fillRect(-w / 2, -h / 2, w, h); }
-    x.drawImage(B, -w / 2, -h / 2); x.restore();
+    if (B) x.drawImage(B, -w / 2, -h / 2); x.restore();
   };
   card(620, 600, .1, () => ({ fx: .5, fy: .5, zm: 1.35 }), true);
   card(470, 680, -.07, i => fs && fs[i], false);
   S.shapes = cells.map(b => { const dx = b[0] + b[2] / 2 - w / 2, dy = b[1] + b[3] / 2 - h / 2, p = rotPt(470 + dx, 680 + dy, 470, 680, -.07); return polyRect(p[0], p[1], b[2], b[3], -.07); });
-  const hitFn = (px, py) => { const r = rotPt(px, py, 470, 680, .07), lx = Math.round(r[0] - 470 + w / 2), ly = Math.round(r[1] - 680 + h / 2); if (lx < 0 || ly < 0 || lx >= w || ly >= h) return false; return mg.getImageData(lx, ly, 1, 1).data[3] > 40; };
+  const mg = M && M.getContext('2d');
+  const hitFn = (px, py) => { if (!mg) return false; const r = rotPt(px, py, 470, 680, .07), lx = Math.round(r[0] - 470 + w / 2), ly = Math.round(r[1] - 680 + h / 2); if (lx < 0 || ly < 0 || lx >= w || ly >= h) return false; return mg.getImageData(lx, ly, 1, 1).data[3] > 40; };
   capDate(x, S, 1262, '#5A4B3A', '#9A8B76', 50, 560, 1372); brand(x, '#A89A84', false, 1418);
   const out = finishShape(S, c, [20, 40, 1040, 1400]); S.hit = hitFn; return out;
 }
@@ -832,7 +872,7 @@ function tileSize(S, img) {
 
 // ---------- 主畫面 ----------
 let cur = null, dChain = Promise.resolve();
-// v0.107.23 給短片用：把一張照片套上「復古膠片」和亮度，回傳新的 JPEG（短片面板每張先處理再錄）
+// v0.107.24 給短片用：把一張照片套上「復古膠片」和亮度，回傳新的 JPEG（短片面板每張先處理再錄）
 export async function fxPhoto(blob, fx, lum, max = 1800) {
   const base = await decode(blob, max); let t = base;
   if (fx && fx !== 'none') t = toonize(base, base.width, base.height, fx, { fx: .5, fy: .5, zm: 1 }, 50);
@@ -893,6 +933,23 @@ export function mountShare(root, ctx = {}) {
     <label class="shr-chk"><input type="checkbox" id="shrcapon" checked> 印在圖上：地點或自己的字</label>
     <input class="inp shr-pl" id="shrpl" placeholder="地點、心情、一句話都可以" maxlength="40" autocomplete="off">
     <p class="shr-plh" id="shrplh"></p>
+    <div class="shr-fr" id="shrfr">
+      <div class="fr-hd"><span class="fr-demo" aria-hidden="true"><i>旅</i></span><div class="fr-t"><b>疊字・霧面大字</b><small>在第一張照片上，疊一個霧面的大字</small></div><label class="fr-sw"><input type="checkbox" id="shrfron" aria-label="疊字開關"></label></div>
+      <div class="fr-bd" id="shrfrb" hidden>
+        <p class="fr-lab">大字（最多 4 個字，清空＝不放字）</p>
+        <input class="inp shr-cut" id="shrcut" autocomplete="off" aria-label="疊字的字">
+        <div class="fr-q" id="shrfrq">${FR_Q.map(c => `<button type="button" data-frq="${c}">${c}</button>`).join('')}</div>
+        <p class="fr-lab">字體</p>
+        <div class="shr-seg" id="shrfrf" role="group" aria-label="字體">${FR_FONTS.map(([v, n]) => `<button type="button" data-frf="${v}">${n}</button>`).join('')}</div>
+        <p class="fr-lab">顏色</p>
+        <div class="fr-cols" id="shrfrc" role="group" aria-label="顏色">${FR_COLN.map(([v, n]) => `<button type="button" data-frc="${v}" aria-label="${n}" style="--c:rgb(${FR_COLS[v].join(',')})"></button>`).join('')}</div>
+        <label class="shr-zoom">濃淡<input type="range" id="shrfra" min="15" max="85" step="5" aria-label="霧的濃淡"></label>
+        <label class="shr-zoom">大小<input type="range" id="shrcs" min="30" max="200" step="5" aria-label="字的大小"></label>
+        <button type="button" class="shr-link" id="shrcreset">字回到正中間</button>
+        <p class="shr-note">在預覽上拖動大字可以移位，兩指可以縮放、旋轉</p>
+      </div>
+      <p class="shr-note" id="shrfrg" hidden>九宮格沒辦法疊字</p>
+    </div>
     <p class="shr-lab">文案</p>
     <input class="inp shr-kw" id="shrkw" placeholder="主題（選填）：聖誕、旅行、生日…" maxlength="7" autocomplete="off" aria-label="文案主題，七個字以內">
     <div class="shr-kws" id="shrkws" hidden></div>
@@ -921,6 +978,31 @@ export function mountShare(root, ctx = {}) {
   $q('#shrdi').addEventListener('change', e => { const v = e.target.value; if (!v) return; const t = new Date(v + 'T12:00:00').getTime(); if (Number.isFinite(t)) { S.ts = t; S.dateOn = true; drawDate(); schedule(60); } });
   $q('#shrdon').addEventListener('click', () => { S.dateOn = S.dateOn === false; drawDate(); schedule(60); });
   drawDate();
+  function drawFrost() {
+    const g = S.style === 'grid', on = frOn(S) && !g, q = id => $q(id);
+    if (!q('#shrfron')) return;
+    q('#shrfron').checked = on; q('#shrfron').disabled = g; q('#shrfrb').hidden = !on; q('#shrfrg').hidden = !g; q('#shrfr').classList.toggle('off', !on);
+    const ci = q('#shrcut'); if (document.activeElement !== ci) ci.value = S.cutc == null ? '旅' : S.cutc;
+    q('#shrfrf').querySelectorAll('button').forEach(b => b.classList.toggle('on', b.dataset.frf === (S.frF || 'round')));
+    q('#shrfrc').querySelectorAll('button').forEach(b => b.classList.toggle('on', b.dataset.frc === (S.frCol || 'white')));
+    q('#shrfra').value = S.frA == null ? 40 : S.frA; q('#shrcs').value = Math.round(frScale(S) * 100);
+  }
+  {
+    const fr = id => $q(id), pushFr = (ms = 120) => { S.ready = false; live(); schedule(ms); };
+    fr('#shrfron').addEventListener('change', e => { S.frOn = e.target.checked; if (S.frOn && S.cutc == null) S.cutc = '旅'; drawFrost(); pushFr(40); });
+    const ci = fr('#shrcut'); let comp = false;
+    const apply = () => { const v = [...ci.value].slice(0, 4).join(''); if (ci.value !== v) ci.value = v; if (v !== (S.cutc == null ? '旅' : S.cutc)) { S.cutc = v; pushFr(); } };
+    ci.addEventListener('compositionstart', () => { comp = true; }); ci.addEventListener('compositionend', () => { comp = false; apply(); });
+    ci.addEventListener('input', e => { if (comp || e.isComposing) return; apply(); });
+    ci.addEventListener('focus', () => { try { ci.select(); } catch (er) { /* 沒關係 */ } });
+    fr('#shrfrq').addEventListener('click', e => { const b = e.target.closest('[data-frq]'); if (!b) return; S.cutc = b.dataset.frq; ci.value = S.cutc; pushFr(40); });
+    fr('#shrfrf').addEventListener('click', e => { const b = e.target.closest('[data-frf]'); if (!b) return; S.frF = b.dataset.frf; drawFrost(); pushFr(40); });
+    fr('#shrfrc').addEventListener('click', e => { const b = e.target.closest('[data-frc]'); if (!b) return; S.frCol = b.dataset.frc; drawFrost(); pushFr(40); });
+    fr('#shrfra').addEventListener('input', e => { S.frA = +e.target.value; pushFr(200); });
+    fr('#shrcs').addEventListener('input', e => { S.cgs = e.target.value / 100; pushFr(200); });
+    fr('#shrcreset').addEventListener('click', () => { S.cgs = undefined; S.cgr = 0; S.cgx = 0; S.cgy = 0; drawFrost(); pushFr(40); });
+    drawFrost();
+  }
 
   const usedCount = () => {
     if (S.style === 'postcard') return S.pcs === 'hand' ? 1 : S.pcs === 'dual' ? 2 : 4;
@@ -1089,33 +1171,21 @@ export function mountShare(root, ctx = {}) {
     $q('#shrst').innerHTML = STYLES.map(([k, n]) => `<button type="button" class="${S.style === k || (k === 'shape' && S.style === 'cartoon') ? 'on' : ''}" data-st="${k}">${n}</button>`).join('');
   }
   function drawOpts() {
+    drawFrost();
     const box = $q('#shropt');
     const seg = (k, arr, cls = '') => `<div class="shr-seg ${cls}" role="group">${arr.map(([v, n]) => `<button type="button" class="${String(S[k]) === String(v) ? 'on' : ''}" data-op="${k}:${v}">${n}</button>`).join('')}</div>`;
     if (S.style === 'collage') {
       const n = Math.min(selItems().length, 6) || 1, key = layOK(S.layout, n) ? S.layout : 'grid';
       box.innerHTML = `<div class="shr-seg one"><button type="button" data-lay="1">換版型　目前：${LAYS.find(l => l[0] === key)[1]} ›</button></div>`; return;
     }
-    if (S.style === 'cartoon' || S.style === 'shape') { // v0.107.23 造型卡：上面是造型框，下面是卡通背景，點哪個就用哪個
+    if (S.style === 'cartoon' || S.style === 'shape') { // v0.107.24 造型卡：上面是造型框，下面是卡通背景，點哪個就用哪個
       const isC = S.style === 'cartoon', seg2 = (k, arr, on) => `<div class="shr-seg g3" role="group">${arr.map(([v, n]) => `<button type="button" class="${on(v) ? 'on' : ''}" data-op="${k}:${v}">${n}</button>`).join('')}</div>`;
       if (isC) { box.innerHTML = `<p class="shr-lab2">造型</p>` + seg2('shp', SHP, () => false) + `<p class="shr-lab2">卡通背景</p>` + seg2('cbg', CBG, v => S.cbg === v); return; }
       box.innerHTML = `<p class="shr-lab2">造型</p>` + seg2('shp', SHP, v => S.shp === v) + `<p class="shr-lab2">卡通背景</p>` + seg2('cbg', CBG, () => false)
         + `<label class="shr-chk"><input type="checkbox" id="shrwh"${S.white !== false ? ' checked' : ''}> 白色背景<small>　取消勾選＝透明背景（存成 PNG）</small></label>`
         + (S.shp === 'win' && usedCount() === 2 ? `<p class="shr-lab2">兩張怎麼排</p>` + seg('wo', [['v', '上下排'], ['h', '左右排']]) : '')
-        + (S.shp === 'cut' ? `<p class="shr-lab2">要鏤空的字（最多 4 個字）</p><input class="inp shr-cut" id="shrcut" value="${esc(S.cutc || '旅')}" autocomplete="off" aria-label="鏤空的字">`
-          + `<label class="shr-zoom">字的大小<input type="range" id="shrcs" min="40" max="240" step="5" value="${Math.round((S.cgs || 1) * 100)}" aria-label="字的大小"></label>`
-          + `<button type="button" class="shr-link" id="shrcreset">字回到正中間</button>` : '');
+        ;
       const wh = $q('#shrwh'); if (wh) wh.addEventListener('change', () => { S.white = wh.checked; schedule(60); });
-      const ci = $q('#shrcut');
-      if (ci) {
-        let comp = false;
-        const apply = () => { const v = [...ci.value].slice(0, 4).join(''); if (!v) return; if (ci.value !== v) ci.value = v; if (v !== S.cutc) { S.cutc = v; schedule(120); } };
-        ci.addEventListener('compositionstart', () => { comp = true; });
-        ci.addEventListener('compositionend', () => { comp = false; apply(); });
-        ci.addEventListener('input', e => { if (comp || e.isComposing) return; apply(); });
-        ci.addEventListener('focus', () => { try { ci.select(); } catch (er) { /* 沒關係 */ } });
-      }
-      const cs = $q('#shrcs'); if (cs) cs.oninput = () => { S.cgs = cs.value / 100; live(); schedule(200); };
-      const cr = $q('#shrcreset'); if (cr) cr.onclick = () => { S.cgs = 1; S.cgr = 0; S.cgx = 0; S.cgy = 0; drawOpts(); schedule(40); };
       return;
     }
     if (S.style === 'postcard') { box.innerHTML = `<p class="shr-lab2">明信片款式</p>` + seg('pcs', PCS, 'g3'); return; }
@@ -1165,7 +1235,8 @@ export function mountShare(root, ctx = {}) {
     paint(c);
   }
   // 預覽上的手勢（分鏡／明信片／卡通）：直接拖＝調照片位置；兩指＝縮放；長按浮起再拖到別格＝換位置
-  const rendF = () => (S.style === 'collage' ? renderCollage : S.style === 'postcard' ? renderPostcard : S.style === 'shape' ? renderShape : renderCartoon);
+  const rendF0 = () => (S.style === 'collage' ? renderCollage : S.style === 'postcard' ? renderPostcard : S.style === 'shape' ? renderShape : renderCartoon);
+  const rendF = () => { const f = rendF0(); return (S2, im, fs) => { const c = f(S2, im, fs); if (S2.style === 'shape' && S2.shp === 'cut') return c; if (S2.style === 'grid' || !frOn(S2)) { S2.hit = null; return c; } return addFrost(S2, c); }; };
   const fsOf = used => used.map(it => ({ fx: it.fx, fy: it.fy, zm: it.zm }));
   let liveBusy = false, livePend = false;
   function live() {
@@ -1198,11 +1269,11 @@ export function mountShare(root, ctx = {}) {
     };
     let tx0 = null;
     const hitText = e => {
-      if (!(S.style === 'shape' && S.shp === 'cut' && S.hit)) return false;
+      if (!(multi() && frOn(S) && S.hit)) return false;
       const r = cv.getBoundingClientRect(), k = cv.width / r.width, o = S.off || [0, 0];
       return S.hit((e.clientX - r.left) * k + o[0], (e.clientY - r.top) * k + o[1]);
     };
-    const tBase = () => ({ gx: S.cgx || 0, gy: S.cgy || 0, s0: S.cgs || 1, r0: S.cgr || 0 });
+    const tBase = () => ({ gx: S.cgx || 0, gy: S.cgy || 0, s0: frScale(S), r0: S.cgr || 0 });
     cv.addEventListener('pointerdown', e => {
       if (multi() && tx0 && !ptr.has(e.pointerId)) { // 第二根手指：縮放＋旋轉字
         e.preventDefault(); ptr.set(e.pointerId, { x: e.clientX, y: e.clientY }); const [a, b] = [...ptr.values()];
@@ -1232,7 +1303,7 @@ export function mountShare(root, ctx = {}) {
       if (multi() && tx0 && ptr.has(e.pointerId)) {
         ptr.set(e.pointerId, { x: e.clientX, y: e.clientY }); e.preventDefault();
         if (ptr.size >= 2 && tx0.d0) { const [a, b] = [...ptr.values()]; S.cgs = clamp(tx0.s0 * Math.hypot(a.x - b.x, a.y - b.y) / tx0.d0, .4, 2.4); S.cgr = tx0.r0 + (Math.atan2(b.y - a.y, b.x - a.x) - tx0.a0); const sl = $q('#shrcs'); if (sl) sl.value = Math.round(S.cgs * 100); }
-        else if (ptr.size === 1) { const k = cv.width / (cv.clientWidth || 1); S.cgx = clamp(tx0.gx + (e.clientX - tx0.x) * k, -520, 520); S.cgy = clamp(tx0.gy + (e.clientY - tx0.y) * k, -560, 560); }
+        else if (ptr.size === 1) { const k = cv.width / (cv.clientWidth || 1); const fk = S.frK || 1; S.cgx = clamp(tx0.gx + (e.clientX - tx0.x) * k / fk, -520, 520); S.cgy = clamp(tx0.gy + (e.clientY - tx0.y) * k / fk, -560, 560); }
         S.ready = false; live(); return;
       }
       if (multi()) {
@@ -1353,10 +1424,10 @@ export function mountShare(root, ctx = {}) {
     for (const it of used) { const c = await getImg(it, max); items.push({ blob: await toBlob(c, .88), fx: it.fx, fy: it.fy, zm: it.zm, mask: it.mask && it.mask.strokes.length ? it.mask : null }); }
     const tw = 360, th = Math.round(tw * S.lastC.height / S.lastC.width), t = newCanvas(tw, th), tg = t.getContext('2d'); tg.fillStyle = '#fff'; tg.fillRect(0, 0, tw, th); tg.drawImage(S.lastC, 0, 0, tw, th);
     if (!S.workId) { S.workId = uid(); S.workAt = Date.now(); }
-    await workPut({ id: S.workId, created: S.workAt, saved: Date.now(), style: S.style, layout: S.layout, fx: S.fx, fxs: S.fxs, lum: S.lum, white: S.white, pcs: S.pcs, cbg: S.cbg, shp: S.shp, wo: S.wo, cutc: S.cutc, cgs: S.cgs, cgr: S.cgr, cgx: S.cgx, cgy: S.cgy, cut: S.cut, fit: S.fit, zoom: S.zoom, cx: S.cx, cy: S.cy, cap: S.cap, capIn: S.capIn, capOn: S.capOn, txOn: S.txOn, txCp: S.txCp, ts: S.ts, dateOn: S.dateOn, type: S.type, text, items, files: files.map(f => f.slice(0, f.size, f.type || 'image/jpeg')), thumb: await toBlob(t, .82) });
+    await workPut({ id: S.workId, created: S.workAt, saved: Date.now(), style: S.style, layout: S.layout, fx: S.fx, fxs: S.fxs, lum: S.lum, white: S.white, pcs: S.pcs, cbg: S.cbg, shp: S.shp, wo: S.wo, cutc: S.cutc, frOn: S.frOn, frF: S.frF, frCol: S.frCol, frA: S.frA, cgs: S.cgs, cgr: S.cgr, cgx: S.cgx, cgy: S.cgy, cut: S.cut, fit: S.fit, zoom: S.zoom, cx: S.cx, cy: S.cy, cap: S.cap, capIn: S.capIn, capOn: S.capOn, txOn: S.txOn, txCp: S.txCp, ts: S.ts, dateOn: S.dateOn, type: S.type, text, items, files: files.map(f => f.slice(0, f.size, f.type || 'image/jpeg')), thumb: await toBlob(t, .82) });
     draftClear(); $q('#shrnew').hidden = false; countWorks(); return true;
   }
-  function resetWorkUi() { pl.value = S.capIn; $q('#shrcapon').checked = S.capOn !== false; $q('#shrtxon').checked = !!S.txOn; $q('#shrtxcp').checked = S.txCp !== false; capSync(false); drawDate(); refreshAll(); showEmpty(); window.scrollTo?.(0, 0); }
+  function resetWorkUi() { pl.value = S.capIn; $q('#shrcapon').checked = S.capOn !== false; $q('#shrtxon').checked = !!S.txOn; $q('#shrtxcp').checked = S.txCp !== false; capSync(false); drawDate(); drawFrost(); refreshAll(); showEmpty(); window.scrollTo?.(0, 0); }
   function newWork() {
     tok++; urls.forEach(u => URL.revokeObjectURL(u)); urls.length = 0; draftClear();
     Object.assign(S, base()); seedItems(); tx.value = newLine(); resetWorkUi(); schedule(10);
@@ -1365,7 +1436,7 @@ export function mountShare(root, ctx = {}) {
   function loadWork(w) {
     tok++; urls.forEach(u => URL.revokeObjectURL(u)); urls.length = 0;
     const b = base();
-    Object.assign(S, b, { items: w.items.map((p, i) => ({ id: uid(), blob: p.blob, url: mkUrl(p.blob), sel: i + 1, cache: {}, fx: p.fx, fy: p.fy, zm: p.zm, mask: p.mask || null })), style: w.style, layout: w.layout, fx: w.fx != null ? w.fx : (w.style === 'cartoon' ? (w.toon && w.toon !== 'crayon' ? w.toon : 'comic') : 'none'), fxUser: true, fxs: w.fxs || {}, lum: w.lum || 0, white: w.white !== false, pcs: w.pcs, cbg: w.cbg, shp: w.shp || 'arch', wo: w.wo || 'v', cutc: w.cutc || '旅', cgs: w.cgs || 1, cgr: w.cgr || 0, cgx: w.cgx || 0, cgy: w.cgy || 0, cut: w.cut, fit: w.fit, zoom: w.zoom, cx: w.cx, cy: w.cy, cap: w.cap, capIn: w.capIn != null ? w.capIn : (w.cap || ''), capOn: w.capOn !== false, txOn: !!w.txOn, txCp: w.txCp !== false, ts: w.ts, dateOn: w.dateOn, type: w.type, workId: w.id, workAt: w.created });
+    Object.assign(S, b, { items: w.items.map((p, i) => ({ id: uid(), blob: p.blob, url: mkUrl(p.blob), sel: i + 1, cache: {}, fx: p.fx, fy: p.fy, zm: p.zm, mask: p.mask || null })), style: w.style, layout: w.layout, fx: w.fx != null ? w.fx : (w.style === 'cartoon' ? (w.toon && w.toon !== 'crayon' ? w.toon : 'comic') : 'none'), fxUser: true, fxs: w.fxs || {}, lum: w.lum || 0, white: w.white !== false, pcs: w.pcs, cbg: w.cbg, shp: w.shp || 'arch', wo: w.wo || 'v', cutc: w.cutc, frOn: w.frOn, frF: w.frF, frCol: w.frCol, frA: w.frA, cgs: w.cgs, cgr: w.cgr || 0, cgx: w.cgx || 0, cgy: w.cgy || 0, cut: w.cut, fit: w.fit, zoom: w.zoom, cx: w.cx, cy: w.cy, cap: w.cap, capIn: w.capIn != null ? w.capIn : (w.cap || ''), capOn: w.capOn !== false, txOn: !!w.txOn, txCp: w.txCp !== false, ts: w.ts, dateOn: w.dateOn, type: w.type, workId: w.id, workAt: w.created });
     S.hist = [w.text || '']; S.hp = 0; tx.value = w.text || ''; resetWorkUi(); schedule(10);
     $q('#shrnew').hidden = false; setBack(true); closeWorks();
   }
@@ -1428,7 +1499,7 @@ export function mountShare(root, ctx = {}) {
         + `<p class="wk-meta">${ix >= 0 ? ix + 1 : 1} / ${n || 1}　${esc(WKN[r.style] || '')}　${d.getFullYear()}.${pad2(d.getMonth() + 1)}.${pad2(d.getDate())}</p>`
         + `<div class="wk-btns"><button type="button" class="btn wk-del${wkDel ? ' sure' : ''}" data-wk="del">${wkDel ? '再按一次刪除' : '刪除'}</button><button type="button" class="btn" data-wk="dl">再下載</button><button type="button" class="btn main" data-wk="edit">再編輯</button></div></div></div>`;
     }
-    if (wkMp && manyMo) { // v0.107.23 選年月：有作品的月份才能點，點了就跳到那個月
+    if (wkMp && manyMo) { // v0.107.24 選年月：有作品的月份才能點，點了就跳到那個月
       const cnt = {}; months.forEach((days, mk) => { let n = 0; days.forEach(ws => { n += ws.length; }); cnt[mk] = n; });
       const yrs = [...new Set([...months.keys()].map(k => +k.split(' ')[0]))];
       if (!yrs.includes(wkMpY)) wkMpY = yrs[0];
@@ -1567,10 +1638,10 @@ export function mountShare(root, ctx = {}) {
     const op = t.closest('[data-op]');
     if (op) { const [k, v] = op.dataset.op.split(':');
       if ((k === 'cbg' && S.style !== 'cartoon') || (k === 'shp' && S.style === 'cartoon')) { // 造型卡裡在「造型」和「卡通背景」之間切換
-        const old = S.style; S.style = k === 'cbg' ? 'cartoon' : 'shape'; S[k] = v; S.pick = null; S.done = new Set();
+        const old = S.style; S.style = k === 'cbg' ? 'cartoon' : 'shape'; S[k] = v; if (k === 'shp' && v === 'cut') { S.frOn = true; if (S.cutc == null) S.cutc = '旅'; } S.pick = null; S.done = new Set();
         if (!S.fxUser) { if (S.style === 'cartoon' && S.fx === 'none') S.fx = 'comic'; else if (old === 'cartoon' && S.style !== 'cartoon' && S.fx === 'comic') S.fx = 'none'; }
         refreshAll(); schedule(); return;
-      } S[k] = k === 'cut' ? +v : v; S.done = new Set(); if (k === 'cut') { S.cx = .5; S.cy = .5; } drawPhotos(); drawOpts(); drawHint(); drawGo(); gridPreview(); schedule(); return; }
+      } if (k === 'shp' && v === 'cut') { S.frOn = true; if (S.cutc == null) S.cutc = '旅'; } S[k] = k === 'cut' ? +v : v; S.done = new Set(); if (k === 'cut') { S.cx = .5; S.cy = .5; } drawPhotos(); drawOpts(); drawHint(); drawGo(); gridPreview(); schedule(); return; }
     if (t.closest('#shrgo')) { go(); return; }
     if (t.closest('#shrlnk')) { S.showOnes = !S.showOnes; drawGo(); return; }
     const one = t.closest('[data-one]');
@@ -1615,8 +1686,8 @@ export function mountShare(root, ctx = {}) {
 
   tx.value = newLine(); capSync(false); $q('#shrcapon').checked = true; refreshAll(); showEmpty(); schedule(10);
 
-  // ----- 草稿：離開再回來會恢復（只存一份，兩小時內有編輯過就保留，單純打開看不算（v0.107.23））-----
-  const DKEYS = ['type', 'style', 'cut', 'fit', 'zoom', 'cx', 'cy', 'place', 'cap', 'ts', 'layout', 'fx', 'fxs', 'lum', 'capIn', 'capOn', 'txOn', 'txCp', 'nocap', 'fxUser', 'white', 'pcs', 'cbg', 'shp', 'wo', 'cutc', 'cgs', 'cgr', 'cgx', 'cgy', 'dateOn', 'workId', 'workAt'];
+  // ----- 草稿：離開再回來會恢復（只存一份，兩小時內有編輯過就保留，單純打開看不算（v0.107.24））-----
+  const DKEYS = ['type', 'style', 'cut', 'fit', 'zoom', 'cx', 'cy', 'place', 'cap', 'ts', 'layout', 'fx', 'fxs', 'lum', 'capIn', 'capOn', 'txOn', 'txCp', 'nocap', 'fxUser', 'white', 'pcs', 'cbg', 'shp', 'wo', 'cutc', 'frOn', 'frF', 'frCol', 'frA', 'cgs', 'cgr', 'cgx', 'cgy', 'dateOn', 'workId', 'workAt'];
   const draftNote = $q('#shrdraft');
   function draftClear() { clearTimeout(dTmr); dSig = ''; dDirty = false; if (draftNote) draftNote.hidden = true; dChain = dChain.then(() => draftDel()).catch(() => {}); }
   function draftSave() {
@@ -1652,7 +1723,7 @@ export function mountShare(root, ctx = {}) {
 
   draftLoad();
 
-  // ----- v0.107.23 做圖／做短片、從記錄挑（來源與範圍的畫面在 pick.js）-----
+  // ----- v0.107.24 做圖／做短片、從記錄挑（來源與範圍的畫面在 pick.js）-----
   let pkImg = null, pkVid = null, pkVidSel = null;
   const goTo = h => { if (ctx.go) ctx.go(h); else location.hash = h; };
   const vidMemo = s => { try { sessionStorage.setItem('fc-sharevid', JSON.stringify({ ...s, at: Date.now() })); } catch (e) { /* 沒關係 */ } };

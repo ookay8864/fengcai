@@ -337,3 +337,7 @@ Playwright chromium，390×844，`python3 -m http.server` 開資料夾；種資�
 
 ## v0.107.23
 - textfit.js：normText（連續點→…）、fitLines 改成行數優先、同行數內優先在逗號斷開。share.js：各款文字移除第二行縮進；#shrplh 字數提示（capSync 內更新）。postcard.js import textfit 版本號改 0.107.23。
+
+## v0.107.24
+- share.js：疊字共用 `frChars/frOn/frFontOf/frMask`；`addFrost(S,c)` 把霧面字疊到任何樣式第一張照片（`rendF` 包一層）；`shCut` 改為疊卡（字可無）；文字分頁 `#shrfr` 面板（`drawFrost`）；新狀態 `frOn frF frCol frA`（`cgs` 預設 .85，`cutc` 空字串＝不放字）
+- app.css：`.shr-fr` 面板樣式

@@ -2902,3 +2902,28 @@ div.rt-open{cursor:default}
 .shr-plh{margin:-2px 2px 0;font-size:12px;color:var(--ink-soft)}
 .shr-plh:empty{display:none}
 .shr-plh.over{color:#B07A00;font-weight:700}
+
+/* v0.107.24 疊字・霧面大字 */
+.shr-fr{margin:14px 0 6px;border:1px solid var(--line,#eadfc9);border-radius:14px;background:#fffdf8;padding:12px}
+.shr-fr .fr-hd{display:flex;align-items:center;gap:10px}
+.shr-fr .fr-demo{flex:none;width:46px;height:46px;border-radius:10px;background:linear-gradient(135deg,#f3b36b,#e58aa6 55%,#7fb6ee);position:relative;overflow:hidden;display:flex;align-items:center;justify-content:center}
+.shr-fr .fr-demo i{font-style:normal;font-weight:900;font-size:34px;color:rgba(255,255,255,.55);filter:blur(1.2px)}
+.shr-fr .fr-t{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}
+.shr-fr .fr-t b{font-size:15px;color:var(--ink)}
+.shr-fr .fr-t small{font-size:12px;color:var(--ink-soft)}
+.shr-fr .fr-sw input{appearance:none;-webkit-appearance:none;width:46px;height:28px;border-radius:14px;background:#d9d2c3;position:relative;cursor:pointer;transition:background .15s;margin:0}
+.shr-fr .fr-sw input::after{content:"";position:absolute;left:3px;top:3px;width:22px;height:22px;border-radius:50%;background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.25);transition:left .15s}
+.shr-fr .fr-sw input:checked{background:var(--honey)}
+.shr-fr .fr-sw input:checked::after{left:21px}
+.shr-fr .fr-sw input:disabled{opacity:.4}
+.shr-fr .fr-bd{margin-top:10px}
+.shr-fr .fr-lab{margin:10px 0 6px;font-size:12px;font-weight:800;color:var(--ink-soft)}
+.shr-fr .shr-cut{width:100%;box-sizing:border-box;font-size:20px;text-align:center;letter-spacing:6px}
+.shr-fr .fr-q{display:flex;gap:8px;margin-top:8px}
+.shr-fr .fr-q button{flex:1;height:36px;border-radius:10px;border:1px solid var(--line,#eadfc9);background:#fff;font-size:18px;font-weight:800;cursor:pointer}
+.shr-fr .fr-cols{display:flex;gap:12px}
+.shr-fr .fr-cols button{width:34px;height:34px;border-radius:50%;border:2px solid #e3d9c4;background:var(--c);cursor:pointer;padding:0}
+.shr-fr .fr-cols button.on{border-color:var(--honey-deep);box-shadow:0 0 0 2px #fff inset}
+.shr-fr .shr-zoom{margin-top:8px}
+.shr-fr .shr-note{margin:8px 0 0}
+.shr-fr.off .fr-t small{opacity:.85}
