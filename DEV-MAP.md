@@ -359,3 +359,6 @@ Playwright chromium，390×844，`python3 -m http.server` 開資料夾；種資�
 
 ## v0.107.30
 - share.js：`drawHint` 提示句縮短（`#shrpvn` pre-line 兩行）、`setTab` 呼叫 `drawHint`；文字分頁移除第一條 `shr-hr`、文字框 rows=2；app.css 文字分頁間距收緊
+
+## v0.107.31
+- share.js: `S.frT`(all|first)、`frAll`、`addFrost(S,c,keep)`；九宮格 gridPreview/final render 疊字後再切；`fz()` 讓九宮格可拖/縮放字；面板 `#shrfrt`
