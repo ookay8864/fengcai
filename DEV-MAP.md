@@ -328,3 +328,6 @@ Playwright chromium，390×844，`python3 -m http.server` 開資料夾；種資�
 - 新檔 textfit.js（balanced / wrapBalanced / fitLines）：postcard.js wrap、video.js 片頭與片尾、share.js capLines/capPlan/capDate 共用。
 - share.js：各款卡片的文字改用 capLines；capDate 加 lim，窗框／雲朵兩行時加長卡片或縮短照片。
 - adult.js、video.js 對 postcard.js 加 ?v=。
+
+## v0.107.21
+- share.js：#shrdoff 改成開關 #shrdon（在文字分頁最上面 .shr-date）；#shrmos 移到 .shr-labrow（照片效果同一行）。app.css 末尾 .shr-labrow / .shr-dsw。

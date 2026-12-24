@@ -2871,3 +2871,15 @@ div.rt-open{cursor:default}
 .dlg{animation:dlgbg .18s ease-out}
 .dlg-card{animation:dlgin .18s ease-out}
 @media (prefers-reduced-motion:reduce){.dlg,.dlg-card{animation:none}}
+
+/* v0.107.21 日期移到「文字」分頁最上面、手指打碼放在「照片效果」同一行右邊 */
+.shr-labrow{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:6px 0 2px}
+.shr-labrow .shr-lab{margin:0}
+.shr-labrow .shr-chip{padding:6px 12px;font-size:13px;white-space:nowrap;flex:none}
+.shr-labrow .shr-chip.on{background:var(--honey-soft);border-color:var(--honey);font-weight:800}
+.shr-date{justify-content:space-between;margin:6px 0 4px;flex-wrap:nowrap}
+.shr-dsw{display:flex;align-items:center;gap:10px;font-size:14px;font-weight:700;color:var(--ink)}
+.shr-dsw input{appearance:none;-webkit-appearance:none;flex:none;width:52px;height:32px;border-radius:99px;background:var(--line);position:relative;cursor:pointer;margin:0;transition:background .2s}
+.shr-dsw input::after{content:"";position:absolute;top:3px;left:3px;width:26px;height:26px;border-radius:50%;background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.25);transition:transform .2s}
+.shr-dsw input:checked{background:var(--honey)}
+.shr-dsw input:checked::after{transform:translateX(20px)}

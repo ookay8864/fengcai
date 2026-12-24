@@ -7,9 +7,9 @@
 import { CONFIG } from './config.js';
 import { store, isKid, isAdult } from './store.js';
 import { adultMapSVG, adultLayout, svgToImage, markerOnlySVG } from './map.js';
-import { renderPostcard, dateRange, statsLine, palette, rr, wrap, FONT } from './postcard.js?v=0.107.20';
+import { renderPostcard, dateRange, statsLine, palette, rr, wrap, FONT } from './postcard.js?v=0.107.21';
 import { renderMusic } from './music.js';
-import { fitLines } from './textfit.js?v=0.107.20';
+import { fitLines } from './textfit.js?v=0.107.21';
 import { fmtDate, dayKey } from './ui.js';
 import { blobDims } from './media.js';
 import { customBeeImage } from './bee.js';
