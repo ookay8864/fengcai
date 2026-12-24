@@ -341,3 +341,6 @@ Playwright chromium，390×844，`python3 -m http.server` 開資料夾；種資�
 ## v0.107.24
 - share.js：疊字共用 `frChars/frOn/frFontOf/frMask`；`addFrost(S,c)` 把霧面字疊到任何樣式第一張照片（`rendF` 包一層）；`shCut` 改為疊卡（字可無）；文字分頁 `#shrfr` 面板（`drawFrost`）；新狀態 `frOn frF frCol frA`（`cgs` 預設 .85，`cutc` 空字串＝不放字）
 - app.css：`.shr-fr` 面板樣式
+
+## v0.107.25
+- share.js：`frOn` 預設關（舊作品疊卡自動 frOn=true）；`#shrfr` 移到文字分頁最後；`hitText` 加 34px 容錯；文字分頁且疊字開時 pointerdown 不拖照片、scroll 不進 mini

@@ -1,14 +1,14 @@
 // ==========================================================
-// 蜂采 小禮物（gift.js，v0.107.24）
+// 蜂采 小禮物（gift.js，v0.107.25）
 // 用照片做一份「照片翻頁」的小禮物：選照片 → 寫祝福、挑音樂 → 預覽 → 存成禮物檔 + 網址（寫進 NFC 貼紙或做 QR 碼）。
 // 禮物檔（gifts/編號.json）要放進網站資料夾上傳；朋友碰貼紙打開 gift.html?g=編號 就會看到。
 // 蜂采本身不會上傳任何東西。
 // 所有畫面上的字都集中在下面的 T，之後做英文版只要換這一張表。
 // ==========================================================
 import { esc, toast, uid, confirmDlg } from './ui.js';
-import { mountPicker, collectPick } from './pick.js?v=0.107.24';
+import { mountPicker, collectPick } from './pick.js?v=0.107.25';
 import { renderMusic } from './music.js';
-import { workPut, workGet, workDel, giftList } from './works.js?v=0.107.24';
+import { workPut, workGet, workDel, giftList } from './works.js?v=0.107.25';
 
 const MAXP = 9, GKEY = 'fc-gifts';
 const T = {
@@ -59,7 +59,7 @@ async function shareFiles(files) {
 // QR 碼畫到 canvas：黑白、四邊留白，適合黑白印表機
 export async function qrDraw(text, cv) {
   try {
-    const { default: qrcode } = await import('./qr.js?v=0.107.24');
+    const { default: qrcode } = await import('./qr.js?v=0.107.25');
     const qr = qrcode(0, 'M'); qr.addData(text); qr.make();
     const n = qr.getModuleCount(), cell = Math.max(4, Math.floor(720 / (n + 8))), sz = (n + 8) * cell;
     cv.width = cv.height = sz; const x = cv.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, sz, sz); x.fillStyle = '#000';
@@ -518,7 +518,7 @@ function openGiftWizard(pre) {
   draw();
 }
 
-// ----- 進階：我已經有作品連結（v0.107.24 的做法保留） -----
+// ----- 進階：我已經有作品連結（v0.107.25 的做法保留） -----
 export function openGiftLink() {
   const base = baseUrl() + 'gift.html';
   const ov = document.createElement('div'); ov.className = 'gf-ov';
