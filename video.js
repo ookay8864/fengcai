@@ -7,8 +7,9 @@
 import { CONFIG } from './config.js';
 import { store, isKid, isAdult } from './store.js';
 import { adultMapSVG, adultLayout, svgToImage, markerOnlySVG } from './map.js';
-import { renderPostcard, dateRange, statsLine, palette, rr, wrap, FONT } from './postcard.js';
+import { renderPostcard, dateRange, statsLine, palette, rr, wrap, FONT } from './postcard.js?v=0.107.20';
 import { renderMusic } from './music.js';
+import { fitLines } from './textfit.js?v=0.107.20';
 import { fmtDate, dayKey } from './ui.js';
 import { blobDims } from './media.js';
 import { customBeeImage } from './bee.js';
@@ -312,9 +313,9 @@ export async function makeVideo(data, opt, ui) {
     if (logo) { const w = 300 * sc; ctx.drawImage(logo, CW / 2 - w / 2, 640 - w / 2, w, w); }
     const ta = clamp((lt - .5) / .5, 0, 1);
     ctx.save(); ctx.globalAlpha = ta; ctx.fillStyle = P.ink; ctx.textAlign = 'center'; ctx.textBaseline = 'alphabetic';
-    ctx.font = `800 96px ${FONT}`;
-    const tl = wrap(ctx, title, 920, 2); let y = 980;
-    tl.forEach(l => { ctx.fillText(l, CW / 2, y + (1 - ta) * 30); y += 116; });
+    const tf = fitLines(ctx, sz => { ctx.font = `800 ${sz}px ${FONT}`; }, title, 920, 2, 96, 64); // 一行放得下就一行；差一點就縮字；不然平均分兩行
+    ctx.font = `800 ${tf.sz}px ${FONT}`; const tl = title ? tf.lines : []; let y = 980;
+    tl.forEach(l => { ctx.fillText(l, CW / 2, y + (1 - ta) * 30); y += Math.round(tf.sz * 1.21); });
     ctx.font = `700 44px ${FONT}`; ctx.fillStyle = P.soft; ctx.fillText(dateRange(data.cs), CW / 2, y + 10);
     ctx.font = `700 40px ${FONT}`; ctx.fillText(statsLine(data), CW / 2, y + 80);
     ctx.restore();
@@ -438,8 +439,9 @@ export async function makeVideo(data, opt, ui) {
     const g = ctx.createLinearGradient(0, 0, 0, CH); g.addColorStop(0, P.soft2 || '#FFE9A8'); g.addColorStop(1, P.honey);
     ctx.fillStyle = g; ctx.fillRect(0, 0, CW, CH); hexBg(ctx, P, .12); ctx.restore();
     ctx.save(); ctx.globalAlpha = clamp((lt - .3) / .7, 0, 1); ctx.fillStyle = P.ink; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-    ctx.font = `800 78px ${FONT}`;
-    const ls = wrap(ctx, endLine, 860, 3), lh = 112; let y = CH / 2 - (ls.length - 1) * lh / 2;
+    const ef = fitLines(ctx, sz => { ctx.font = `800 ${sz}px ${FONT}`; }, endLine, 860, 3, 78, 56);
+    ctx.font = `800 ${ef.sz}px ${FONT}`;
+    const ls = endLine ? ef.lines : [], lh = Math.round(ef.sz * 1.44); let y = CH / 2 - (ls.length - 1) * lh / 2;
     ls.forEach(l => { ctx.fillText(l, CW / 2, y + (1 - clamp((lt - .3) / .7, 0, 1)) * 24); y += lh; });
     ctx.restore();
     const o = clamp((d - lt) / .7, 0, 1);

@@ -8,6 +8,7 @@ import { store, isKid, isAdult } from './store.js';
 import { adultMapSVG, svgToImage, finishRoute, markerOnlySVG, markerNumSVG, gardenSVG, dayInfo, SHAPES } from './map.js';
 import { distM } from './geo.js';
 import { getTheme } from './themes.js';
+import { wrapBalanced } from './textfit.js?v=0.107.20';
 import { dayKey, fmtDate, fmtTime } from './ui.js';
 
 export const FONT = '-apple-system,BlinkMacSystemFont,"PingFang TC","PingFang SC","Noto Sans TC",sans-serif';
@@ -85,6 +86,9 @@ function collageRects(n, v, X, Y, W, H, g = 20) {
   });
 }
 export function wrap(ctx, text, maxW, maxLines) {
+  // v0.107.20 智慧斷行：平均分行、標點不落單（textfit.js）；真的放不下才用舊的硬切＋「…」
+  const smart = wrapBalanced(s => ctx.measureText(s).width, String(text || '').trim(), maxW, maxLines);
+  if (smart) return smart;
   const lines = []; let cur = '';
   for (const ch of [...String(text || '')]) {
     const t = cur + ch;

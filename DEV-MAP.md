@@ -323,3 +323,8 @@ Playwright chromium，390×844，`python3 -m http.server` 開資料夾；種資�
 
 ## v0.107.19
 - ui.js：confirmDlg / inputDlg 點外面關閉（輸入有改動先確認）；app.css 末尾 .dlg/.dlg-card 動畫 dlgin/dlgbg。
+
+## v0.107.20
+- 新檔 textfit.js（balanced / wrapBalanced / fitLines）：postcard.js wrap、video.js 片頭與片尾、share.js capLines/capPlan/capDate 共用。
+- share.js：各款卡片的文字改用 capLines；capDate 加 lim，窗框／雲朵兩行時加長卡片或縮短照片。
+- adult.js、video.js 對 postcard.js 加 ?v=。

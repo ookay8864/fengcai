@@ -1,20 +1,21 @@
-// 蜂采 發朋友圈（share.js，v0.107.19）
+// 蜂采 發朋友圈（share.js，v0.107.20）
 // 選照片 → 選文案類型 → 選配圖樣式（分鏡拼貼／明信片／卡通可愛／九宮格切圖）→ 存圖並複製文案。
 // 圖都在手機上用 canvas 畫，照片不會上傳；文案是內建的句子庫，不連網。
 // 這個檔案獨立：打卡、地圖、孩子頁都不用它。入口在 adult.js（底部分頁、打卡內頁、旅行頁、明信片頁）。
 import { esc, toast, uid } from './ui.js';
-import { mountPicker, collectPick, vlogGet, vlogText, TXT as PKT } from './pick.js?v=0.107.19';
-import { themeLines, THEME_CHIPS } from './lines.js?v=0.107.19';
+import { mountPicker, collectPick, vlogGet, vlogText, TXT as PKT } from './pick.js?v=0.107.20';
+import { themeLines, THEME_CHIPS } from './lines.js?v=0.107.20';
+import { fitLines } from './textfit.js?v=0.107.20';
 import { store } from './store.js';
-import { openGiftHub, drawGiftTab } from './gift.js?v=0.107.19';
-import { workPut, workGet, workDel, workList, draftPut, draftGet, draftDel } from './works.js?v=0.107.19';
+import { openGiftHub, drawGiftTab } from './gift.js?v=0.107.20';
+import { workPut, workGet, workDel, workList, draftPut, draftGet, draftDel } from './works.js?v=0.107.20';
 
 const W = 1080, H = 1440;
 // × 要回到你從哪一頁來的（記著上一個網址）
 let prevHash = null, curHash = location.hash;
 window.addEventListener('hashchange', () => { prevHash = curHash; curHash = location.hash; });
 const MT = { mkImg:'做成圖', mkVid:'做成短片', albN:n=>`手機相簿・${n} 張`, recN:(d,n,p)=>`${d} 天・${n} 張${p?`・${p} 個地點`:''}`, tripNote:'旅行：會做成有地圖的短片', pickNone:'還沒有挑照片', albClear:'清除', src:'照片來源', album:'手機相簿', mapHi:'✨ 旅行有打卡，才做得出「地圖短片」', mapLo:'手機相簿的照片會做成照片加音樂的短片', albumRe:'相簿的照片要重新選。', img: '做圖', vid: '挑照片', fromRec: '從記錄', pickTitle: '從記錄挑', use: '用這些照片', vTrip: '做這趟的短片', vRange: '做短片', vRangeNote: '選好日子後，下一步可以挑範圍、音樂和長度。', none: '這段時間沒有照片', added: n => `加入 ${n} 張` }; // 新增畫面的字集中在這裡，之後做英文版換這張表
-const STYLES = [['collage', '分鏡拼貼'], ['postcard', '明信片'], ['shape', '造型卡'], ['grid', '九宮格']]; // v0.107.19 卡通可愛併進造型卡（內部仍叫 cartoon，舊作品照樣能開）
+const STYLES = [['collage', '分鏡拼貼'], ['postcard', '明信片'], ['shape', '造型卡'], ['grid', '九宮格']]; // v0.107.20 卡通可愛併進造型卡（內部仍叫 cartoon，舊作品照樣能開）
 const STYLE_NAME = { collage: '分鏡拼貼', postcard: '明信片', shape: '造型卡', cartoon: '造型卡', grid: '九宮格' };
 const TYPES = [['daily', '日常'], ['poem', '詩句'], ['family', '親子'], ['funny', '俏皮']];
 const MAXSEL = 9;
@@ -416,8 +417,10 @@ function pcClassic(S, imgs, fs) {
   if (dt) { pm.fillStyle = 'rgba(120,80,30,.65)'; pm.textAlign = 'center'; pm.font = `700 40px ${FONT}`; pm.fillText(`${d.getMonth() + 1}/${d.getDate()}`, 760, 172); pm.font = `500 22px ${FONT}`; pm.fillText(String(d.getFullYear()), 760, 204); }
   else flower(pm, 760, 170, 30, 'rgba(120,80,30,.45)', 'rgba(255,255,255,.8)');
   for (let i = 0; i < 3; i++) { pm.beginPath(); pm.moveTo(560, 130 + i * 28); pm.lineTo(660, 130 + i * 28); pm.stroke(); }
-  x.textAlign = 'left'; x.fillStyle = '#2B1B0A'; x.fillText(fitFont(x, capOr(S, '今天的好時光'), 470, 64, 38, 700, SERIF), 90, 1100);
-  if (dt) { x.fillStyle = '#8A7A60'; x.font = `500 32px ${FONT}`; x.fillText(dt, 90, 1160); }
+  x.textAlign = 'left'; x.fillStyle = '#2B1B0A';
+  const cf = capLines(x, capOr(S, '今天的好時光'), 470, 3, 64, 38, 700, SERIF), cy0 = cf.lines.length > 1 ? 1076 : 1100;
+  cf.lines.forEach((l, i) => x.fillText(l, 90 + (i ? 22 : 0), cy0 + i * cf.lh)); // 兩行：第二行稍微往右，看起來整齊
+  if (dt) { x.fillStyle = '#8A7A60'; x.font = `500 32px ${FONT}`; x.fillText(dt, 90, cy0 + (cf.lines.length - 1) * cf.lh + 60); }
   x.strokeStyle = '#DCCB9C'; x.lineWidth = 3;
   for (let i = 0; i < 3; i++) { x.beginPath(); x.moveTo(600, 1090 + i * 54); x.lineTo(990, 1090 + i * 54); x.stroke(); }
   brand(x, '#B8995A', false, 1424);
@@ -433,7 +436,9 @@ function pcJournal(S, imgs, fs) { // 手帳貼紙：牛皮紙、紙膠帶、拍�
   L.shapes.forEach((s, i) => { const [bx, by, bw] = s.bb; x.save(); x.translate(bx + bw / 2, by + 6); x.rotate(i % 2 ? .25 : -.3); x.globalAlpha = .82; x.fillStyle = TC[i % 4]; x.fillRect(-96, -30, 192, 60); x.restore(); });
   const dt = ds(S); x.textBaseline = 'alphabetic'; x.textAlign = 'left';
   star(x, 990, 1350, 34, '#E0577A'); heart(x, 920, 1390, 20, '#4FA58F');
-  x.fillStyle = '#4A3420'; x.fillText(fitFont(x, capOr(S, '今天的好時光'), 800, 64, 38, 800, FONT), 60, 1372);
+  x.fillStyle = '#4A3420';
+  const jb = Math.max(0, ...L.shapes.map(q => q.bb[1] + q.bb[3])), jf = capLines(x, capOr(S, '今天的好時光'), 800, 2, 64, 38, 800, FONT, 0, 1372 - Math.min(jb + 30, 1290));
+  jf.lines.forEach((l, i) => x.fillText(l, 60 + (i ? 22 : 0), 1372 - (jf.lines.length - 1 - i) * jf.lh));
   if (dt) { x.fillStyle = '#7A6648'; x.font = `500 32px ${FONT}`; x.fillText(dt, 60, 1418); }
   brand(x, '#7A6648', false, 1418);
   return c;
@@ -448,7 +453,8 @@ function pcMag(S, imgs, fs) { // 雜誌留白
   const cells = insetCells(MAG[n], 22, 46, 226, 240, 3);
   cells.forEach((b, i) => cover(x, imgs[i], ...b, 0, fs && fs[i]));
   S.shapes = cells.map(b => rectShape(...b.map(v => v * K), 0));
-  x.fillStyle = '#1d1d1d'; x.fillText(fitFont(x, capOr(S, '今天的好時光'), 200, 25, 15, 700, SERIF), 22, 324);
+  x.fillStyle = '#1d1d1d'; const mf = capLines(x, capOr(S, '今天的好時光'), 192, 2, 25, 15, 700, SERIF, 0, 324 - 290);
+  mf.lines.forEach((l, i) => x.fillText(l, 22 + (i ? 4 : 0), 324 - (mf.lines.length - 1 - i) * mf.lh));
   x.fillStyle = '#C8A24A'; x.fillRect(218, 318, 30, 2);
   brand(x, '#8a8478', true, 350);
   return c;
@@ -466,7 +472,8 @@ function pcGold(S, imgs, fs) { // 暗夜金線（黑金）
   cells.forEach((b, i) => cover(x, imgs[i], ...b, 0, fs && fs[i]));
   S.shapes = cells.map(b => rectShape(...b.map(v => v * K), 0));
   x.strokeStyle = 'rgba(232,205,140,.55)'; x.lineWidth = .8; x.strokeRect(29.5, 45.5, 211, 199);
-  x.fillStyle = '#F6EBD0'; x.textAlign = 'center'; const t = fitSpaced(x, capOr(S, '今天的好時光'), 200, 22, 13, 700, SERIF, 4); spaced(x, t, 135, 288, 4);
+  x.fillStyle = '#F6EBD0'; x.textAlign = 'center'; const gf = capLines(x, capOr(S, '今天的好時光'), 200, 2, 22, 13, 700, SERIF, 4, 288 - 252);
+  gf.lines.forEach((l, i) => spaced(x, l, 135, 288 - (gf.lines.length - 1 - i) * gf.lh, gf.gap));
   const dt = ds(S); x.strokeStyle = 'rgba(232,205,140,.6)'; x.lineWidth = .8;
   if (dt) { seg2(x, 38, 308, 101, 308); seg2(x, 169, 308, 232, 308); x.fillStyle = gold(0, 0, 270, 0); x.font = `9px ${FONT}`; spaced(x, dt, 135, 311, 2); }
   else seg2(x, 120, 308, 150, 308);
@@ -484,7 +491,8 @@ function pcGlass(S, imgs, fs) { // 透明玻璃（雙層）：字寫在前面那
   S.shapes = cells.map(b => rectShape(...b.map(v => v * K), 12 * K));
   const dt = ds(S);
   x.save(); x.shadowColor = 'rgba(0,0,0,.28)'; x.shadowBlur = 4; x.fillStyle = '#fff'; x.textAlign = 'left';
-  x.font = `300 20px ${FONT}`; spaced(x, fitSpaced(x, capOr(S, '今天的好時光'), 190, 20, 12, 300, FONT, 4), 42, dt ? 268 : 282, 4);
+  const lb = dt ? 272 : 284, lf = capLines(x, capOr(S, '今天的好時光'), 190, 2, 20, 12, 300, FONT, 4, lb - 246);
+  lf.lines.forEach((l, i) => spaced(x, l, 42 + (i ? 3 : 0), lb - (lf.lines.length - 1 - i) * lf.lh, lf.gap));
   if (dt) { x.font = `9px ${FONT}`; x.fillStyle = 'rgba(255,255,255,.9)'; spaced(x, dt, 42, 290, 2); }
   x.restore();
   brand(x, 'rgba(255,255,255,.85)', true, 344, true);
@@ -503,13 +511,26 @@ function wrapLines(x, t, maxW) {
   for (const ch of [...t]) { if (cur && x.measureText(cur + ch).width > maxW) { out.push(cur); cur = ch; } else cur += ch; }
   if (cur) out.push(cur); return out;
 }
-function capFit(x, t, maxW, maxLines, size, min, family, weight) { // 字太長就縮小，最多 maxLines 行
-  if (CAPLOOSE) min = Math.max(10, Math.round(min * .7));
-  let sz = size, lines;
-  for (; sz >= min; sz -= 2) { x.font = `${weight} ${sz}px ${family}`; lines = wrapLines(x, t, maxW); if (lines.length <= maxLines) return { lines, lh: sz * 1.28, sz }; }
-  x.font = `${weight} ${min}px ${family}`; lines = wrapLines(x, t, maxW).slice(0, maxLines); const l = lines[lines.length - 1]; lines[lines.length - 1] = l.slice(0, -1) + '…';
-  return { lines, lh: min * 1.28, sz: min };
+// v0.107.20 圖上的字（textfit.js）：一行放得下就一行；差一點就縮字；不然平均分行，標點不落單。maxH＝這塊字可用的高度
+function capLines(x, t, maxW, maxLines, size, min, weight, family, gap = 0, maxH = Infinity) {
+  const r1 = capLines1(x, t, maxW, maxLines, size, min, weight, family, gap, maxH);
+  if (gap && r1.lines[r1.lines.length - 1].endsWith('…')) return capLines1(x, t, maxW, maxLines, size, min, weight, family, 0, maxH); // 字距太寬放不下：字距收掉
+  return r1;
 }
+function capLines1(x, t, maxW, maxLines, size, min, weight, family, gap, maxH) {
+  if (CAPLOOSE) min = Math.max(10, Math.round(min * .7));
+  const set = sz => { x.font = `${weight} ${sz}px ${family}`; };
+  const measure = gap ? (q => [...q].reduce((a, c) => a + x.measureText(c).width, 0) + gap * Math.max(0, [...q].length - 1)) : null;
+  let s0 = size, r;
+  for (;;) {
+    r = fitLines(x, set, t, maxW, maxLines, s0, min, .85, measure || undefined);
+    const h = (r.lines.length - 1) * r.sz * 1.28 + r.sz * .85;
+    if (h <= maxH || r.sz <= min) break;
+    s0 = r.sz - 2;
+  }
+  set(r.sz); return { lines: r.lines, lh: r.sz * 1.28, sz: r.sz, gap };
+}
+function capFit(x, t, maxW, maxLines, size, min, family, weight) { return capLines(x, t, maxW, maxLines, size, min, weight, family); }
 function speck(x, col, n, seed, a) {
   let s = seed || 5; const rnd = () => (s = (s * 9301 + 49297) % 233280) / 233280;
   x.save(); x.fillStyle = col; for (let i = 0; i < n; i++) { x.globalAlpha = rnd() * a; x.fillRect(rnd() * W, rnd() * H, 2 + rnd() * 2, 2 + rnd() * 2); } x.restore();
@@ -568,16 +589,27 @@ function pcDual(S, imgs, fs) { // 雙版卡（v0.61.0）：一張大卡，左白
   S.shapes = rects.slice(0, n).map(rs => ({ bb: rs[0], path: c2 => { c2.beginPath(); rs.forEach(r => c2.rect(r[0], r[1], r[2], r[3])); } }));
   x.fillStyle = '#8A7A60'; x.textAlign = 'left'; x.font = `600 26px ${FONT}`; spaced(x, 'DAY & NIGHT', cx + 6, 124, 5);
   const dt = ds(S); if (dt) { x.textAlign = 'right'; x.font = `500 28px ${FONT}`; x.fillText(dt, cx + CW - 6, 124); }
-  x.textAlign = 'center'; x.fillStyle = '#4A3B28'; x.fillText(fitFont(x, capOr(S, '今天的好時光'), 800, 58, 34, 700, SERIF), 540, 1256);
-  x.fillStyle = '#C9B48A'; x.fillRect(540 - 60, 1300, 120, 3);
+  x.textAlign = 'center'; x.fillStyle = '#4A3B28';
+  const df = capLines(x, capOr(S, '今天的好時光'), 800, 2, 58, 34, 700, SERIF, 0, 110), db = df.lines.length > 1 ? 1286 : 1256;
+  df.lines.forEach((l, i) => x.fillText(l, 540, db - (df.lines.length - 1 - i) * df.lh));
+  x.fillStyle = '#C9B48A'; x.fillRect(540 - 60, db + 44, 120, 3);
   brand(x, '#9A8B76', false, 1418); return c;
 }
 
 // ----- 造型卡（v0.54.0：直接輸出造型本身；白底可勾選，取消就是透明 PNG） -----
-function capDate(x, S, y, col, col2, size = 56, maxW = 560) {
-  x.textAlign = 'center'; x.fillStyle = col; const f = capFit(x, capOr(S, '今天的好時光'), maxW, 2, size, 34, HAND, 400); let ty = y;
-  f.lines.forEach(l => { x.fillText(l, 540, ty); ty += f.lh; });
-  const dt = ds(S); if (dt) { x.fillStyle = col2; x.font = `400 30px ${FONT}`; x.fillText(dt, 540, ty + 4); }
+function capPlan(x, S, size = 56, maxW = 560) { return capLines(x, capOr(S, '今天的好時光'), maxW, 2, size, 34, 400, HAND); }
+// v0.107.20：日期跟著文字行數往下排；整塊（最後是日期那行）不超過 lim，放不下就把字縮小
+function capDate(x, S, y, col, col2, size = 56, maxW = 560, lim = Infinity) {
+  x.textAlign = 'center'; x.fillStyle = col;
+  const dt = ds(S); let s0 = size, f, dateB;
+  for (;;) {
+    f = capLines(x, capOr(S, '今天的好時光'), maxW, 2, s0, 34, 400, HAND);
+    const n = f.lines.length; dateB = n === 1 ? y + f.lh + 4 : y + (n - 1) * f.lh + 56;
+    if ((dt ? dateB : y + (n - 1) * f.lh + 12) <= lim || f.sz <= 34) break;
+    s0 = f.sz - 2;
+  }
+  x.font = `400 ${f.sz}px ${HAND}`; f.lines.forEach((l, i) => x.fillText(l, 540, y + i * f.lh));
+  if (dt) { x.fillStyle = col2; x.font = `400 30px ${FONT}`; x.fillText(dt, 540, dateB); }
 }
 function finishShape(S, c, box) { // 裁成造型的外形；白底就墊白，透明就保留透明
   const [bx, by, bw, bh] = box, o = newCanvas(bw, bh), g = o.getContext('2d');
@@ -588,7 +620,7 @@ function finishShape(S, c, box) { // 裁成造型的外形；白底就墊白，�
   return o;
 }
 const shCanvas = () => { const c = newCanvas(W, H), x = c.getContext('2d'); x.textBaseline = 'alphabetic'; return [c, x]; };
-// v0.107.19 造型外框裡放 1～4 張照片：整體還是一個造型，照片在裡面自動排好（strip＝長條，由上往下疊）
+// v0.107.20 造型外框裡放 1～4 張照片：整體還是一個造型，照片在裡面自動排好（strip＝長條，由上往下疊）
 function shPhotos(x, S, imgs, fs, px, py, pw, ph, clipFn, oneShape, strip) {
   const n = Math.max(1, imgs.length), cells = strip ? Array.from({ length: n }, (_, i) => [0, i / n, 1, 1 / n]) : (GRID[Math.min(n, 4)] || GRID[1]);
   const boxes = n === 1 ? [[px, py, pw, ph]] : insetCells(cells, px, py, pw, ph, 10);
@@ -603,7 +635,7 @@ function shArch(S, imgs, fs) { // 拱門
   x.strokeStyle = '#CFC8BA'; x.lineWidth = 3; archPath(x, 214, 164, 652, 1012, 22); x.stroke();
   const px = 250, py = 230, pw = 580, ph = 640;
   shPhotos(x, S, imgs, fs, px, py, pw, ph, c2 => archPath(c2, px, py, pw, ph, 22), { bb: [px, py, pw, ph], path: c2 => archPath(c2, px, py, pw, ph, 22) });
-  capDate(x, S, 960, '#5A4B3A', '#9A8B76'); brand(x, '#A89A84', false, 1148);
+  capDate(x, S, 960, '#5A4B3A', '#9A8B76', 56, 560, 1100); brand(x, '#A89A84', false, 1148);
   return finishShape(S, c, [130, 80, 820, 1180]);
 }
 function shCloud(S, imgs, fs) { // 雲朵
@@ -612,11 +644,12 @@ function shCloud(S, imgs, fs) { // 雲朵
   [[300, 430, 150], [470, 350, 190], [660, 340, 200], [810, 440, 140]].forEach(([cx, cy, r]) => { g.beginPath(); g.arc(cx, cy, r, 0, 7); g.fill(); });
   rr(g, 150, 430, 780, 830, 70); g.fill();
   x.save(); softShadow(x, .22, 36, 14); x.drawImage(o, 0, 0); x.restore();
-  const px = 200, py = 500, pw = 680, ph = 540;
+  const ex = capPlan(x, S, 52, 560).lines.length > 1 ? 56 : 0; // 字有兩行：照片矮一點，留位置給字和日期
+  const px = 200, py = 500, pw = 680, ph = 540 - ex;
   shPhotos(x, S, imgs, fs, px, py, pw, ph, c2 => rr(c2, px, py, pw, ph, 44), rectShape(px, py, pw, ph, 44));
   sparkle(x, 330, 330, 22, '#F2B8C6'); sparkle(x, 760, 300, 30, '#F6D77A'); sparkle(x, 560, 250, 14, '#B7CDEA');
   x.fillStyle = '#F2B8C6'; [[610, 380, 8], [420, 300, 6], [840, 400, 7]].forEach(([a, b2, r]) => { x.beginPath(); x.arc(a, b2, r, 0, 7); x.fill(); });
-  capDate(x, S, 1112, '#5A4B3A', '#9A8B76', 52); brand(x, '#A89A84', false, 1238);
+  capDate(x, S, 1112 - ex, '#5A4B3A', '#9A8B76', 52, 560, 1196); brand(x, '#A89A84', false, 1238);
   return finishShape(S, c, [100, 90, 880, 1220]);
 }
 function shLong(S, imgs, fs) { // 長條（書籤）
@@ -628,14 +661,14 @@ function shLong(S, imgs, fs) { // 長條（書籤）
   x.strokeStyle = '#D5CDBE'; x.lineWidth = 3; archPath(x, 322, 118, 436, 1196, 28); x.stroke();
   const px = 340, py = 320, pw = 400, ph = 700;
   shPhotos(x, S, imgs, fs, px, py, pw, ph, c2 => rr(c2, px, py, pw, ph, 30), rectShape(px, py, pw, ph, 30), true);
-  capDate(x, S, 1100, '#5A4B3A', '#9A8B76', 50, 380);
+  capDate(x, S, 1100, '#5A4B3A', '#9A8B76', 50, 380, 1212);
   x.strokeStyle = '#D9A441'; x.lineWidth = 3; x.setLineDash([2, 12]); x.lineCap = 'round'; seg2(x, 400, 1236, 680, 1236); x.setLineDash([]);
   brand(x, '#A89A84', false, 1300);
   return finishShape(S, c, [250, 46, 580, 1340]);
 }
 function shWin(S, imgs, fs) { // 窗框
   const [c, x] = shCanvas();
-  const n = imgs.length, cx = 120, cy = 100, cw = 840, chh = 1210;
+  const n = imgs.length, cx = 120, cy = 100, cw = 840, ex = capPlan(x, S, 52, 560).lines.length > 1 ? 70 : 0, chh = 1210 + ex; // 字有兩行：卡片往下加長
   x.save(); softShadow(x, .3, 40, 16); x.fillStyle = '#FBFAF6'; rr(x, cx, cy, cw, chh, 18); x.fill(); x.restore();
   const px = cx + 34, py = cy + 34, pw = cw - 68, ph = 960;
   const cells = n >= 4 ? GRID[4] : n === 3 ? GRID[3] : n === 2 ? (S.wo === 'h' ? [[0, 0, .5, 1], [.5, 0, .5, 1]] : GRID[2]) : GRID[1], boxes = insetCells(cells, px, py, pw, ph, 0);
@@ -644,8 +677,8 @@ function shWin(S, imgs, fs) { // 窗框
   const fi = 28; x.strokeStyle = 'rgba(255,255,255,.95)'; x.lineWidth = 4;
   x.beginPath(); x.moveTo(px + pw / 2 - 150, py + fi); x.lineTo(px + fi, py + fi); x.lineTo(px + fi, py + ph - fi); x.lineTo(px + pw - fi, py + ph - fi); x.lineTo(px + pw - fi, py + fi); x.lineTo(px + pw / 2 + 150, py + fi); x.stroke();
   x.save(); x.fillStyle = '#fff'; x.shadowColor = 'rgba(0,0,0,.4)'; x.shadowBlur = 5; x.textAlign = 'center'; x.font = `600 22px ${FONT}`; spaced(x, 'TRAVEL JOURNAL', px + pw / 2, py + fi + 8, 4); x.restore();
-  capDate(x, S, py + ph + 82, '#5A4B3A', '#9A8B76', 52); brand(x, '#A89A84', false, 1288);
-  return finishShape(S, c, [70, 50, 940, 1310]);
+  capDate(x, S, py + ph + 82, '#5A4B3A', '#9A8B76', 52, 560, 1244 + ex); brand(x, '#A89A84', false, 1288 + ex);
+  return finishShape(S, c, [70, 50, 940, 1310 + ex]);
 }
 const CUTLAY = { 1: [690, [[0, 0]]], 2: [470, [[0, -245], [0, 245]]], 3: [330, [[0, -330], [0, 0], [0, 330]]], 4: [360, [[-190, -210], [190, -210], [-190, 210], [190, 210]]] };
 function shCut(S, imgs, fs) { // 鏤空字：整張照片都在，字的範圍變成柔邊的磨砂失焦
@@ -669,7 +702,7 @@ function shCut(S, imgs, fs) { // 鏤空字：整張照片都在，字的範圍�
   card(470, 680, -.07, i => fs && fs[i], false);
   S.shapes = cells.map(b => { const dx = b[0] + b[2] / 2 - w / 2, dy = b[1] + b[3] / 2 - h / 2, p = rotPt(470 + dx, 680 + dy, 470, 680, -.07); return polyRect(p[0], p[1], b[2], b[3], -.07); });
   const hitFn = (px, py) => { const r = rotPt(px, py, 470, 680, .07), lx = Math.round(r[0] - 470 + w / 2), ly = Math.round(r[1] - 680 + h / 2); if (lx < 0 || ly < 0 || lx >= w || ly >= h) return false; return mg.getImageData(lx, ly, 1, 1).data[3] > 40; };
-  capDate(x, S, 1262, '#5A4B3A', '#9A8B76', 50); brand(x, '#A89A84', false, 1418);
+  capDate(x, S, 1262, '#5A4B3A', '#9A8B76', 50, 560, 1372); brand(x, '#A89A84', false, 1418);
   const out = finishShape(S, c, [20, 40, 1040, 1400]); S.hit = hitFn; return out;
 }
 function renderShape(S, imgs, fs) { return ({ arch: shArch, cloud: shCloud, long: shLong, win: shWin, cut: shCut }[S.shp] || shArch)(S, imgs, fs); }
@@ -751,7 +784,11 @@ function cartoonBg(key) {
 function renderCartoon(S, imgs, fs) {
   const c = newCanvas(W, H), x = c.getContext('2d'), B = cartoonBg(S.cbg), dt = ds(S);
   x.drawImage(B.c, 0, 0);
-  const fx = 110, fy = 175, fw = 860, fh = 900, px = 130, py = 1160, pw = 820, ph = 170;
+  x.textBaseline = 'alphabetic'; x.textAlign = 'center';
+  let cf = capLines(x, capOr(S, '今天的好心情'), 720, 2, 66, 38, 800, FONT);
+  if (cf.lines.length > 1 && cf.sz > 52) cf = capLines(x, capOr(S, '今天的好心情'), 720, 2, 52, 38, 800, FONT);
+  const two = cf.lines.length > 1;
+  const fx = 110, fy = 175, fw = 860, fh = 900, px = 130, py = two ? 1128 : 1160, pw = 820, ph = two ? 224 : 170;
   const bgb = B.glass ? smooth(B.c, W, H, 14) : null;
   if (B.glass) { x.save(); x.scale(K, K); glassBox(x, bgb, fx / K, fy / K, fw / K, fh / K, 70 / K, .14, 1.2); x.restore(); }
   else { x.fillStyle = 'rgba(60,30,0,.12)'; rr(x, fx + 8, fy + 14, fw, fh, 70); x.fill(); x.fillStyle = '#fff'; rr(x, fx, fy, fw, fh, 70); x.fill(); }
@@ -764,8 +801,8 @@ function renderCartoon(S, imgs, fs) {
   if (B.glass) { x.save(); x.scale(K, K); glassBox(x, bgb, px / K, py / K, pw / K, ph / K, 70 / K, .18, 1.2); x.restore(); }
   else { x.fillStyle = '#fff'; rr(x, px, py, pw, ph, 70); x.fill(); x.strokeStyle = B.line; x.lineWidth = 8; rr(x, px, py, pw, ph, 70); x.stroke(); }
   x.textAlign = 'center'; x.textBaseline = 'alphabetic'; x.fillStyle = B.ink[0];
-  x.fillText(fitFont(x, capOr(S, '今天的好心情'), 720, 66, 38, 800, FONT), W / 2, dt ? 1244 : 1262);
-  if (dt) { x.fillStyle = B.ink[1]; x.font = `600 32px ${FONT}`; x.fillText(dt, W / 2, 1304); }
+  const cb = two ? (dt ? 1184 : 1204) : (dt ? 1244 : 1262); cf.lines.forEach((l, i) => { x.font = `800 ${cf.sz}px ${FONT}`; x.fillText(l, W / 2, cb + i * cf.lh); });
+  if (dt) { x.fillStyle = B.ink[1]; x.font = `600 32px ${FONT}`; x.fillText(dt, W / 2, two ? cb + cf.lh + 48 : 1304); }
   if (!B.glass) { x.fillStyle = 'rgba(255,255,255,.72)'; rr(x, W / 2 - 124, 1382, 248, 36, 18); x.fill(); }
   brand(x, B.glass ? 'rgba(255,255,255,.85)' : B.ink[1], false, 1408, B.glass);
   return c;
@@ -795,7 +832,7 @@ function tileSize(S, img) {
 
 // ---------- 主畫面 ----------
 let cur = null, dChain = Promise.resolve();
-// v0.107.19 給短片用：把一張照片套上「復古膠片」和亮度，回傳新的 JPEG（短片面板每張先處理再錄）
+// v0.107.20 給短片用：把一張照片套上「復古膠片」和亮度，回傳新的 JPEG（短片面板每張先處理再錄）
 export async function fxPhoto(blob, fx, lum, max = 1800) {
   const base = await decode(blob, max); let t = base;
   if (fx && fx !== 'none') t = toonize(base, base.width, base.height, fx, { fx: .5, fy: .5, zm: 1 }, 50);
@@ -1055,7 +1092,7 @@ export function mountShare(root, ctx = {}) {
       const n = Math.min(selItems().length, 6) || 1, key = layOK(S.layout, n) ? S.layout : 'grid';
       box.innerHTML = `<div class="shr-seg one"><button type="button" data-lay="1">換版型　目前：${LAYS.find(l => l[0] === key)[1]} ›</button></div>`; return;
     }
-    if (S.style === 'cartoon' || S.style === 'shape') { // v0.107.19 造型卡：上面是造型框，下面是卡通背景，點哪個就用哪個
+    if (S.style === 'cartoon' || S.style === 'shape') { // v0.107.20 造型卡：上面是造型框，下面是卡通背景，點哪個就用哪個
       const isC = S.style === 'cartoon', seg2 = (k, arr, on) => `<div class="shr-seg g3" role="group">${arr.map(([v, n]) => `<button type="button" class="${on(v) ? 'on' : ''}" data-op="${k}:${v}">${n}</button>`).join('')}</div>`;
       if (isC) { box.innerHTML = `<p class="shr-lab2">造型</p>` + seg2('shp', SHP, () => false) + `<p class="shr-lab2">卡通背景</p>` + seg2('cbg', CBG, v => S.cbg === v); return; }
       box.innerHTML = `<p class="shr-lab2">造型</p>` + seg2('shp', SHP, v => S.shp === v) + `<p class="shr-lab2">卡通背景</p>` + seg2('cbg', CBG, () => false)
@@ -1388,7 +1425,7 @@ export function mountShare(root, ctx = {}) {
         + `<p class="wk-meta">${ix >= 0 ? ix + 1 : 1} / ${n || 1}　${esc(WKN[r.style] || '')}　${d.getFullYear()}.${pad2(d.getMonth() + 1)}.${pad2(d.getDate())}</p>`
         + `<div class="wk-btns"><button type="button" class="btn wk-del${wkDel ? ' sure' : ''}" data-wk="del">${wkDel ? '再按一次刪除' : '刪除'}</button><button type="button" class="btn" data-wk="dl">再下載</button><button type="button" class="btn main" data-wk="edit">再編輯</button></div></div></div>`;
     }
-    if (wkMp && manyMo) { // v0.107.19 選年月：有作品的月份才能點，點了就跳到那個月
+    if (wkMp && manyMo) { // v0.107.20 選年月：有作品的月份才能點，點了就跳到那個月
       const cnt = {}; months.forEach((days, mk) => { let n = 0; days.forEach(ws => { n += ws.length; }); cnt[mk] = n; });
       const yrs = [...new Set([...months.keys()].map(k => +k.split(' ')[0]))];
       if (!yrs.includes(wkMpY)) wkMpY = yrs[0];
@@ -1575,7 +1612,7 @@ export function mountShare(root, ctx = {}) {
 
   tx.value = newLine(); capSync(false); $q('#shrcapon').checked = true; refreshAll(); showEmpty(); schedule(10);
 
-  // ----- 草稿：離開再回來會恢復（只存一份，兩小時內有編輯過就保留，單純打開看不算（v0.107.19））-----
+  // ----- 草稿：離開再回來會恢復（只存一份，兩小時內有編輯過就保留，單純打開看不算（v0.107.20））-----
   const DKEYS = ['type', 'style', 'cut', 'fit', 'zoom', 'cx', 'cy', 'place', 'cap', 'ts', 'layout', 'fx', 'fxs', 'lum', 'capIn', 'capOn', 'txOn', 'txCp', 'nocap', 'fxUser', 'white', 'pcs', 'cbg', 'shp', 'wo', 'cutc', 'cgs', 'cgr', 'cgx', 'cgy', 'dateOn', 'workId', 'workAt'];
   const draftNote = $q('#shrdraft');
   function draftClear() { clearTimeout(dTmr); dSig = ''; dDirty = false; if (draftNote) draftNote.hidden = true; dChain = dChain.then(() => draftDel()).catch(() => {}); }
@@ -1612,7 +1649,7 @@ export function mountShare(root, ctx = {}) {
 
   draftLoad();
 
-  // ----- v0.107.19 做圖／做短片、從記錄挑（來源與範圍的畫面在 pick.js）-----
+  // ----- v0.107.20 做圖／做短片、從記錄挑（來源與範圍的畫面在 pick.js）-----
   let pkImg = null, pkVid = null, pkVidSel = null;
   const goTo = h => { if (ctx.go) ctx.go(h); else location.hash = h; };
   const vidMemo = s => { try { sessionStorage.setItem('fc-sharevid', JSON.stringify({ ...s, at: Date.now() })); } catch (e) { /* 沒關係 */ } };
