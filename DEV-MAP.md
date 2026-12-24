@@ -350,3 +350,6 @@ Playwright chromium，390×844，`python3 -m http.server` 開資料夾；種資�
 
 ## v0.107.27
 - share.js：`shapeDeco(key,d,bw,bh,P,Mc)` 依照片區邊緣（`topY/botY`）放貼紙；`geoBack` 幾何底；照片還原用 `S.pclip`（shPhotos 記下的真正外形）∩ 每格；疊字 `softBlur`（逐半縮放）＋`frRound`（先糊再切邊磨圓）＋`frShape`；字體只剩 `frKey`＝bold/thin/ital（舊值當 bold）
+
+## v0.107.28
+- share.js：文字分頁 pane 2 重排；圖上字＝`#shrtx`（`S.txOn` 印在圖上、`S.txCp` 複製）；`#shrpl/#shrcapon` 移除；`S.legacy`（舊作品 `!w.u1`）沿用 `capIn/capOn` 直到使用者動文字框或勾選；workPut 加 `u1:1`；主題 `#shrkwrow` 由 `[data-kwt]` 切換；疊字面板緊湊版
