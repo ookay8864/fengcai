@@ -368,3 +368,6 @@ Playwright chromium，390×844，`python3 -m http.server` 開資料夾；種資�
 
 ## v0.107.33
 - app.css 末尾：`.tabs a.on>.ic/.tab-e` 浮起圓圈＋`tabpop` 動畫（reduced-motion 關閉）
+
+## v0.107.34
+- share.js: `S.sp` 改成 0/4/6/9（舊的 true＝9）；`spN/spDims`；樣式分頁最下面一排 `[data-sp]`
