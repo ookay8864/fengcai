@@ -375,3 +375,9 @@ Playwright chromium，390×844，`python3 -m http.server` 開資料夾；種資�
 ## v0.107.35
 - app.css 末尾：`.tabs` 縮矮；編輯畫面開著時 `.tabs` z-index 70，`.shr-ed` bottom＝--tabh＋18px；#shrpvn margin 4px
 - share.js drawHint：疊字提示改單行
+
+## v0.108.0 成就
+- achieve.js：achView（#ach／#ach/<id>）、cupSVG、editor（獎盃卡／照片卡、貼紙手勢）、detail、remindDlg、renderCard→saveImage、reminderCard（首頁 #achbox）、trophyDays（足跡月曆 .chtro）、initAch（入口按鈕放大動畫＋亮圈 .lit）
+- store.js：fengcai-capsules v2 的 trophies；listTrophies/getTrophy/saveTrophy/deleteTrophy；備份 head.trophies（照片 _p）
+- adult.js：route ach、足跡兩處 topright 放 trophyBtn、月曆 marks.tro
+- app.css 末尾「成就」段

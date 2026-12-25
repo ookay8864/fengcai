@@ -7,7 +7,7 @@
 import { CONFIG } from './config.js';
 import { uid } from './ui.js';
 import { distM } from './geo.js';
-import { workAllRaw, workGet, workPut, workCountSince } from './works.js?v=0.107.35';
+import { workAllRaw, workGet, workPut, workCountSince } from './works.js?v=0.108.0';
 
 const DB_NAME = 'fengcai-v1';
 let dbp = null;
@@ -46,13 +46,13 @@ function waitHint(p) {
 let capp = null;
 function capDb() {
   if (!capp) {
-    const r = indexedDB.open('fengcai-capsules');
-    r.onupgradeneeded = () => { const d = r.result; if (!d.objectStoreNames.contains('capsules')) d.createObjectStore('capsules', { keyPath: 'id' }); };
+    const r = indexedDB.open('fengcai-capsules', 2); // v2：多一個放成就獎盃的 trophies
+    r.onupgradeneeded = () => { const d = r.result; for (const n of ['capsules', 'trophies']) if (!d.objectStoreNames.contains(n)) d.createObjectStore(n, { keyPath: 'id' }); };
     capp = P(r).then(d => { d.onversionchange = () => { d.close(); capp = null; }; return d; });
   }
   return capp;
 }
-async function os(name, mode = 'readonly') { const d = await (name === 'capsules' ? capDb() : db()); return d.transaction(name, mode).objectStore(name); }
+async function os(name, mode = 'readonly') { const d = await (name === 'capsules' || name === 'trophies' ? capDb() : db()); return d.transaction(name, mode).objectStore(name); }
 const all = async n => P((await os(n)).getAll());
 const byIdx = async (n, idx, key) => P((await os(n)).index(idx).getAll(key));
 const get = async (n, id) => (id ? P((await os(n)).get(id)) : undefined);
@@ -106,6 +106,11 @@ export const LocalStore = {
   getCapsule: id => get('capsules', id),
   saveCapsule: c => put('capsules', c),
   deleteCapsule: id => del('capsules', id),
+  // 成就獎盃（achieve.js）：照片直接放在每一筆裡
+  async listTrophies() { return (await all('trophies')).sort((a, b) => b.ts - a.ts || b.created - a.created); },
+  getTrophy: id => get('trophies', id),
+  saveTrophy: t => put('trophies', t),
+  deleteTrophy: id => del('trophies', id),
 
   // 備份：匯出成一個檔案。part='all' 完整備份；part='new' 只放上次備份之後新增的照片、影片、聲音
   // 檔案格式（.fcbak）：第一行「FCBAK1 <說明的位元組數>」，接著是一段文字說明（旅程、打卡、設定，以及每個檔案在哪裡），
@@ -122,6 +127,7 @@ export const LocalStore = {
     }
     const capsules = [];
     for (const c of await all('capsules')) capsules.push({ ...c, media: (c.media || []).map(({ blob, thumb, ...meta }) => ({ ...meta, _b: addBlob(blob), _t: addBlob(thumb) })) });
+    const trophies = (await all('trophies')).map(({ photo, ...t }) => ({ ...t, _p: addBlob(photo) }));
     const lastBk = +(localStorage.getItem('fc-bk-last') || 0), works = [];
     try { // 作品集（發朋友圈做好的圖）：完整備份全放；只備份新增的就放上次備份之後存的
       for (const w of await workAllRaw()) {
@@ -130,7 +136,7 @@ export const LocalStore = {
         works.push({ ...meta, items: (items || []).map(({ blob, ...r }) => ({ ...r, _b: addBlob(blob) })), files: (files || []).map(b => ({ _b: addBlob(b) })), _th: addBlob(thumb) });
       }
     } catch (e) { /* 作品集讀不出來就略過，不影響其他備份 */ }
-    const head = { app: 'fengcai', v: 4, part, at: Date.now(), works, trips: (await all('trips')).map(({ pcCache, ...t }) => t), checkins: await all('checkins'), media, capsules, settings: exportSettings() };
+    const head = { app: 'fengcai', v: 4, part, at: Date.now(), works, trips: (await all('trips')).map(({ pcCache, ...t }) => t), checkins: await all('checkins'), media, capsules, trophies, settings: exportSettings() };
     const hb = new TextEncoder().encode(JSON.stringify(head));
     return { blob: new Blob([`FCBAK1 ${hb.length}\n`, hb, ...parts], { type: 'application/octet-stream' }), ids };
   },
@@ -165,6 +171,9 @@ export const LocalStore = {
         await put('capsules', { ...c, media });
       } catch (e) { bad++; firstErr = firstErr || e.message; }
     }
+    for (const t of data.trophies || []) {
+      try { const { _p, ...meta } = t; await put('trophies', { ...meta, photo: _p ? await take(_p) : null }); } catch (e) { bad++; firstErr = firstErr || e.message; }
+    }
     let wOk = 0;
     for (const w of data.works || []) {
       try {
@@ -187,7 +196,7 @@ export const LocalStore = {
     return { last, full: +(localStorage.getItem('fc-bk-full') || 0), n, checkins: cs, works: ws, any: n.photo + n.video + n.audio + cs + ws > 0 };
   },
   async markBackup(ids, full) { markBacked(full ? (await all('media')).map(m => m.id) : ids, full, Date.now()); },
-  async clearAll() { for (const n of ['media', 'checkins', 'trips', 'capsules']) await P((await os(n, 'readwrite')).clear()); }
+  async clearAll() { for (const n of ['media', 'checkins', 'trips', 'capsules', 'trophies']) await P((await os(n, 'readwrite')).clear()); }
 };
 
 // ---------- 備份記錄：哪些照片、影片、聲音已經備份過 ----------
