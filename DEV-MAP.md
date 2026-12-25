@@ -365,3 +365,6 @@ Playwright chromium，390×844，`python3 -m http.server` 開資料夾；種資�
 
 ## v0.107.32
 - share.js: `S.sp`、`spOK/spOn/nTiles`；prepare 非九宮格分支把 c 切 3×3；paint 畫切線編號；go/作品集下載依 sp 反序；作品集大圖用 thumb
+
+## v0.107.33
+- app.css 末尾：`.tabs a.on>.ic/.tab-e` 浮起圓圈＋`tabpop` 動畫（reduced-motion 關閉）

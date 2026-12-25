@@ -2994,3 +2994,13 @@ div.rt-open{cursor:default}
 .shr-fr .fr-r0[hidden]{display:none}
 .shr-fr .fr-r0 .shr-seg{flex:1}
 .shr-sp{margin-top:10px}
+/* v0.107.33 底部分頁：選中的圖示浮起，放在蜂蜜黃圓圈裡 */
+.tabs{overflow:visible}
+.tabs a{position:relative;justify-content:flex-end;min-height:46px}
+.tabs a.on,html.skin-bg .tabs a.on{background:none;color:var(--honey-deep);font-weight:800}
+.tabs a.on>.ic,.tabs a.on>.tab-e{position:absolute;top:-24px;left:50%;margin-left:-23px;box-sizing:border-box;width:46px;height:46px;padding:11px;border-radius:50%;background:var(--honey,#f7b92a);color:#3a2a00;border:4px solid var(--card,#fff);box-shadow:0 3px 8px rgba(120,80,0,.18);display:grid;place-items:center;animation:tabpop .42s cubic-bezier(.34,1.56,.64,1)}
+.tabs a.on>.tab-e{padding:0;font-size:20px;height:46px}
+.tabs a.on>.tab-e .r-hex{font-size:16px}
+.tabs a.on>.ic{fill:currentColor;stroke:currentColor}
+@keyframes tabpop{0%{transform:translateY(14px) scale(.7)}100%{transform:none}}
+@media (prefers-reduced-motion:reduce){.tabs a.on>.ic,.tabs a.on>.tab-e{animation:none}}
