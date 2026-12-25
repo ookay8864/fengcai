@@ -3004,3 +3004,10 @@ div.rt-open{cursor:default}
 .tabs a.on>.ic{fill:currentColor;stroke:currentColor}
 @keyframes tabpop{0%{transform:translateY(14px) scale(.7)}100%{transform:none}}
 @media (prefers-reduced-motion:reduce){.tabs a.on>.ic,.tabs a.on>.tab-e{animation:none}}
+/* v0.107.35 底部分頁矮一點；發朋友圈編輯畫面在上面多留一截，浮起的圓圈不被蓋住 */
+.tabs{padding-top:4px;padding-bottom:calc(env(safe-area-inset-bottom) * .4 + 4px)}
+.tabs a{padding:4px 0 2px}
+html.skin-bg .tabs{padding:4px 8px}
+body:has(#view .shr:not(.vmode) > .shr-ed) .tabs{z-index:70}
+#view .shr:not(.vmode) > .shr-ed{bottom:calc(var(--tabh,0px) + 18px)}
+#shrpvn{margin:4px 0 0}

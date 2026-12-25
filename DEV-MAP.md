@@ -371,3 +371,7 @@ Playwright chromium，390×844，`python3 -m http.server` 開資料夾；種資�
 
 ## v0.107.34
 - share.js: `S.sp` 改成 0/4/6/9（舊的 true＝9）；`spN/spDims`；樣式分頁最下面一排 `[data-sp]`
+
+## v0.107.35
+- app.css 末尾：`.tabs` 縮矮；編輯畫面開著時 `.tabs` z-index 70，`.shr-ed` bottom＝--tabh＋18px；#shrpvn margin 4px
+- share.js drawHint：疊字提示改單行
