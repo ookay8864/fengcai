@@ -7,7 +7,7 @@
 import { CONFIG } from './config.js';
 import { uid } from './ui.js';
 import { distM } from './geo.js';
-import { workAllRaw, workGet, workPut, workCountSince } from './works.js?v=0.108.0';
+import { workAllRaw, workGet, workPut, workCountSince } from './works.js?v=0.108.1';
 
 const DB_NAME = 'fengcai-v1';
 let dbp = null;

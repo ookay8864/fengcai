@@ -3106,3 +3106,22 @@ body:has(#view .shr:not(.vmode) > .shr-ed) .tabs{z-index:70}
 .topright .trophybtn{background:var(--card);width:38px;height:38px;min-height:38px;border-radius:50%;border:0;box-shadow:var(--shadow);margin:0 8px 0 0;padding:0}
 .topright .trophybtn .ach-bc{width:20px;height:23px}
 .ach-ed .ach-acts{position:sticky;bottom:-18px;background:var(--card,#fff);padding:10px 0 4px;margin-top:14px}
+/* v0.108.1 成就：時間軸和足跡一樣；框就是整張卡 */
+.ach-tl .tl-sec-h{margin:14px 0 8px}
+.ach-tl .tl-rows::before{left:21px}
+.ach-r{align-items:flex-start;position:relative}
+.ach-dc{padding:4px 0 4px}
+.ach-dc .ach-pin-s{display:block;width:16px;height:18px;margin:0 auto 3px}
+.ach-r .ach-card{flex:1;min-width:0;width:auto;border:0;border-radius:var(--radius);box-shadow:var(--shadow);background:var(--card)}
+.ach-card.cupc{padding:9px 12px}
+.ach-card .ach-ph{background:transparent;box-shadow:none}
+.ach-ph.fr-white{padding:3.2% 3.2% 0;background:#fff;border-radius:0}
+.ach-ph.fr-gold{padding:2.6% 2.6% 0;background:#fff;box-shadow:inset 0 0 0 2px #E3A21A;border-radius:0}
+.ach-ph.fr-white .ach-cap{padding:12px 4px 14px}
+.ach-ph.fr-gold .ach-cap{padding:12px 4px 14px}
+.ach-ph.fr-none .ach-cap{padding:10px 14px 12px;background:#fff}
+.ach-ph .ach-cap{display:block;text-align:left}
+.ach-r.hero .ach-card{box-shadow:0 8px 20px rgba(227,162,26,.3)}
+.ach-sheet .ach-ph{border-radius:14px;overflow:hidden;box-shadow:0 2px 12px rgba(80,60,20,.16)}
+.ach-sheet .ach-ph.fr-none{background:#fff}
+.ach-r .ach-sp{top:50px;left:60%}

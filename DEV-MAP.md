@@ -381,3 +381,7 @@ Playwright chromium，390×844，`python3 -m http.server` 開資料夾；種資�
 - store.js：fengcai-capsules v2 的 trophies；listTrophies/getTrophy/saveTrophy/deleteTrophy；備份 head.trophies（照片 _p）
 - adult.js：route ach、足跡兩處 topright 放 trophyBtn、月曆 marks.tro
 - app.css 末尾「成就」段
+
+## v0.108.1
+- achieve.js：achView 用 .tl-sec-h/.tl-rows/.tl-row/.tl-date；photoStage(t,url,sel,cap) 文字放框裡；renderCard 照片卡改拍立得版面（rr 圓角）
+- app.css 末尾 v0.108.1 段

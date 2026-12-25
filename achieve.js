@@ -118,13 +118,14 @@ const dropUrls = () => { urls.forEach(u => URL.revokeObjectURL(u)); urls = []; }
 // ---------- 卡片 HTML ----------
 const FRAMES = [['none', '無'], ['white', '白邊'], ['gold', '金線']];
 const stickerHTML = (s, i, sel) => `<span class="ach-st${sel === i ? ' sel' : ''}" data-i="${i}" style="left:${(s.x * 100).toFixed(2)}%;top:${(s.y * 100).toFixed(2)}%;width:${(s.s * 100).toFixed(2)}%;transform:translate(-50%,-50%) rotate(${s.r || 0}deg)">${cupSVG(s.c, { cls: 'ach-st-c' })}</span>`;
-function photoStage(t, url, sel = -1) {
-  return `<div class="ach-ph fr-${t.frame || 'none'}"><div class="ach-img" style="aspect-ratio:${(t.ar || 1).toFixed(4)}"><img src="${url}" alt="" draggable="false">${(t.stickers || []).map((s, i) => stickerHTML(s, i, sel)).join('')}</div></div>`;
+// 框就是整張卡：照片和文字在同一個框裡（cap 有給就放在框裡面）
+function photoStage(t, url, sel = -1, cap = '') {
+  return `<div class="ach-ph fr-${t.frame || 'none'}"><div class="ach-img" style="aspect-ratio:${(t.ar || 1).toFixed(4)}"><img src="${url}" alt="" draggable="false">${(t.stickers || []).map((s, i) => stickerHTML(s, i, sel)).join('')}</div>${cap}</div>`;
 }
-const metaLine = t => esc(ymd(t.ts));
+const capOf = (t, withDate) => `<div class="ach-cap"><b>${esc(t.title)}</b>${withDate ? `<small>${esc(ymd(t.ts))}</small>` : ''}${t.note ? `<small>${esc(t.note)}</small>` : ''}</div>`;
 function cardHTML(t, url) {
-  if (t.kind === 'photo' && url) return `<button class="ach-card phc" data-id="${t.id}">${photoStage(t, url)}<div class="ach-cap"><b>${esc(t.title)}</b><small>${metaLine(t)}${t.note ? '　' + esc(t.note) : ''}</small></div></button>`;
-  return `<button class="ach-card cupc" data-id="${t.id}">${cupSVG(t.color, { photo: url, icon: t.icon || 'star' })}<div class="ach-tx"><b>${esc(t.title)}</b><small>${metaLine(t)}</small>${t.note ? `<small>${esc(t.note)}</small>` : ''}</div></button>`;
+  if (t.kind === 'photo' && url) return `<button class="ach-card phc" data-id="${t.id}">${photoStage(t, url, -1, capOf(t))}</button>`;
+  return `<button class="ach-card cupc" data-id="${t.id}">${cupSVG(t.color, { photo: url, icon: t.icon || 'star' })}<div class="ach-tx"><b>${esc(t.title)}</b>${t.note ? `<small>${esc(t.note)}</small>` : ''}</div></button>`;
 }
 
 // ---------- 成就頁 ----------
@@ -138,7 +139,7 @@ export async function achView(id) {
   } else {
     const groups = []; list.forEach(t => { const d = new Date(t.ts), k = `${d.getFullYear()}-${d.getMonth()}`; let g = groups[groups.length - 1]; if (!g || g.k !== k) groups.push(g = { k, y: d.getFullYear(), m: d.getMonth() + 1, ts: [] }); g.ts.push(t); });
     let first = true;
-    body = `<div class="ach-tl">${groups.map(g => `<h3 class="ach-mo">${g.y} 年 ${g.m} 月</h3>${g.ts.map(t => { const h = `<div class="ach-row${first ? ' hero' : ''}"><span class="ach-pin">${pinSVG(t.color)}</span>${first ? '<span class="ach-sp">' + Array.from({ length: 14 }, (_, i) => `<i style="--a:${i * 25.7}deg;--d:${70 + (i % 3) * 22}px;--t:${(i % 5) * 40}ms"></i>`).join('') + '</span>' : ''}${cardHTML(t, us[t.id])}</div>`; first = false; return h; }).join('')}`).join('')}</div>`;
+    body = `<div class="ach-tl">${groups.map(g => `<div class="tl-sec-h"><h3>${g.y} 年 ${g.m} 月</h3></div><div class="tl-rows">${g.ts.map(t => { const d = new Date(t.ts), h = `<div class="tl-row ach-r${first ? ' hero' : ''}"><div class="tl-date ach-dc">${pinSVG(t.color)}<b>${d.getDate()}</b><span>週${'日一二三四五六'[d.getDay()]}</span></div>${first ? '<span class="ach-sp">' + Array.from({ length: 14 }, (_, i) => `<i style="--a:${i * 25.7}deg;--d:${70 + (i % 3) * 22}px;--t:${(i % 5) * 40}ms"></i>`).join('') + '</span>' : ''}${cardHTML(t, us[t.id])}</div>`; first = false; return h; }).join('')}</div>`).join('')}</div>`;
   }
   view.innerHTML = `<div class="ach"><div class="row between" style="margin-top:4px"><a class="back" href="#foot">‹ 足跡</a><button class="btn main sm" id="achadd">＋ 記一筆</button></div><h1 class="h1 ach-h">成就</h1>${body}</div>`;
   const add = () => editor().then(ok => ok && achView());
@@ -165,8 +166,8 @@ async function detail(id) {
   const days = Math.floor((startOfDay(Date.now()) - startOfDay(t.ts)) / DAY);
   const ago = days <= 0 ? '就是今天' : days < 60 ? `${days} 天前` : days < 700 ? `${Math.round(days / 30.4)} 個月前` : `${(days / 365).toFixed(1).replace('.0', '')} 年前`;
   const rem = !t.remind || t.remind.mode === 'none' ? '' : t.remind.mode === 'yearly' ? '每年提醒' : `提醒：${ymd(t.remind.at)}`;
-  const big = t.kind === 'photo' && url ? photoStage(t, url) : `<div class="ach-bigc">${cupSVG(t.color, { photo: url, icon: t.icon || 'star', cls: 'ach-cup huge' })}</div>`;
-  const m = modal(`<div class="ach-dt">${big}<h2>${esc(t.title)}</h2><p class="ach-d1">${esc(ymd(t.ts))}　${ago}</p>${t.note ? `<p class="ach-d2">${esc(t.note)}</p>` : ''}${rem ? `<p class="ach-d3">${rem}</p>` : ''}
+  const isP = t.kind === 'photo' && url, big = isP ? photoStage(t, url, -1, capOf(t, true)) : `<div class="ach-bigc">${cupSVG(t.color, { photo: url, icon: t.icon || 'star', cls: 'ach-cup huge' })}</div>`;
+  const m = modal(`<div class="ach-dt">${big}${isP ? '' : `<h2>${esc(t.title)}</h2><p class="ach-d1">${esc(ymd(t.ts))}</p>${t.note ? `<p class="ach-d2">${esc(t.note)}</p>` : ''}`}<p class="ach-d1" style="margin-top:10px">${ago}</p>${rem ? `<p class="ach-d3">${rem}</p>` : ''}
     <div class="ach-acts"><button class="btn" data-a="edit">編輯</button><button class="btn" data-a="remind">提醒</button><button class="btn main" data-a="img">做成圖</button></div></div>`, 'dt');
   m.q('[data-a=edit]').onclick = async () => { m.close(); if (await editor(t)) achView(); };
   m.q('[data-a=remind]').onclick = async () => { const r = await remindDlg(t); if (r) { m.close(); achView(); } };
@@ -369,25 +370,35 @@ function textBlock(g, W, y, t, pad) {
   if (t.note) { g.font = '400 38px sans-serif'; g.fillStyle = '#5C4A1F'; wrap(g, t.note, W - pad * 2).forEach(l => { y += 56; g.fillText(l, W / 2, y); }); y += 10; }
   return y;
 }
+function rr(g, x, y, w, h, r) { g.beginPath(); g.moveTo(x + r, y); g.arcTo(x + w, y, x + w, y + h, r); g.arcTo(x + w, y + h, x, y + h, r); g.arcTo(x, y + h, x, y, r); g.arcTo(x, y, x + w, y, r); g.closePath(); }
 async function renderCard(t) {
   const W = 1080, pad = 90, bgc = '#FFF8E6', photo = t.photo ? await loadImg(t.photo) : null;
   let c, g;
   if (t.kind === 'photo' && photo) {
-    const fr = t.frame === 'white' ? 34 : t.frame === 'gold' ? 26 : 0, iw = W - 2 * pad - 2 * fr, ih = Math.round(iw / (t.ar || 1));
-    const estH = pad + fr * 2 + ih + 60 + 700;
-    c = document.createElement('canvas'); c.width = W; c.height = estH; g = c.getContext('2d');
-    g.fillStyle = bgc; g.fillRect(0, 0, W, estH);
-    const x0 = pad, y0 = pad;
-    if (fr) { g.save(); g.shadowColor = 'rgba(80,60,20,.18)'; g.shadowBlur = 24; g.shadowOffsetY = 8; g.fillStyle = '#fff'; g.fillRect(x0, y0, iw + 2 * fr, ih + 2 * fr); g.restore(); if (t.frame === 'gold') { g.strokeStyle = '#E3A21A'; g.lineWidth = 4; g.strokeRect(x0 + 10, y0 + 10, iw + 2 * fr - 20, ih + 2 * fr - 20); } }
-    const ix = x0 + fr, iy = y0 + fr;
+    // 框就是整張卡：照片和文字在同一個框裡（拍立得的樣子）
+    const fr = t.frame === 'white' ? 36 : t.frame === 'gold' ? 28 : 0, cw = W - 2 * pad, iw = cw - 2 * fr, ih = Math.round(iw / (t.ar || 1));
+    const tx = pad + Math.max(fr, 44), tw = W - pad - tx - Math.max(fr, 44), m = document.createElement('canvas').getContext('2d');
+    let ts = 56; m.font = `700 ${ts}px sans-serif`; while (ts > 38 && m.measureText(t.title).width > tw) { ts -= 2; m.font = `700 ${ts}px sans-serif`; }
+    const tl = m.measureText(t.title).width <= tw ? [t.title] : wrap(m, t.title, tw);
+    m.font = '400 36px sans-serif'; const nl = t.note ? wrap(m, t.note, tw) : [];
+    const capH = 34 + tl.length * Math.round(ts * 1.25) + 50 + nl.length * 50 + (fr ? fr : 34);
+    const cardH = fr + ih + capH, H = pad + cardH + 130;
+    c = document.createElement('canvas'); c.width = W; c.height = H; g = c.getContext('2d');
+    g.fillStyle = bgc; g.fillRect(0, 0, W, H);
+    g.save(); g.shadowColor = 'rgba(80,60,20,.2)'; g.shadowBlur = 28; g.shadowOffsetY = 8; g.fillStyle = '#fff'; rr(g, pad, pad, cw, cardH, 28); g.fill(); g.restore();
+    g.save(); rr(g, pad, pad, cw, cardH, 28); g.clip();
+    const ix = pad + fr, iy = pad + fr;
     g.save(); g.beginPath(); g.rect(ix, iy, iw, ih); g.clip();
-    const s = Math.max(iw / photo.width, ih / photo.height), dw = photo.width * s, dh = photo.height * s; g.drawImage(photo, ix + (iw - dw) / 2, iy + (ih - dh) / 2, dw, dh);
+    const sc = Math.max(iw / photo.width, ih / photo.height), dw = photo.width * sc, dh = photo.height * sc; g.drawImage(photo, ix + (iw - dw) / 2, iy + (ih - dh) / 2, dw, dh);
     for (const st of t.stickers || []) drawCup(g, ix + st.x * iw, iy + st.y * ih, st.s * iw, st.c, { r: st.r });
-    g.restore();
-    const endY = textBlock(g, W, iy + ih + fr + 40, t, pad), H = endY + 110;
-    const c2 = document.createElement('canvas'); c2.width = W; c2.height = H; const g2 = c2.getContext('2d'); g2.drawImage(c, 0, 0);
-    g2.fillStyle = bgc; g2.fillRect(0, endY + 10, W, H - endY); g2.textAlign = 'center'; g2.font = '500 26px sans-serif'; g2.fillStyle = '#B9A77A'; g2.fillText('蜂采', W / 2, H - 46);
-    return c2;
+    g.restore(); g.restore();
+    if (t.frame === 'gold') { g.strokeStyle = '#E3A21A'; g.lineWidth = 5; rr(g, pad + 2.5, pad + 2.5, cw - 5, cardH - 5, 26); g.stroke(); }
+    g.textAlign = 'left'; g.textBaseline = 'alphabetic'; let y = iy + ih + 34;
+    g.fillStyle = '#3A2A00'; g.font = `700 ${ts}px sans-serif`; tl.forEach(l => { y += Math.round(ts * 1.25); g.fillText(l, tx, y - 8); });
+    g.font = '500 32px sans-serif'; g.fillStyle = '#A86F00'; y += 44; g.fillText(ymd(t.ts), tx, y - 4);
+    g.font = '400 36px sans-serif'; g.fillStyle = '#5C4A1F'; nl.forEach(l => { y += 50; g.fillText(l, tx, y - 4); });
+    g.textAlign = 'center'; g.font = '500 26px sans-serif'; g.fillStyle = '#B9A77A'; g.fillText('蜂采', W / 2, H - 56);
+    return c;
   }
   const H = 1350; c = document.createElement('canvas'); c.width = W; c.height = H; g = c.getContext('2d');
   g.fillStyle = bgc; g.fillRect(0, 0, W, H);
