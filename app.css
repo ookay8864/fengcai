@@ -3125,3 +3125,32 @@ body:has(#view .shr:not(.vmode) > .shr-ed) .tabs{z-index:70}
 .ach-sheet .ach-ph{border-radius:14px;overflow:hidden;box-shadow:0 2px 12px rgba(80,60,20,.16)}
 .ach-sheet .ach-ph.fr-none{background:#fff}
 .ach-r .ach-sp{top:50px;left:60%}
+
+/* v0.108.2 成就：✕、日期欄位、一排按鈕、金框、獎盃中間 */
+.ach-sheet{position:relative;overflow:hidden;padding:0;max-height:none}
+.ach-sc{max-height:92vh;max-height:92dvh;overflow-y:auto;overflow-x:hidden;-webkit-overflow-scrolling:touch;padding:18px 16px calc(18px + env(safe-area-inset-bottom))}
+.ach-x{position:absolute;right:8px;top:8px;z-index:5;width:36px;height:36px;padding:0;border:0;border-radius:50%;background:rgba(255,248,230,.94);color:#8A6A1C;font-size:24px;line-height:1;display:grid;place-items:center;cursor:pointer;box-shadow:0 1px 4px rgba(60,40,0,.22)}
+.ach-ov.ed .ach-sc{padding-top:54px}
+.ach-ov.sm .ach-sc .ach-h2{padding-right:34px}
+.ach-in{height:46px;font-size:16px;line-height:1.2}
+.ach-in[type=date]{display:block;-webkit-appearance:none;appearance:none;width:100%;min-width:0;max-width:100%;text-align:left}
+.ach-in[type=date]::-webkit-date-and-time-value{text-align:left;margin:0;min-height:1.2em}
+.ach-in[type=date]::-webkit-datetime-edit{padding:0}
+.ach-in[type=date][hidden]{display:none}
+.ach-btns,.ach-tool{flex-wrap:nowrap;gap:6px}
+.ach-btns .btn,.ach-tool .btn{flex:1 1 0;min-width:0;padding:0 2px;font-size:13px;white-space:nowrap}
+.ach-card.gold{border:2px solid #E3A21A}
+.ach-ph.fr-gold{box-shadow:none;border:2px solid #E3A21A;box-sizing:border-box}
+.ach-card .ach-ph.fr-gold{border:0}
+.ach-ph.fr-gold .ach-img{border-radius:0}
+#aemk{display:grid;grid-template-columns:repeat(8,minmax(0,1fr));gap:6px}
+#aemk button,#aemk .ach-mki{width:100%;height:40px;padding:0;border-radius:12px;border:1px solid #EBDDB3;background:#fff;display:grid;place-items:center;color:#8A6A1C;font:inherit;cursor:pointer;box-sizing:border-box}
+#aemk button.tx{font-size:19px;font-weight:900}
+#aemk button.on,#aemk .ach-mki.on{background:#FDF0CF;border-color:#F7B92A;color:#A86F00}
+#aemk svg{width:22px;height:22px}
+#aemk .ach-mki{text-align:center;font-size:18px;font-weight:900;cursor:text;-webkit-appearance:none;appearance:none}
+.ach-mpv{z-index:160}
+.wk-mh{scroll-margin-top:8px}
+.ach-pin-s{width:22px;height:20px}
+.ach-dc .ach-pin-s{width:20px;height:18px}
+#aemk .ach-mki{min-width:0}

@@ -385,3 +385,6 @@ Playwright chromium，390×844，`python3 -m http.server` 開資料夾；種資�
 ## v0.108.1
 - achieve.js：achView 用 .tl-sec-h/.tl-rows/.tl-row/.tl-date；photoStage(t,url,sel,cap) 文字放框裡；renderCard 照片卡改拍立得版面（rr 圓角）
 - app.css 末尾 v0.108.1 段
+
+## v0.108.2
+- achieve.js：`markSVG`／`drawCup` 畫獎盃中間的圖案或字（資料欄位 `icon`，可為圖案名或單一字；貼紙用 `m`）；`monthPicker` 沿用作品集的 `.wk-mpv` 樣式；`modal` 加 ✕ 並改用 click；`save()` 存檔前複製照片 Blob；`buildFile/shareFile` 存圖。

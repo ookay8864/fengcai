@@ -37,19 +37,27 @@ const ICONS = {
   leaf: '<path d="M5 19C5 10 10 5 20 4c0 10-5 15-14 15z"/>',
   bolt: '<path d="M13 2L5 14h6l-1 8 8-12h-6z"/>'
 };
-const IK = Object.keys(ICONS);
+// 獎盃中間可選的圖案和字（沒有圓圈；字另外可以自己填一個）。舊資料的 leaf 還能畫
+const GL = ['star', 'heart', 'flag', 'sun', 'bolt'], GT = ['一', '冠'];
+const oneCh = v => [...String(v || '')][0] || '';
+// 圖案或一個字：白色，外面一圈和獎盃同色系的深色邊，不用圓圈
+function markSVG(v, c2) {
+  if (!v) return '';
+  if (ICONS[v]) return `<g transform="translate(24.8 12.8) scale(1.1)" fill="#fff" stroke="${c2}" stroke-width="1.7" stroke-linejoin="round" paint-order="stroke">${ICONS[v]}</g>`;
+  return `<text x="38" y="26" dy=".36em" text-anchor="middle" font-size="27" font-weight="900" font-family="-apple-system,'PingFang TC','Noto Sans TC',sans-serif" fill="#fff" stroke="${c2}" stroke-width="3.2" stroke-linejoin="round" paint-order="stroke">${esc(oneCh(v))}</text>`;
+}
 let uidn = 0;
 
 // 獎盃（SVG）。opts: photo 圖片網址、icon 圖示名、cls
 export function cupSVG(color, o = {}) {
-  const [c1, c2, c3] = col(color), id = 'cp' + (++uidn);
+  const [c1, c2] = col(color), id = 'cp' + (++uidn);
   const win = o.photo
-    ? `<defs><clipPath id="${id}"><circle cx="38" cy="26" r="12.6"/></clipPath></defs><image href="${esc(o.photo)}" x="25" y="13" width="26" height="26" preserveAspectRatio="xMidYMid slice" clip-path="url(#${id})"/>`
-    : `<circle cx="38" cy="26" r="12.6" fill="${c3}"/>${o.icon ? `<g transform="translate(30.4 18.4) scale(.63)" fill="${c2}">${ICONS[o.icon] || ''}</g>` : ''}`;
-  return `<svg class="${o.cls || 'ach-cup'}" viewBox="0 0 76 86" aria-hidden="true"><path d="${CUP.hand}" fill="none" stroke="${c1}" stroke-width="4.5" stroke-linecap="round"/><path d="${CUP.bowl}" fill="${c1}"/><path d="${CUP.stem}" fill="${c2}"/><path d="${CUP.base}" fill="${c2}"/><circle cx="38" cy="26" r="14.6" fill="#fff"/>${win}</svg>`;
+    ? `<circle cx="38" cy="26" r="14.6" fill="#fff"/><defs><clipPath id="${id}"><circle cx="38" cy="26" r="12.6"/></clipPath></defs><image href="${esc(o.photo)}" x="25" y="13" width="26" height="26" preserveAspectRatio="xMidYMid slice" clip-path="url(#${id})"/>`
+    : markSVG(o.mark, c2);
+  return `<svg class="${o.cls || 'ach-cup'}" viewBox="0 0 76 86" aria-hidden="true"><path d="${CUP.hand}" fill="none" stroke="${c1}" stroke-width="4.5" stroke-linecap="round"/><path d="${CUP.bowl}" fill="${c1}"/><path d="${CUP.stem}" fill="${c2}"/><path d="${CUP.base}" fill="${c2}"/>${win}</svg>`;
 }
 // 時間軸上的小獎盃（不放窗）
-const pinSVG = color => { const [c1, c2] = col(color); return `<svg class="ach-pin-s" viewBox="0 0 76 86" aria-hidden="true"><path d="${CUP.bowl}" fill="${c1}"/><path d="${CUP.stem}" fill="${c2}"/><path d="${CUP.base}" fill="${c2}"/></svg>`; };
+const pinSVG = color => { const [c1, c2] = col(color); return `<svg class="ach-pin-s" viewBox="0 0 76 86" aria-hidden="true"><path d="${CUP.hand}" fill="none" stroke="${c1}" stroke-width="6.5" stroke-linecap="round"/><path d="${CUP.bowl}" fill="${c1}"/><path d="${CUP.stem}" fill="${c2}"/><path d="${CUP.base}" fill="${c2}"/></svg>`; };
 // 入口按鈕用的金色獎盃
 const btnCup = '<svg class="ach-bc" viewBox="0 0 76 86" aria-hidden="true"><path d="M14 12H4c0 14 5 22 14 24M62 12h10c0 14-5 22-14 24" fill="none" stroke="#E3A21A" stroke-width="5" stroke-linecap="round"/><path d="M14 6h48v20c0 17-11 28-24 28S14 43 14 26z" fill="#F7B92A"/><path d="M34 54h8v14h-8z" fill="#D9941A"/><path d="M25 68h26a3 3 0 013 3v4a3 3 0 01-3 3H25a3 3 0 01-3-3v-4a3 3 0 013-3z" fill="#D9941A"/><path transform="translate(29 15) scale(.75)" d="M12 3l2.8 5.9 6.4.8-4.7 4.4 1.2 6.4L12 17.3 6.3 20.5l1.2-6.4L2.8 9.7l6.4-.8z" fill="#fff" opacity=".9"/></svg>';
 
@@ -65,7 +73,12 @@ function dueOf(t) {
   return r.at && r.at <= today && t.ack !== 'once' ? { t, key: 'once', years: 0 } : null;
 }
 async function dues() { return (await store.listTrophies()).map(dueOf).filter(Boolean); }
-async function ack(t, key) { t.ack = key; await store.saveTrophy(t); }
+// iPhone：從資料庫讀出來的照片原封不動再存回去，舊檔會被清掉，所以每次存都先複製成新的一份
+async function save(t) {
+  if (t.photo && t.photo.arrayBuffer) t.photo = new Blob([await t.photo.arrayBuffer()], { type: t.photo.type || 'image/jpeg' });
+  await store.saveTrophy(t);
+}
+async function ack(t, key) { t.ack = key; await save(t); }
 function dueText(x) {
   const t = x.t;
   if (t.remind.mode === 'yearly') return `「${t.title}」${x.years} 週年`;
@@ -117,44 +130,68 @@ const dropUrls = () => { urls.forEach(u => URL.revokeObjectURL(u)); urls = []; }
 
 // ---------- 卡片 HTML ----------
 const FRAMES = [['none', '無'], ['white', '白邊'], ['gold', '金線']];
-const stickerHTML = (s, i, sel) => `<span class="ach-st${sel === i ? ' sel' : ''}" data-i="${i}" style="left:${(s.x * 100).toFixed(2)}%;top:${(s.y * 100).toFixed(2)}%;width:${(s.s * 100).toFixed(2)}%;transform:translate(-50%,-50%) rotate(${s.r || 0}deg)">${cupSVG(s.c, { cls: 'ach-st-c' })}</span>`;
+const stickerHTML = (s, i, sel) => `<span class="ach-st${sel === i ? ' sel' : ''}" data-i="${i}" style="left:${(s.x * 100).toFixed(2)}%;top:${(s.y * 100).toFixed(2)}%;width:${(s.s * 100).toFixed(2)}%;transform:translate(-50%,-50%) rotate(${s.r || 0}deg)">${cupSVG(s.c, { mark: s.m || 'star', cls: 'ach-st-c' })}</span>`;
 // 框就是整張卡：照片和文字在同一個框裡（cap 有給就放在框裡面）
 function photoStage(t, url, sel = -1, cap = '') {
   return `<div class="ach-ph fr-${t.frame || 'none'}"><div class="ach-img" style="aspect-ratio:${(t.ar || 1).toFixed(4)}"><img src="${url}" alt="" draggable="false">${(t.stickers || []).map((s, i) => stickerHTML(s, i, sel)).join('')}</div>${cap}</div>`;
 }
 const capOf = (t, withDate) => `<div class="ach-cap"><b>${esc(t.title)}</b>${withDate ? `<small>${esc(ymd(t.ts))}</small>` : ''}${t.note ? `<small>${esc(t.note)}</small>` : ''}</div>`;
 function cardHTML(t, url) {
-  if (t.kind === 'photo' && url) return `<button class="ach-card phc" data-id="${t.id}">${photoStage(t, url, -1, capOf(t))}</button>`;
-  return `<button class="ach-card cupc" data-id="${t.id}">${cupSVG(t.color, { photo: url, icon: t.icon || 'star' })}<div class="ach-tx"><b>${esc(t.title)}</b>${t.note ? `<small>${esc(t.note)}</small>` : ''}</div></button>`;
+  if (t.kind === 'photo' && url) return `<button class="ach-card phc${t.frame === 'gold' ? ' gold' : ''}" data-id="${t.id}">${photoStage(t, url, -1, capOf(t))}</button>`;
+  return `<button class="ach-card cupc" data-id="${t.id}">${cupSVG(t.color, { photo: url, mark: t.icon || 'star' })}<div class="ach-tx"><b>${esc(t.title)}</b>${t.note ? `<small>${esc(t.note)}</small>` : ''}</div></button>`;
 }
 
 // ---------- 成就頁 ----------
 export async function achView(id) {
-  const view = $('#view'); dropUrls();
+  const view = $('#view'); dropUrls(); const groups_ = [];
   const list = await store.listTrophies();
   const us = {}; list.forEach(t => { if (t.photo) us[t.id] = urlOf(t.photo); });
   let body = '';
   if (!list.length) {
-    body = `<div class="ach-empty"><div class="ach-big">${cupSVG('honey', { icon: 'star', cls: 'ach-cup big' })}</div><p>記下第一個成就</p><button class="btn main" id="achadd0">＋ 記一筆</button></div>`;
+    body = `<div class="ach-empty"><div class="ach-big">${cupSVG('honey', { mark: 'star', cls: 'ach-cup big' })}</div><p>記下第一個成就</p><button class="btn main" id="achadd0">＋ 記一筆</button></div>`;
   } else {
-    const groups = []; list.forEach(t => { const d = new Date(t.ts), k = `${d.getFullYear()}-${d.getMonth()}`; let g = groups[groups.length - 1]; if (!g || g.k !== k) groups.push(g = { k, y: d.getFullYear(), m: d.getMonth() + 1, ts: [] }); g.ts.push(t); });
+    const groups = groups_; list.forEach(t => { const d = new Date(t.ts), k = `${d.getFullYear()}-${d.getMonth()}`; let g = groups[groups.length - 1]; if (!g || g.k !== k) groups.push(g = { k, y: d.getFullYear(), m: d.getMonth() + 1, ts: [] }); g.ts.push(t); });
     let first = true;
-    body = `<div class="ach-tl">${groups.map(g => `<div class="tl-sec-h"><h3>${g.y} 年 ${g.m} 月</h3></div><div class="tl-rows">${g.ts.map(t => { const d = new Date(t.ts), h = `<div class="tl-row ach-r${first ? ' hero' : ''}"><div class="tl-date ach-dc">${pinSVG(t.color)}<b>${d.getDate()}</b><span>週${'日一二三四五六'[d.getDay()]}</span></div>${first ? '<span class="ach-sp">' + Array.from({ length: 14 }, (_, i) => `<i style="--a:${i * 25.7}deg;--d:${70 + (i % 3) * 22}px;--t:${(i % 5) * 40}ms"></i>`).join('') + '</span>' : ''}${cardHTML(t, us[t.id])}</div>`; first = false; return h; }).join('')}</div>`).join('')}</div>`;
+    body = `<div class="ach-tl">${groups.map(g => `<div class="wk-mh" data-mk="${g.y} 年 ${g.m} 月">${groups.length > 1 ? `<button type="button" class="wk-mo wk-mopick" data-mp>${g.y} 年 ${g.m} 月 ▾</button>` : `<h3 class="wk-mo">${g.y} 年 ${g.m} 月</h3>`}</div><div class="tl-rows">${g.ts.map(t => { const d = new Date(t.ts), h = `<div class="tl-row ach-r${first ? ' hero' : ''}"><div class="tl-date ach-dc">${pinSVG(t.color)}<b>${d.getDate()}</b><span>週${'日一二三四五六'[d.getDay()]}</span></div>${first ? '<span class="ach-sp">' + Array.from({ length: 14 }, (_, i) => `<i style="--a:${i * 25.7}deg;--d:${70 + (i % 3) * 22}px;--t:${(i % 5) * 40}ms"></i>`).join('') + '</span>' : ''}${cardHTML(t, us[t.id])}</div>`; first = false; return h; }).join('')}</div>`).join('')}</div>`;
   }
   view.innerHTML = `<div class="ach"><div class="row between" style="margin-top:4px"><a class="back" href="#foot">‹ 足跡</a><button class="btn main sm" id="achadd">＋ 記一筆</button></div><h1 class="h1 ach-h">成就</h1>${body}</div>`;
+  view.querySelectorAll('[data-mp]').forEach(b => b.onclick = async () => {
+    const cnt = {}; groups_.forEach(g => { cnt[`${g.y} 年 ${g.m} 月`] = g.ts.length; });
+    const pick = await monthPicker(cnt, b.closest('.wk-mh').dataset.mk); if (!pick) return;
+    const el = [...view.querySelectorAll('.wk-mh')].find(x => x.dataset.mk === pick); if (el) el.scrollIntoView({ block: 'start' });
+  });
   const add = () => editor().then(ok => ok && achView());
   $('#achadd').onclick = add; if ($('#achadd0')) $('#achadd0').onclick = add;
   view.querySelectorAll('.ach-card').forEach(b => b.onclick = () => detail(b.dataset.id));
   if (id) { const t = list.find(x => x.id === id); if (t) detail(id); }
 }
 
+// ---------- 選年月：和作品集同一個樣子，有成就的月份才能點 ----------
+function monthPicker(cnt, cur) {
+  return new Promise(res => {
+    const yrs = [...new Set(Object.keys(cnt).map(k => +k.split(' ')[0]))].sort((a, b) => b - a); let y = +cur.split(' ')[0];
+    if (!yrs.includes(y)) y = yrs[0];
+    const ov = document.createElement('div'); ov.className = 'wk-mpv ach-mpv';
+    const draw = () => {
+      ov.innerHTML = `<div class="wk-mpc"><div class="wk-mpy">${yrs.map(v => `<button type="button" class="${v === y ? 'on' : ''}" data-y="${v}">${v}</button>`).join('')}</div><div class="wk-mpg">${Array.from({ length: 12 }, (_, i) => { const k = `${y} 年 ${i + 1} 月`, n = cnt[k]; return n ? `<button type="button" data-mk="${k}">${i + 1} 月<small>${n}</small></button>` : `<button type="button" disabled>${i + 1} 月</button>`; }).join('')}</div></div>`;
+    };
+    ov.onclick = e => {
+      const b = e.target.closest('button');
+      if (b && b.dataset.y) { y = +b.dataset.y; draw(); return; }
+      if (b && b.dataset.mk) { ov.remove(); res(b.dataset.mk); return; }
+      if (e.target === ov) { ov.remove(); res(null); }
+    };
+    draw(); document.body.appendChild(ov);
+  });
+}
+
 // ---------- 小視窗：點外面關閉 ----------
 function modal(html, cls, onBackdrop) {
   const ov = document.createElement('div'); ov.className = 'ach-ov ' + (cls || '');
-  ov.innerHTML = `<div class="ach-sheet" role="dialog">${html}</div>`;
+  ov.innerHTML = `<div class="ach-sheet" role="dialog"><button type="button" class="ach-x" aria-label="關閉">×</button><div class="ach-sc">${html}</div></div>`;
   document.body.appendChild(ov); document.body.classList.add('noscroll');
   const close = () => { ov.remove(); if (!document.querySelector('.ach-ov')) document.body.classList.remove('noscroll'); };
-  ov.addEventListener('pointerdown', e => { if (e.target === ov) { e.preventDefault(); (onBackdrop || close)(close); } });
+  ov.addEventListener('click', e => { if (e.target === ov || e.target.closest('.ach-x')) (onBackdrop || close)(close); });
   return { ov, close, q: s => ov.querySelector(s) };
 }
 
@@ -166,15 +203,16 @@ async function detail(id) {
   const days = Math.floor((startOfDay(Date.now()) - startOfDay(t.ts)) / DAY);
   const ago = days <= 0 ? '就是今天' : days < 60 ? `${days} 天前` : days < 700 ? `${Math.round(days / 30.4)} 個月前` : `${(days / 365).toFixed(1).replace('.0', '')} 年前`;
   const rem = !t.remind || t.remind.mode === 'none' ? '' : t.remind.mode === 'yearly' ? '每年提醒' : `提醒：${ymd(t.remind.at)}`;
-  const isP = t.kind === 'photo' && url, big = isP ? photoStage(t, url, -1, capOf(t, true)) : `<div class="ach-bigc">${cupSVG(t.color, { photo: url, icon: t.icon || 'star', cls: 'ach-cup huge' })}</div>`;
+  const isP = t.kind === 'photo' && url, big = isP ? photoStage(t, url, -1, capOf(t, true)) : `<div class="ach-bigc">${cupSVG(t.color, { photo: url, mark: t.icon || 'star', cls: 'ach-cup huge' })}</div>`;
   const m = modal(`<div class="ach-dt">${big}${isP ? '' : `<h2>${esc(t.title)}</h2><p class="ach-d1">${esc(ymd(t.ts))}</p>${t.note ? `<p class="ach-d2">${esc(t.note)}</p>` : ''}`}<p class="ach-d1" style="margin-top:10px">${ago}</p>${rem ? `<p class="ach-d3">${rem}</p>` : ''}
-    <div class="ach-acts"><button class="btn" data-a="edit">編輯</button><button class="btn" data-a="remind">提醒</button><button class="btn main" data-a="img">做成圖</button></div></div>`, 'dt');
+    <div class="ach-acts"><button class="btn" data-a="edit">編輯</button><button class="btn" data-a="remind">提醒</button><button class="btn main" data-a="img">存圖</button></div></div>`, 'dt');
   m.q('[data-a=edit]').onclick = async () => { m.close(); if (await editor(t)) achView(); };
   m.q('[data-a=remind]').onclick = async () => { const r = await remindDlg(t); if (r) { m.close(); achView(); } };
+  // 圖先在背景做好，按下去就直接叫出存圖選單（iPhone 要在點下去的當下才能叫出來）
+  let file = null; buildFile(t).then(f => { file = f; }).catch(e => console.warn(e));
   m.q('[data-a=img]').onclick = async () => {
-    const b = m.q('[data-a=img]'); b.disabled = true;
-    try { await saveImage(t); } catch (e) { console.warn(e); toast('做圖時出了問題，再試一次'); }
-    b.disabled = false;
+    if (!file) { toast('圖還在準備，再按一次'); return; }
+    try { await shareFile(file); } catch (e) { console.warn(e); toast('存圖時出了問題，再試一次'); }
   };
 }
 
@@ -205,12 +243,12 @@ function remindDlg(t) {
   return new Promise(res => {
     const st = { key: remKey(t.remind) }, m = modal(`<h2 class="ach-h2">提醒</h2>${remChips(st.key, t.remind?.at)}<div class="ach-acts"><button class="btn main" data-a="ok">好</button></div>`, 'sm', c => { c(); res(false); });
     bindRem(m.ov, st);
-    m.q('[data-a=ok]').onclick = async () => { t.remind = remFrom(m.ov, st); t.ack = null; await store.saveTrophy(t); m.close(); glowBtn(); res(true); };
+    m.q('[data-a=ok]').onclick = async () => { t.remind = remFrom(m.ov, st); t.ack = null; await save(t); m.close(); glowBtn(); res(true); };
   });
 }
 
 // ---------- 編輯 ----------
-function newStick(color, x = .5, y = .5) { return { x, y, s: .24, r: 0, c: color }; }
+function newStick(color, x = .5, y = .5, m = 'star') { return { x, y, s: .24, r: 0, c: color, m }; }
 async function pickCheckin() {
   const trips = await store.listTrips(), rows = [];
   for (const tr of trips) for (const c of await store.listCheckins(tr.id)) rows.push(c);
@@ -231,14 +269,14 @@ function editor(t) {
     const m = modal(`<div class="ach-ed">
       <div class="ach-seg" id="aek"><button type="button" data-k="cup">獎盃卡</button><button type="button" data-k="photo">照片卡</button></div>
       <div id="aepv"></div>
-      <div class="ach-btns"><button type="button" class="btn sm" id="aeph">選照片</button><button type="button" class="btn sm" id="aeck">從打卡選</button><button type="button" class="btn sm" id="aerm" hidden>移除照片</button><input type="file" accept="image/*" id="aefile" hidden></div>
-      <div id="aetool" class="ach-tool" hidden><button type="button" class="btn sm" id="aest">＋ 獎盃</button><button type="button" class="btn sm" id="aecp" hidden>複製</button><button type="button" class="btn sm" id="aedl" hidden>刪除</button></div>
+      <div class="ach-btns"><button type="button" class="btn sm" id="aeph">選照片</button><button type="button" class="btn sm" id="aeck">從打卡選</button><button type="button" class="btn sm" id="aerm" hidden>移除照片</button><button type="button" class="btn sm" id="aest" hidden>＋獎盃</button><input type="file" accept="image/*" id="aefile" hidden></div>
+      <div id="aetool" class="ach-tool" hidden><button type="button" class="btn sm" id="aecp">複製這座</button><button type="button" class="btn sm" id="aedl">刪除這座</button></div>
       <div class="ach-seg sm" id="aefr" hidden>${FRAMES.map(([k, n]) => `<button type="button" data-f="${k}">${n}</button>`).join('')}</div>
       <input class="ach-in" id="aet" maxlength="30" placeholder="標題，例如：YouTube 破千人觀看" value="${esc(E.title)}">
       <input class="ach-in" id="aed" type="date" value="${inputDate(E.ts)}">
       <input class="ach-in" id="aen" maxlength="60" placeholder="一句話（可不寫）" value="${esc(E.note)}">
       <div class="ach-lab" id="aecl">顏色</div><div class="ach-sw" id="aesw">${CK.map(k => `<button type="button" class="ach-dot" data-c="${k}" style="background:${COLORS[k][0]}" aria-label="${COLORS[k][3]}"></button>`).join('')}</div>
-      <div id="aeicw"><div class="ach-lab">圖示</div><div class="ach-ics" id="aeic">${IK.map(k => `<button type="button" data-i="${k}"><svg viewBox="0 0 24 24" fill="currentColor">${ICONS[k]}</svg></button>`).join('')}</div></div>
+      <div id="aemkw"><div class="ach-lab" id="aemkl">獎盃中間</div><div class="ach-ics" id="aemk">${GL.map(k => `<button type="button" data-i="${k}" aria-label="${k}"><svg viewBox="0 0 24 24" fill="currentColor">${ICONS[k]}</svg></button>`).join('')}${GT.map(c => `<button type="button" data-t="${c}" class="tx">${c}</button>`).join('')}<input class="ach-mki" id="aemki" placeholder="字" aria-label="自己填一個字" autocomplete="off"></div></div>
       <div class="ach-lab">提醒</div>${remChips(st.key, E.remind?.at)}
       <div class="ach-acts"><button class="btn main" id="aesave">存好</button></div>
       ${isNew ? '' : '<button type="button" class="ach-del" id="aedel">刪除這座獎盃</button>'}
@@ -249,16 +287,20 @@ function editor(t) {
     const draw = () => {
       q('#aek').querySelectorAll('[data-k]').forEach(b => b.classList.toggle('on', b.dataset.k === E.kind));
       const hasP = !!E.photo;
-      q('#aepv').innerHTML = photoKind() && hasP ? photoStage(E, st.url, st.sel) : `<div class="ach-pvc">${cupSVG(E.color, { photo: hasP ? st.url : '', icon: E.icon, cls: 'ach-cup huge' })}</div>`;
+      q('#aepv').innerHTML = photoKind() && hasP ? photoStage(E, st.url, st.sel) : `<div class="ach-pvc">${cupSVG(E.color, { photo: hasP ? st.url : '', mark: E.icon || 'star', cls: 'ach-cup huge' })}</div>`;
       q('#aerm').hidden = !hasP; q('#aeph').textContent = hasP ? '換照片' : '選照片';
-      q('#aetool').hidden = !(photoKind() && hasP); q('#aefr').hidden = !(photoKind() && hasP);
-      q('#aecp').hidden = q('#aedl').hidden = st.sel < 0;
+      q('#aest').hidden = !(photoKind() && hasP); q('#aefr').hidden = !(photoKind() && hasP);
+      q('#aetool').hidden = !(photoKind() && hasP && st.sel >= 0);
       q('#aefr').querySelectorAll('[data-f]').forEach(b => b.classList.toggle('on', b.dataset.f === (E.frame || 'none')));
-      q('#aeicw').hidden = hasP;
+      q('#aemkw').hidden = !(st.sel >= 0 || !hasP);
+      q('#aemkl').textContent = st.sel >= 0 ? '這座獎盃的中間' : '獎盃中間';
+      const mv = st.sel >= 0 ? (E.stickers[st.sel].m || 'star') : (E.icon || 'star'), isG = GL.includes(mv), isT = GT.includes(mv);
+      q('#aemk').querySelectorAll('[data-i]').forEach(b => b.classList.toggle('on', b.dataset.i === mv));
+      q('#aemk').querySelectorAll('[data-t]').forEach(b => b.classList.toggle('on', b.dataset.t === mv));
+      { const ki = q('#aemki'); ki.classList.toggle('on', !isG && !isT && !!mv && !ICONS[mv]); if (document.activeElement !== ki) ki.value = !isG && !isT && !ICONS[mv] ? oneCh(mv) : ''; }
       q('#aecl').textContent = st.sel >= 0 ? '這座獎盃的顏色' : '顏色';
       const cur = st.sel >= 0 ? E.stickers[st.sel].c : E.color;
       q('#aesw').querySelectorAll('[data-c]').forEach(b => b.classList.toggle('on', b.dataset.c === cur));
-      q('#aeic').querySelectorAll('[data-i]').forEach(b => b.classList.toggle('on', b.dataset.i === E.icon));
       bindStage();
     };
     // 照片卡上的貼紙：拖動、兩指縮放、扭轉
@@ -306,12 +348,17 @@ function editor(t) {
       if (o.m) await setPhoto(await compressImage(o.m.blob, 1600, .85)); else { mark(); draw(); }
     };
     q('#aerm').onclick = () => { E.photo = null; E.kind = 'cup'; st.sel = -1; mark(); draw(); };
-    q('#aest').onclick = () => { E.stickers.push(newStick(E.color, .2 + (E.stickers.length % 4) * .18, .22 + (E.stickers.length % 3) * .12)); st.sel = E.stickers.length - 1; mark(); draw(); };
+    q('#aest').onclick = () => { E.stickers.push(newStick(E.color, .2 + (E.stickers.length % 4) * .18, .22 + (E.stickers.length % 3) * .12, E.stickers.length ? E.stickers[E.stickers.length - 1].m : 'star')); st.sel = E.stickers.length - 1; mark(); draw(); };
     q('#aecp').onclick = () => { const s = E.stickers[st.sel]; if (!s) return; E.stickers.push({ ...s, x: Math.min(.95, s.x + .08), y: Math.min(.95, s.y + .08) }); st.sel = E.stickers.length - 1; mark(); draw(); };
     q('#aedl').onclick = () => { if (st.sel < 0) return; E.stickers.splice(st.sel, 1); st.sel = -1; mark(); draw(); };
     q('#aefr').onclick = e => { const b = e.target.closest('[data-f]'); if (!b) return; E.frame = b.dataset.f; mark(); draw(); };
     q('#aesw').onclick = e => { const b = e.target.closest('[data-c]'); if (!b) return; if (st.sel >= 0) E.stickers[st.sel].c = b.dataset.c; else E.color = b.dataset.c; mark(); draw(); };
-    q('#aeic').onclick = e => { const b = e.target.closest('[data-i]'); if (!b) return; E.icon = b.dataset.i; mark(); draw(); };
+    const setMark = v => { if (st.sel >= 0) E.stickers[st.sel].m = v; else E.icon = v; mark(); draw(); };
+    q('#aemk').onclick = e => { const b = e.target.closest('button'); if (!b) return; setMark(b.dataset.i || b.dataset.t); };
+    { const ki = q('#aemki'); let comp = false;
+      ki.addEventListener('compositionstart', () => { comp = true; });
+      ki.addEventListener('compositionend', () => { comp = false; const c = oneCh(ki.value); ki.value = c; if (c) setMark(c); });
+      ki.addEventListener('input', () => { if (comp) return; const c = oneCh(ki.value); ki.value = c; if (c) setMark(c); }); }
     ['#aet', '#aed', '#aen', '#achremd'].forEach(s => q(s).addEventListener('input', mark));
     bindRem(m.ov, st, mark);
     q('#aesave').onclick = async () => {
@@ -321,7 +368,7 @@ function editor(t) {
       E.title = title; E.note = q('#aen').value.trim(); E.ts = q('#aed').value ? parseDate(q('#aed').value) : E.ts;
       if (!E.photo) E.kind = 'cup';
       E.remind = remFrom(m.ov, st); E.ack = null; if (st.sel >= 0) st.sel = -1;
-      await store.saveTrophy(E); m.close(); glowBtn(); res(true);
+      await save(E); m.close(); glowBtn(); res(true);
     };
     const del = q('#aedel');
     if (del) del.onclick = async () => { if (await confirmDlg('刪除這座獎盃？', '刪除', '留著')) { await store.deleteTrophy(E.id); m.close(); res(true); } };
@@ -332,15 +379,20 @@ function editor(t) {
 // ---------- 做成圖 ----------
 const loadImg = b => new Promise((ok, no) => { const u = URL.createObjectURL(b), im = new Image(); im.onload = () => { URL.revokeObjectURL(u); ok(im); }; im.onerror = () => { URL.revokeObjectURL(u); no(new Error('img')); }; im.src = u; });
 function drawCup(g, cx, cy, w, color, o = {}) {
-  const [c1, c2, c3] = col(color), k = w / 76, h = 86 * k;
+  const [c1, c2] = col(color), k = w / 76, h = 86 * k;
   g.save(); g.translate(cx, cy); g.rotate((o.r || 0) * Math.PI / 180); g.translate(-w / 2, -h / 2); g.scale(k, k);
   g.strokeStyle = c1; g.lineWidth = 4.5; g.lineCap = 'round'; g.stroke(new Path2D(CUP.hand));
   g.fillStyle = c1; g.fill(new Path2D(CUP.bowl)); g.fillStyle = c2; g.fill(new Path2D(CUP.stem)); g.fill(new Path2D(CUP.base));
-  g.fillStyle = '#fff'; g.beginPath(); g.arc(38, 26, 14.6, 0, 7); g.fill();
-  g.save(); g.beginPath(); g.arc(38, 26, 12.6, 0, 7); g.clip();
-  if (o.img) { const s = Math.max(26 / o.img.width, 26 / o.img.height), dw = o.img.width * s, dh = o.img.height * s; g.drawImage(o.img, 38 - dw / 2, 26 - dh / 2, dw, dh); }
-  else { g.fillStyle = c3; g.fillRect(20, 8, 36, 36); if (o.icon) { g.translate(30.4, 18.4); g.scale(.63, .63); g.fillStyle = c2; g.strokeStyle = c2; g.fill(new Path2D(ICON_PATH[o.icon])); } }
-  g.restore(); g.restore();
+  if (o.img) {
+    g.fillStyle = '#fff'; g.beginPath(); g.arc(38, 26, 14.6, 0, 7); g.fill();
+    g.save(); g.beginPath(); g.arc(38, 26, 12.6, 0, 7); g.clip();
+    const s = Math.max(26 / o.img.width, 26 / o.img.height), dw = o.img.width * s, dh = o.img.height * s; g.drawImage(o.img, 38 - dw / 2, 26 - dh / 2, dw, dh); g.restore();
+  } else if (o.mark) {
+    g.lineJoin = 'round'; g.strokeStyle = c2; g.fillStyle = '#fff';
+    if (ICON_PATH[o.mark]) { g.save(); g.translate(24.8, 12.8); g.scale(1.1, 1.1); const pp = new Path2D(ICON_PATH[o.mark]); g.lineWidth = 1.7; g.stroke(pp); g.fill(pp); g.restore(); }
+    else { g.font = "900 27px -apple-system,'PingFang TC','Noto Sans TC',sans-serif"; g.textAlign = 'center'; g.textBaseline = 'middle'; g.lineWidth = 3.2; g.strokeText(oneCh(o.mark), 38, 27); g.fillText(oneCh(o.mark), 38, 27); }
+  }
+  g.restore();
 }
 // 圖示在畫布上用的路徑（sun 的光線也畫成方塊）
 const ICON_PATH = {
@@ -390,7 +442,7 @@ async function renderCard(t) {
     const ix = pad + fr, iy = pad + fr;
     g.save(); g.beginPath(); g.rect(ix, iy, iw, ih); g.clip();
     const sc = Math.max(iw / photo.width, ih / photo.height), dw = photo.width * sc, dh = photo.height * sc; g.drawImage(photo, ix + (iw - dw) / 2, iy + (ih - dh) / 2, dw, dh);
-    for (const st of t.stickers || []) drawCup(g, ix + st.x * iw, iy + st.y * ih, st.s * iw, st.c, { r: st.r });
+    for (const st of t.stickers || []) drawCup(g, ix + st.x * iw, iy + st.y * ih, st.s * iw, st.c, { r: st.r, mark: st.m || 'star' });
     g.restore(); g.restore();
     if (t.frame === 'gold') { g.strokeStyle = '#E3A21A'; g.lineWidth = 5; rr(g, pad + 2.5, pad + 2.5, cw - 5, cardH - 5, 26); g.stroke(); }
     g.textAlign = 'left'; g.textBaseline = 'alphabetic'; let y = iy + ih + 34;
@@ -403,14 +455,17 @@ async function renderCard(t) {
   const H = 1350; c = document.createElement('canvas'); c.width = W; c.height = H; g = c.getContext('2d');
   g.fillStyle = bgc; g.fillRect(0, 0, W, H);
   g.strokeStyle = '#F1DFB0'; g.lineWidth = 6; g.strokeRect(36, 36, W - 72, H - 72);
-  drawCup(g, W / 2, 400, 420, t.color, { img: photo, icon: t.icon || 'star' });
+  drawCup(g, W / 2, 400, 420, t.color, { img: photo, mark: t.icon || 'star' });
   textBlock(g, W, 700, t, pad);
   g.textAlign = 'center'; g.font = '500 26px sans-serif'; g.fillStyle = '#B9A77A'; g.fillText('蜂采', W / 2, H - 80);
   return c;
 }
-async function saveImage(t) {
+async function buildFile(t) {
   const c = await renderCard(t), blob = await new Promise(r => c.toBlob(r, 'image/png'));
-  const nm = (t.title.replace(/[^\p{L}\p{N} ._-]/gu, '').trim() || '成就').slice(0, 20) + '.png', file = new File([blob], '成就 ' + nm, { type: 'image/png' });
+  const nm = (t.title.replace(/[^\p{L}\p{N} ._-]/gu, '').trim() || '成就').slice(0, 20) + '.png';
+  return new File([blob], '成就 ' + nm, { type: 'image/png' });
+}
+async function shareFile(file) {
   try { if (navigator.canShare?.({ files: [file] })) { await navigator.share({ files: [file] }); return; } } catch (e) { if (e.name === 'AbortError') return; }
   const a = document.createElement('a'); a.href = URL.createObjectURL(file); a.download = file.name; document.body.appendChild(a); a.click(); a.remove();
   setTimeout(() => URL.revokeObjectURL(a.href), 60000); toast('已下載，到「檔案」裡可以存到相簿');
