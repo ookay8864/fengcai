@@ -362,3 +362,6 @@ Playwright chromium，390×844，`python3 -m http.server` 開資料夾；種資�
 
 ## v0.107.31
 - share.js: `S.frT`(all|first)、`frAll`、`addFrost(S,c,keep)`；九宮格 gridPreview/final render 疊字後再切；`fz()` 讓九宮格可拖/縮放字；面板 `#shrfrt`
+
+## v0.107.32
+- share.js: `S.sp`、`spOK/spOn/nTiles`；prepare 非九宮格分支把 c 切 3×3；paint 畫切線編號；go/作品集下載依 sp 反序；作品集大圖用 thumb
