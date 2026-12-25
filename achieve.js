@@ -38,7 +38,7 @@ const ICONS = {
   bolt: '<path d="M13 2L5 14h6l-1 8 8-12h-6z"/>'
 };
 // 獎盃中間可選的圖案和字（沒有圓圈；字另外可以自己填一個）。舊資料的 leaf 還能畫
-const GL = ['star', 'heart', 'flag', 'sun', 'bolt'], GT = ['一', '冠'];
+const GL = ['star', 'heart', 'flag', 'sun', 'bolt'], GT = ['1', '冠'];
 const oneCh = v => [...String(v || '')][0] || '';
 // 圖案或一個字：白色，外面一圈和獎盃同色系的深色邊，不用圓圈
 function markSVG(v, c2) {
@@ -57,6 +57,7 @@ export function cupSVG(color, o = {}) {
   return `<svg class="${o.cls || 'ach-cup'}" viewBox="0 0 76 86" aria-hidden="true"><path d="${CUP.hand}" fill="none" stroke="${c1}" stroke-width="4.5" stroke-linecap="round"/><path d="${CUP.bowl}" fill="${c1}"/><path d="${CUP.stem}" fill="${c2}"/><path d="${CUP.base}" fill="${c2}"/>${win}</svg>`;
 }
 // 時間軸上的小獎盃（不放窗）
+const pinColor = t => (t.kind === 'photo' && t.stickers && t.stickers[0] ? t.stickers[0].c : t.color);
 const pinSVG = color => { const [c1, c2] = col(color); return `<svg class="ach-pin-s" viewBox="0 0 76 86" aria-hidden="true"><path d="${CUP.hand}" fill="none" stroke="${c1}" stroke-width="6.5" stroke-linecap="round"/><path d="${CUP.bowl}" fill="${c1}"/><path d="${CUP.stem}" fill="${c2}"/><path d="${CUP.base}" fill="${c2}"/></svg>`; };
 // 入口按鈕用的金色獎盃
 const btnCup = '<svg class="ach-bc" viewBox="0 0 76 86" aria-hidden="true"><path d="M14 12H4c0 14 5 22 14 24M62 12h10c0 14-5 22-14 24" fill="none" stroke="#E3A21A" stroke-width="5" stroke-linecap="round"/><path d="M14 6h48v20c0 17-11 28-24 28S14 43 14 26z" fill="#F7B92A"/><path d="M34 54h8v14h-8z" fill="#D9941A"/><path d="M25 68h26a3 3 0 013 3v4a3 3 0 01-3 3H25a3 3 0 01-3-3v-4a3 3 0 013-3z" fill="#D9941A"/><path transform="translate(29 15) scale(.75)" d="M12 3l2.8 5.9 6.4.8-4.7 4.4 1.2 6.4L12 17.3 6.3 20.5l1.2-6.4L2.8 9.7l6.4-.8z" fill="#fff" opacity=".9"/></svg>';
@@ -89,7 +90,7 @@ function dueText(x) {
 export async function reminderCard(box) {
   const list = await dues(); if (!list.length || !box) return;
   const x = list[0], t = x.t;
-  box.innerHTML = `<div class="anncard ach-ann"><button class="ann-x" aria-label="今天不再顯示">×</button><p class="ann-t">${cupSVG(t.color, { cls: 'ach-ann-c' })}${esc(dueText(x))}</p><p class="ann-s">${esc(t.remind.mode === 'yearly' ? ymd(t.ts) : t.title)}${list.length > 1 ? `　還有 ${list.length - 1} 件` : ''}</p><button class="btn sm main" data-a="open">看這座獎盃</button></div>`;
+  box.innerHTML = `<div class="anncard ach-ann"><button class="ann-x" aria-label="今天不再顯示">×</button><p class="ann-t">${cupSVG(pinColor(t), { mark: 'star', cls: 'ach-ann-c' })}${esc(dueText(x))}</p><p class="ann-s">${esc(t.remind.mode === 'yearly' ? ymd(t.ts) : t.title)}${list.length > 1 ? `　還有 ${list.length - 1} 件` : ''}</p><button class="btn sm main" data-a="open">看這座獎盃</button></div>`;
   box.querySelector('.ann-x').onclick = async () => { await ack(t, x.key); box.innerHTML = ''; glowBtn(); };
   box.querySelector('[data-a=open]').onclick = () => { location.hash = 'ach/' + t.id; };
 }
@@ -130,7 +131,7 @@ const dropUrls = () => { urls.forEach(u => URL.revokeObjectURL(u)); urls = []; }
 
 // ---------- 卡片 HTML ----------
 const FRAMES = [['none', '無'], ['white', '白邊'], ['gold', '金線']];
-const stickerHTML = (s, i, sel) => `<span class="ach-st${sel === i ? ' sel' : ''}" data-i="${i}" style="left:${(s.x * 100).toFixed(2)}%;top:${(s.y * 100).toFixed(2)}%;width:${(s.s * 100).toFixed(2)}%;transform:translate(-50%,-50%) rotate(${s.r || 0}deg)">${cupSVG(s.c, { mark: s.m || 'star', cls: 'ach-st-c' })}</span>`;
+const stickerHTML = (s, i, sel) => `<span class="ach-st${sel === i ? ' sel' : ''}" data-i="${i}" style="left:${(s.x * 100).toFixed(2)}%;top:${(s.y * 100).toFixed(2)}%;width:${(s.s * 100).toFixed(2)}%;transform:translate(-50%,-50%) rotate(${s.r || 0}deg)">${cupSVG(s.c, { mark: s.m || 'star', cls: 'ach-st-c' })}${sel === i ? '<button type="button" class="ach-op l" data-op="del" aria-label="刪掉這座">－</button><button type="button" class="ach-op r" data-op="cp" aria-label="再加一座">＋</button>' : ''}</span>`;
 // 框就是整張卡：照片和文字在同一個框裡（cap 有給就放在框裡面）
 function photoStage(t, url, sel = -1, cap = '') {
   return `<div class="ach-ph fr-${t.frame || 'none'}"><div class="ach-img" style="aspect-ratio:${(t.ar || 1).toFixed(4)}"><img src="${url}" alt="" draggable="false">${(t.stickers || []).map((s, i) => stickerHTML(s, i, sel)).join('')}</div>${cap}</div>`;
@@ -152,7 +153,7 @@ export async function achView(id) {
   } else {
     const groups = groups_; list.forEach(t => { const d = new Date(t.ts), k = `${d.getFullYear()}-${d.getMonth()}`; let g = groups[groups.length - 1]; if (!g || g.k !== k) groups.push(g = { k, y: d.getFullYear(), m: d.getMonth() + 1, ts: [] }); g.ts.push(t); });
     let first = true;
-    body = `<div class="ach-tl">${groups.map(g => `<div class="wk-mh" data-mk="${g.y} 年 ${g.m} 月">${groups.length > 1 ? `<button type="button" class="wk-mo wk-mopick" data-mp>${g.y} 年 ${g.m} 月 ▾</button>` : `<h3 class="wk-mo">${g.y} 年 ${g.m} 月</h3>`}</div><div class="tl-rows">${g.ts.map(t => { const d = new Date(t.ts), h = `<div class="tl-row ach-r${first ? ' hero' : ''}"><div class="tl-date ach-dc">${pinSVG(t.color)}<b>${d.getDate()}</b><span>週${'日一二三四五六'[d.getDay()]}</span></div>${first ? '<span class="ach-sp">' + Array.from({ length: 14 }, (_, i) => `<i style="--a:${i * 25.7}deg;--d:${70 + (i % 3) * 22}px;--t:${(i % 5) * 40}ms"></i>`).join('') + '</span>' : ''}${cardHTML(t, us[t.id])}</div>`; first = false; return h; }).join('')}</div>`).join('')}</div>`;
+    body = `<div class="ach-tl">${groups.map(g => `<div class="wk-mh" data-mk="${g.y} 年 ${g.m} 月">${groups.length > 1 ? `<button type="button" class="wk-mo wk-mopick" data-mp>${g.y} 年 ${g.m} 月 ▾</button>` : `<h3 class="wk-mo">${g.y} 年 ${g.m} 月</h3>`}</div><div class="tl-rows">${g.ts.map(t => { const d = new Date(t.ts), h = `<div class="tl-row ach-r${first ? ' hero' : ''}"><div class="tl-date ach-dc">${pinSVG(pinColor(t))}<b>${d.getDate()}</b><span>週${'日一二三四五六'[d.getDay()]}</span></div>${first ? '<span class="ach-sp">' + Array.from({ length: 14 }, (_, i) => `<i style="--a:${i * 25.7}deg;--d:${70 + (i % 3) * 22}px;--t:${(i % 5) * 40}ms"></i>`).join('') + '</span>' : ''}${cardHTML(t, us[t.id])}</div>`; first = false; return h; }).join('')}</div>`).join('')}</div>`;
   }
   view.innerHTML = `<div class="ach"><div class="row between" style="margin-top:4px"><a class="back" href="#foot">‹ 足跡</a><button class="btn main sm" id="achadd">＋ 記一筆</button></div><h1 class="h1 ach-h">成就</h1>${body}</div>`;
   view.querySelectorAll('[data-mp]').forEach(b => b.onclick = async () => {
@@ -218,7 +219,7 @@ async function detail(id) {
 
 // ---------- 提醒選項 ----------
 const addMonths = n => { const d = new Date(); d.setMonth(d.getMonth() + n); return startOfDay(d.getTime()); };
-const REM = [['none', '不提醒'], ['yearly', '每年'], ['m1', '1 個月後'], ['m6', '半年後'], ['y1', '1 年後'], ['pick', '選日期']];
+const REM = [['none', '不提醒'], ['yearly', '每年'], ['m1', '1 個月後'], ['pick', '選日期']];
 function remOf(key, at) {
   if (key === 'none') return { mode: 'none' };
   if (key === 'yearly') return { mode: 'yearly' };
@@ -264,41 +265,44 @@ async function pickCheckin() {
 function editor(t) {
   return new Promise(res => {
     const isNew = !t;
-    const E = isNew ? { id: uid(), kind: 'cup', title: '', ts: startOfDay(Date.now()), note: '', color: 'honey', icon: 'star', photo: null, ar: 1, frame: 'none', stickers: [], remind: { mode: 'none' }, created: Date.now() } : { ...t, stickers: (t.stickers || []).map(s => ({ ...s })) };
+    const E = isNew ? { id: uid(), kind: 'photo', title: '', ts: startOfDay(Date.now()), note: '', color: 'honey', icon: 'star', photo: null, ar: 1, frame: 'none', stickers: [], remind: { mode: 'none' }, created: Date.now() } : { ...t, stickers: (t.stickers || []).map(s => ({ ...s })) };
     const st = { key: remKey(E.remind), sel: -1, dirty: false, url: urlOf(E.photo) };
+    const legacy = !isNew && E.kind === 'cup';
     const m = modal(`<div class="ach-ed">
-      <div class="ach-seg" id="aek"><button type="button" data-k="cup">獎盃卡</button><button type="button" data-k="photo">照片卡</button></div>
-      <div id="aepv"></div>
-      <div class="ach-btns"><button type="button" class="btn sm" id="aeph">選照片</button><button type="button" class="btn sm" id="aeck">從打卡選</button><button type="button" class="btn sm" id="aerm" hidden>移除照片</button><button type="button" class="btn sm" id="aest" hidden>＋獎盃</button><input type="file" accept="image/*" id="aefile" hidden></div>
-      <div id="aetool" class="ach-tool" hidden><button type="button" class="btn sm" id="aecp">複製這座</button><button type="button" class="btn sm" id="aedl">刪除這座</button></div>
-      <div class="ach-seg sm" id="aefr" hidden>${FRAMES.map(([k, n]) => `<button type="button" data-f="${k}">${n}</button>`).join('')}</div>
-      <input class="ach-in" id="aet" maxlength="30" placeholder="標題，例如：YouTube 破千人觀看" value="${esc(E.title)}">
-      <input class="ach-in" id="aed" type="date" value="${inputDate(E.ts)}">
-      <input class="ach-in" id="aen" maxlength="60" placeholder="一句話（可不寫）" value="${esc(E.note)}">
-      <div class="ach-lab" id="aecl">顏色</div><div class="ach-sw" id="aesw">${CK.map(k => `<button type="button" class="ach-dot" data-c="${k}" style="background:${COLORS[k][0]}" aria-label="${COLORS[k][3]}"></button>`).join('')}</div>
-      <div id="aemkw"><div class="ach-lab" id="aemkl">獎盃中間</div><div class="ach-ics" id="aemk">${GL.map(k => `<button type="button" data-i="${k}" aria-label="${k}"><svg viewBox="0 0 24 24" fill="currentColor">${ICONS[k]}</svg></button>`).join('')}${GT.map(c => `<button type="button" data-t="${c}" class="tx">${c}</button>`).join('')}<input class="ach-mki" id="aemki" placeholder="字" aria-label="自己填一個字" autocomplete="off"></div></div>
-      <div class="ach-lab">提醒</div>${remChips(st.key, E.remind?.at)}
-      <div class="ach-acts"><button class="btn main" id="aesave">存好</button></div>
-      ${isNew ? '' : '<button type="button" class="ach-del" id="aedel">刪除這座獎盃</button>'}
+      <div class="ae-top"><div id="aepv"></div>
+        <div class="ach-btns"><button type="button" class="btn sm" id="aeph">選照片</button><button type="button" class="btn sm" id="aeck">從打卡選</button><button type="button" class="btn sm" id="aest" hidden>＋獎盃</button><input type="file" accept="image/*" id="aefile" hidden></div></div>
+      <div class="ae-mid">
+        <div id="aeskw" hidden>
+          <div class="ach-lab" id="aecl">顏色</div><div class="ach-sw" id="aesw">${CK.map(k => `<button type="button" class="ach-dot" data-c="${k}" style="background:${COLORS[k][0]}" aria-label="${COLORS[k][3]}"></button>`).join('')}</div>
+          <div class="ach-lab" id="aemkl">獎盃中間</div><div class="ach-ics" id="aemk">${GL.map(k => `<button type="button" data-i="${k}" aria-label="${k}"><svg viewBox="0 0 24 24" fill="currentColor">${ICONS[k]}</svg></button>`).join('')}${GT.map(c => `<button type="button" data-t="${c}" class="tx">${c}</button>`).join('')}<input class="ach-mki" id="aemki" placeholder="填字" aria-label="自己填一個字" autocomplete="off"></div>
+          <p class="ach-hint">最右邊的格子，可以自己填一個字</p>
+        </div>
+        <div class="ach-seg sm" id="aefr" hidden>${FRAMES.map(([k, n]) => `<button type="button" data-f="${k}">${n}</button>`).join('')}</div>
+        <input class="ach-in" id="aet" maxlength="30" placeholder="標題，例如：YouTube 破千人觀看" value="${esc(E.title)}">
+        <input class="ach-in" id="aed" type="date" value="${inputDate(E.ts)}">
+        <input class="ach-in" id="aen" maxlength="60" placeholder="一句話（可不寫）" value="${esc(E.note)}">
+        <div class="ach-lab">提醒</div>${remChips(st.key, E.remind?.at)}
+        ${isNew ? '' : '<button type="button" class="ach-del" id="aedel">刪除這個成就</button>'}
+      </div>
+      <div class="ae-bot"><div class="ach-acts"><button class="btn main" id="aesave">存好</button></div></div>
     </div>`, 'ed', async close => { if (!st.dirty || await confirmDlg('這筆還沒存，要放掉嗎？', '放掉', '繼續編輯')) { close(); res(false); } });
     const q = s => m.q(s), mark = () => { st.dirty = true; };
     const ptr = new Map(); let g = null;
     const photoKind = () => E.kind === 'photo';
     const draw = () => {
-      q('#aek').querySelectorAll('[data-k]').forEach(b => b.classList.toggle('on', b.dataset.k === E.kind));
-      const hasP = !!E.photo;
-      q('#aepv').innerHTML = photoKind() && hasP ? photoStage(E, st.url, st.sel) : `<div class="ach-pvc">${cupSVG(E.color, { photo: hasP ? st.url : '', mark: E.icon || 'star', cls: 'ach-cup huge' })}</div>`;
-      q('#aerm').hidden = !hasP; q('#aeph').textContent = hasP ? '換照片' : '選照片';
-      q('#aest').hidden = !(photoKind() && hasP); q('#aefr').hidden = !(photoKind() && hasP);
-      q('#aetool').hidden = !(photoKind() && hasP && st.sel >= 0);
+      const hasP = !!E.photo, showP = photoKind() && hasP;
+      q('#aepv').style.setProperty('--ar', showP ? E.ar : 6);
+      q('#aepv').innerHTML = showP ? photoStage(E, st.url, st.sel) : photoKind() ? '<button type="button" class="ach-pvph" id="aepick"><b>＋</b>點這裡選照片</button>' : `<div class="ach-pvc">${cupSVG(E.color, { photo: hasP ? st.url : '', mark: E.icon || 'star', cls: 'ach-cup huge' })}</div>`;
+      q('#aeph').textContent = hasP ? '換照片' : '選照片';
+      q('#aest').hidden = !showP; q('#aefr').hidden = !showP;
+      q('#aeskw').hidden = !(st.sel >= 0 || legacy);
       q('#aefr').querySelectorAll('[data-f]').forEach(b => b.classList.toggle('on', b.dataset.f === (E.frame || 'none')));
-      q('#aemkw').hidden = !(st.sel >= 0 || !hasP);
+      q('#aecl').textContent = st.sel >= 0 ? '這座獎盃的顏色' : '顏色';
       q('#aemkl').textContent = st.sel >= 0 ? '這座獎盃的中間' : '獎盃中間';
       const mv = st.sel >= 0 ? (E.stickers[st.sel].m || 'star') : (E.icon || 'star'), isG = GL.includes(mv), isT = GT.includes(mv);
       q('#aemk').querySelectorAll('[data-i]').forEach(b => b.classList.toggle('on', b.dataset.i === mv));
       q('#aemk').querySelectorAll('[data-t]').forEach(b => b.classList.toggle('on', b.dataset.t === mv));
       { const ki = q('#aemki'); ki.classList.toggle('on', !isG && !isT && !!mv && !ICONS[mv]); if (document.activeElement !== ki) ki.value = !isG && !isT && !ICONS[mv] ? oneCh(mv) : ''; }
-      q('#aecl').textContent = st.sel >= 0 ? '這座獎盃的顏色' : '顏色';
       const cur = st.sel >= 0 ? E.stickers[st.sel].c : E.color;
       q('#aesw').querySelectorAll('[data-c]').forEach(b => b.classList.toggle('on', b.dataset.c === cur));
       bindStage();
@@ -308,6 +312,10 @@ function editor(t) {
       const img = q('.ach-img'); if (!img || !photoKind()) return;
       img.style.touchAction = 'none';
       img.onpointerdown = e => {
+        const op = e.target.closest('[data-op]');
+        if (op) { e.preventDefault(); const sl = E.stickers[st.sel]; if (!sl) return;
+          if (op.dataset.op === 'del') { E.stickers.splice(st.sel, 1); st.sel = -1; } else { E.stickers.push({ ...sl, x: Math.min(.95, sl.x + .08), y: Math.min(.95, sl.y + .08) }); st.sel = E.stickers.length - 1; }
+          mark(); draw(); return; }
         const el = e.target.closest('.ach-st');
         if (el) { const i = +el.dataset.i; if (st.sel !== i) { st.sel = i; draw(); return bindDown(q('.ach-img'), e, i); } }
         else if (st.sel >= 0 && !ptr.size) { st.sel = -1; draw(); return; }
@@ -330,8 +338,8 @@ function editor(t) {
         el.addEventListener('pointermove', mv); el.addEventListener('pointerup', up); el.addEventListener('pointercancel', up);
       }
     };
-    q('#aek').onclick = e => { const b = e.target.closest('[data-k]'); if (!b) return; E.kind = b.dataset.k; st.sel = -1; mark(); draw(); };
     q('#aeph').onclick = () => q('#aefile').click();
+    q('#aepv').onclick = e => { if (e.target.closest('#aepick')) q('#aefile').click(); };
     q('#aefile').onchange = async e => {
       const f = e.target.files[0]; e.target.value = ''; if (!f) return;
       try { await setPhoto(await compressImage(f, 1600, .85)); } catch (err) { console.warn(err); toast('這張照片打不開'); }
@@ -339,7 +347,7 @@ function editor(t) {
     const setPhoto = async blob => {
       const bmp = await createImageBitmap(blob).catch(() => null);
       E.ar = bmp ? Math.max(.75, Math.min(1.4, bmp.width / bmp.height)) : 1; bmp?.close?.();
-      E.photo = blob; st.url = urlOf(blob); if (E.kind === 'cup' && !E.stickers.length && isNew) E.kind = 'photo'; st.sel = -1; mark(); draw();
+      E.photo = blob; st.url = urlOf(blob); if (isNew) E.kind = 'photo'; st.sel = -1; mark(); draw();
     };
     q('#aeck').onclick = async () => {
       const o = await pickCheckin(); if (!o) return;
@@ -347,10 +355,7 @@ function editor(t) {
       E.ts = startOfDay(o.c.ts); q('#aed').value = inputDate(E.ts); E.src = { checkin: o.c.id };
       if (o.m) await setPhoto(await compressImage(o.m.blob, 1600, .85)); else { mark(); draw(); }
     };
-    q('#aerm').onclick = () => { E.photo = null; E.kind = 'cup'; st.sel = -1; mark(); draw(); };
     q('#aest').onclick = () => { E.stickers.push(newStick(E.color, .2 + (E.stickers.length % 4) * .18, .22 + (E.stickers.length % 3) * .12, E.stickers.length ? E.stickers[E.stickers.length - 1].m : 'star')); st.sel = E.stickers.length - 1; mark(); draw(); };
-    q('#aecp').onclick = () => { const s = E.stickers[st.sel]; if (!s) return; E.stickers.push({ ...s, x: Math.min(.95, s.x + .08), y: Math.min(.95, s.y + .08) }); st.sel = E.stickers.length - 1; mark(); draw(); };
-    q('#aedl').onclick = () => { if (st.sel < 0) return; E.stickers.splice(st.sel, 1); st.sel = -1; mark(); draw(); };
     q('#aefr').onclick = e => { const b = e.target.closest('[data-f]'); if (!b) return; E.frame = b.dataset.f; mark(); draw(); };
     q('#aesw').onclick = e => { const b = e.target.closest('[data-c]'); if (!b) return; if (st.sel >= 0) E.stickers[st.sel].c = b.dataset.c; else E.color = b.dataset.c; mark(); draw(); };
     const setMark = v => { if (st.sel >= 0) E.stickers[st.sel].m = v; else E.icon = v; mark(); draw(); };
@@ -371,7 +376,7 @@ function editor(t) {
       await save(E); m.close(); glowBtn(); res(true);
     };
     const del = q('#aedel');
-    if (del) del.onclick = async () => { if (await confirmDlg('刪除這座獎盃？', '刪除', '留著')) { await store.deleteTrophy(E.id); m.close(); res(true); } };
+    if (del) del.onclick = async () => { if (await confirmDlg('確定要把整張照片刪掉？', '確定', '取消')) { await store.deleteTrophy(E.id); m.close(); res(true); } };
     draw();
   });
 }

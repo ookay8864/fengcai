@@ -3154,3 +3154,26 @@ body:has(#view .shr:not(.vmode) > .shr-ed) .tabs{z-index:70}
 .ach-pin-s{width:22px;height:20px}
 .ach-dc .ach-pin-s{width:20px;height:18px}
 #aemk .ach-mki{min-width:0}
+
+/* v0.108.3 成就編輯頁：預覽固定、中間滑、存好固定；貼紙左減右加 */
+.ach-ov.ed .ach-sc{padding:0;display:flex;flex-direction:column;height:92vh;height:92dvh;max-height:92vh;max-height:92dvh;overflow:hidden}
+.ach-ov.ed .ach-ed{display:flex;flex-direction:column;flex:1;min-height:0}
+.ach-ov.ed .ach-sc{padding-top:0}
+.ae-top{flex:none;padding:50px 16px 8px}
+.ae-mid{flex:1;min-height:0;overflow-y:auto;overflow-x:hidden;-webkit-overflow-scrolling:touch;padding:0 16px 14px}
+.ae-bot{flex:none;padding:8px 16px calc(12px + env(safe-area-inset-bottom));border-top:1px solid #F1E6C4;background:var(--card,#fff)}
+.ae-bot .ach-acts{position:static;margin:0;padding:0}
+#aepv{--ph:34vh;margin:0 auto;width:min(100%,calc(var(--ph) * var(--ar,1)))}
+@supports (height:1dvh){#aepv{--ph:34dvh}}
+.ach-pvph{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;width:100%;height:26vh;border:2px dashed #E3C36A;border-radius:16px;background:#FFF8E6;color:#A86F00;font:inherit;font-size:15px;font-weight:700;cursor:pointer}
+.ach-pvph b{font-size:34px;line-height:1;font-weight:400}
+.ach-ov.ed .ach-pvc{padding:8px 0}
+.ach-ov.ed .ach-cup.huge{width:96px;height:109px}
+.ach-btns{margin-top:8px}
+.ach-ed .ach-lab:first-child{margin-top:8px}
+.ach-hint{margin:6px 0 0;font-size:12px;color:#8A6A1C}
+.ach-op{position:absolute;top:-14px;width:28px;height:28px;padding:0;border:0;border-radius:50%;background:#3A2A00;color:#fff;font-size:20px;line-height:1;display:grid;place-items:center;box-shadow:0 1px 4px rgba(0,0,0,.35);touch-action:manipulation;cursor:pointer}
+.ach-op.l{left:-14px}
+.ach-op.r{right:-14px}
+.ach-st.sel{outline:2px solid #fff;outline-offset:2px;border-radius:6px;box-shadow:0 0 0 4px rgba(58,42,0,.55)}
+.ach-ed #aeskw{padding-bottom:4px;border-bottom:1px solid #F1E6C4;margin-bottom:10px}

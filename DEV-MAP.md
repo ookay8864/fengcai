@@ -388,3 +388,6 @@ Playwright chromium，390×844，`python3 -m http.server` 開資料夾；種資�
 
 ## v0.108.2
 - achieve.js：`markSVG`／`drawCup` 畫獎盃中間的圖案或字（資料欄位 `icon`，可為圖案名或單一字；貼紙用 `m`）；`monthPicker` 沿用作品集的 `.wk-mpv` 樣式；`modal` 加 ✕ 並改用 click；`save()` 存檔前複製照片 Blob；`buildFile/shareFile` 存圖。
+
+## v0.108.3
+- achieve.js editor：結構 `.ae-top`（預覽＋按鈕）／`.ae-mid`（滑動）／`.ae-bot`（存好）；貼紙選取時 `stickerHTML` 帶 `[data-op=del|cp]`；`pinColor(t)` 時間軸顏色；舊獎盃卡（kind=cup）仍可看可編輯，不能新增。
