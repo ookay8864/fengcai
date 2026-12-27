@@ -406,3 +406,6 @@ Playwright chromium，390×844，`python3 -m http.server` 開資料夾；種資�
 
 ## v0.108.8
 - growth.js：loadPrep 先縮圖（createImageBitmap，不支援就用 canvas）、okSrc 判斷可畫來源、停止錄影等待上限 5 秒；adult.js：growthSheet 製作後 finally 關閉 AudioContext
+
+## v0.108.9
+- growth.js／video.js：trk==='fade' 換照片時用 clip 的方塊（12 欄、亂數固定）；adult.js：片頭 #gi1 改 textarea（introEd），移除 #gi2／#gdt

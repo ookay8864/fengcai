@@ -7,9 +7,9 @@
 import { CONFIG } from './config.js';
 import { store, isKid, isAdult } from './store.js';
 import { adultMapSVG, adultLayout, svgToImage, markerOnlySVG } from './map.js';
-import { renderPostcard, dateRange, statsLine, palette, rr, wrap, FONT } from './postcard.js?v=0.108.8';
+import { renderPostcard, dateRange, statsLine, palette, rr, wrap, FONT } from './postcard.js?v=0.108.9';
 import { renderMusic } from './music.js';
-import { fitLines } from './textfit.js?v=0.108.8';
+import { fitLines } from './textfit.js?v=0.108.9';
 import { fmtDate, dayKey } from './ui.js';
 import { blobDims } from './media.js';
 import { trKey, TRSEC, ez } from './transition.js';
@@ -168,6 +168,8 @@ export async function makeVideo(data, opt, ui) {
   // 地圖可加可不加；沒有任何定位時自動不放地圖
   const svg = opt.map !== false && data.cs.filter(c => c.lat != null).length >= 2 ? adultMapSVG(data.cs, opt.style, MW, MH, data.trip.id, { video: true }) : '';
   const trk = trKey(opt.tr), TDm = TRSEC[trk];
+  const fbk = {}; // 方塊淡入：每一塊亮起來的時間（亂數固定）
+  const fadeBlocks = k => fbk[k] || (fbk[k] = (() => { let s = (k + 7) * 2654435761 >>> 0; const r = () => { s = (s * 1664525 + 1013904223) >>> 0; return s / 4294967296; }; return Array.from({ length: 12 * Math.ceil(CH / (CW / 12)) }, r); })());
   const useMap = !!svg, endMode = opt.end === 'line' || opt.end === 'none' ? opt.end : 'card';
   if (useMap) ui.onStatus('準備地圖…');
   const bgImg = useMap ? await svgToImage(svg, MW, MH, K, s => s.querySelectorAll('.rt,.pick,.bee,.daypill').forEach(e => e.remove())) : null;
@@ -397,7 +399,13 @@ export async function makeVideo(data, opt, ui) {
       if (ni < s.items.length && lt > ts) { // 這一張換下一張：新的一張邊淡入邊開始動，舊的一張還在動
         const nx = s.items[ni];
         drawItem(cur, lt - cur.s, 1);
-        drawItem(nx, lt - nx.s, ez((lt - ts) / TD));
+        if (trk === 'fade') { // v0.108.9 淡入＝方塊一格一格閃出來（和成長短片同一個效果）
+          const pr = ez((lt - ts) / TD), th = fadeBlocks(ni), BCw = 12, BSz = CW / BCw;
+          drawItem(nx, lt - nx.s, pr * .35);
+          ctx.save(); ctx.beginPath();
+          for (let b = 0; b < th.length; b++) if (th[b] < pr * 1.08) ctx.rect((b % BCw) * BSz, Math.floor(b / BCw) * BSz, BSz + 1, BSz + 1);
+          ctx.clip(); drawItem(nx, lt - nx.s, 1); ctx.restore();
+        } else drawItem(nx, lt - nx.s, ez((lt - ts) / TD));
       } else drawItem(cur, lt - cur.s, 1);
       s.items.forEach(it => { if (it.layout === 'video' && it !== cur && playing.has(it.el) && lt > it.s + it.d) it.el.pause(); });
     } else {
@@ -559,7 +567,7 @@ export async function makeVideo(data, opt, ui) {
     const step = () => {
       if (ui.isCancelled()) { cancelled = true; resolve(); return; }
       const e = ac.currentTime - t0;
-      // v0.108.8 畫面照固定的節奏畫（每一格都畫在剛好的時間點），不要每次螢幕更新都畫：
+      // v0.108.9 畫面照固定的節奏畫（每一格都畫在剛好的時間點），不要每次螢幕更新都畫：
       // 手機螢幕一秒更新 60 次、影片一秒只錄 30 格，兩邊對不齊，動作就會一下快一下慢
       const fn = Math.floor(e * V.fps);
       if (fn !== lastFn) { lastFn = fn; drawFrame(clamp(fn / V.fps, 0, total)); }
