@@ -391,3 +391,6 @@ Playwright chromium，390×844，`python3 -m http.server` 開資料夾；種資�
 
 ## v0.108.3
 - achieve.js editor：結構 `.ae-top`（預覽＋按鈕）／`.ae-mid`（滑動）／`.ae-bot`（存好）；貼紙選取時 `stickerHTML` 帶 `[data-op=del|cp]`；`pinColor(t)` 時間軸顏色；舊獎盃卡（kind=cup）仍可看可編輯，不能新增。
+
+## v0.108.4
+- transition.js：`trPhase(種類,進度)` 回傳舊畫面 A／新畫面 B 的位置縮放透明度，`trWrap` 套用；video.js drawCard 與 growth.js 照片換照片使用；選擇存在設定 `videoTr`。

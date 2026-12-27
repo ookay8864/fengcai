@@ -5,6 +5,7 @@
 // ==========================================================
 import { pickMime } from './video.js';
 import { renderMusic } from './music.js';
+import { trPhase, trWrap, trKey, TRSEC } from './transition.js';
 
 const W = 1080, H = 1920, FPS = 30;
 const HONEY = '#F5A623';
@@ -127,10 +128,15 @@ export async function makeGrowthVideo(photos, info, onProgress = () => {}, opt =
       const im = ok ? cache[k] : lastImg;
       if (im) {
         // v0.85.0 影片前後 0.5 秒交叉淡化（和前一張疊一下），不要突然切
-        const u = t - introS - starts[k], FD = 0.5, pv = k > 0 ? cache[k - 1] : null;
-        const fade = (isV(k) || isV(k - 1)) && u < FD && pv && (pv instanceof Image || (typeof HTMLVideoElement !== 'undefined' && pv instanceof HTMLVideoElement));
-        if (fade) { try { cover(g, pv, photos[k - 1].focus); } catch (e) { /* 沒關係 */ } g.globalAlpha = Math.max(0, u / FD); }
-        try { cover(g, im, (ok ? photos[k] : {}).focus); } catch (e) { /* 影片還沒有畫面就先不畫 */ }
+        // v0.108.4 照片換照片用選的轉場（淡入／滑動／放大／彈跳／飄移）；影片前後至少 0.5 秒
+        const u = t - introS - starts[k], pv = k > 0 ? cache[k - 1] : null, trk = trKey(opt.tr);
+        const TD = Math.min((isV(k) || isV(k - 1)) ? Math.max(TRSEC[trk], 0.5) : TRSEC[trk], durs[k] * .6);
+        const pvOk = pv && (pv instanceof Image || (typeof HTMLVideoElement !== 'undefined' && pv instanceof HTMLVideoElement));
+        if (k > 0 && pvOk && u < TD) {
+          const ph = trPhase(trk, u / TD, W, H);
+          trWrap(g, ph.A, W, H, a => { g.globalAlpha = a; try { cover(g, pv, photos[k - 1].focus); } catch (e) { /* 沒關係 */ } });
+          trWrap(g, ph.B, W, H, a => { g.globalAlpha = a; try { cover(g, im, (ok ? photos[k] : {}).focus); } catch (e) { /* 影片還沒有畫面就先不畫 */ } });
+        } else try { cover(g, im, (ok ? photos[k] : {}).focus); } catch (e) { /* 影片還沒有畫面就先不畫 */ }
         g.globalAlpha = 1;
         if (!isV(k)) lastImg = im;
       }
