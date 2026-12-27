@@ -7,12 +7,12 @@
 import { CONFIG } from './config.js';
 import { store, isKid, isAdult } from './store.js';
 import { adultMapSVG, adultLayout, svgToImage, markerOnlySVG } from './map.js';
-import { renderPostcard, dateRange, statsLine, palette, rr, wrap, FONT } from './postcard.js?v=0.108.4';
+import { renderPostcard, dateRange, statsLine, palette, rr, wrap, FONT } from './postcard.js?v=0.108.5';
 import { renderMusic } from './music.js';
-import { fitLines } from './textfit.js?v=0.108.4';
+import { fitLines } from './textfit.js?v=0.108.5';
 import { fmtDate, dayKey } from './ui.js';
 import { blobDims } from './media.js';
-import { trPhase, trWrap, trKey, TRSEC } from './transition.js';
+import { trPhase, trWrap, trPicker, TRSEC } from './transition.js';
 import { customBeeImage } from './bee.js';
 
 const V = CONFIG.video;
@@ -166,7 +166,8 @@ export async function makeVideo(data, opt, ui) {
   const ac = opt.ac;
   // 地圖可加可不加；沒有任何定位時自動不放地圖
   const svg = opt.map !== false && data.cs.filter(c => c.lat != null).length >= 2 ? adultMapSVG(data.cs, opt.style, MW, MH, data.trip.id, { video: true }) : '';
-  const trk = trKey(opt.tr), useMap = !!svg, endMode = opt.end === 'line' || opt.end === 'none' ? opt.end : 'card';
+  const trp = trPicker(opt.tr, (Math.random() * 1e9) | 0); let trN = 0;
+  const useMap = !!svg, endMode = opt.end === 'line' || opt.end === 'none' ? opt.end : 'card';
   if (useMap) ui.onStatus('準備地圖…');
   const bgImg = useMap ? await svgToImage(svg, MW, MH, K, s => s.querySelectorAll('.rt,.pick,.bee,.daypill').forEach(e => e.remove())) : null;
   const L = adultLayout(data.cs, opt.style, MW, MH);
@@ -380,9 +381,12 @@ export async function makeVideo(data, opt, ui) {
     if (s.items.length) {
       const idx = Math.max(0, s.items.findIndex(it => lt >= it.s && lt < it.s + it.d));
       const cur = s.items[lt >= s.d ? s.items.length - 1 : idx];
-      const ni = s.items.indexOf(cur) + 1, TD = Math.min(TRSEC[trk], cur.d * .6), ts = cur.s + cur.d - TD;
-      if (ni < s.items.length && lt > ts) { // 這一張換下一張：照選的轉場畫
-        const ph = trPhase(trk, (lt - ts) / TD, CW, CH);
+      const ni = s.items.indexOf(cur) + 1;
+      if (cur.tk == null) cur.tk = trN++;
+      const trk = trp(cur.tk), TD = Math.min(TRSEC[trk], cur.d * .6), ts = cur.s + cur.d - TD;
+      if (ni < s.items.length && lt > ts) { // 這一張換下一張：照選的轉場畫（隨機就每次換一種）
+        const f0 = cur.m && cur.m.focus, fo = f0 ? { x: CW * (.5 + (f0.x - .5) * .6), y: CH * (.5 + (f0.y - .5) * .6) } : null;
+        const ph = trPhase(trk, (lt - ts) / TD, CW, CH, fo);
         trWrap(ctx, ph.A, CW, CH, a => drawItem(cur, lt - cur.s, a));
         trWrap(ctx, ph.B, CW, CH, a => drawItem(s.items[ni], 0, a));
       } else drawItem(cur, lt - cur.s, 1);

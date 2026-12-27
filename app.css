@@ -3155,7 +3155,7 @@ body:has(#view .shr:not(.vmode) > .shr-ed) .tabs{z-index:70}
 .ach-dc .ach-pin-s{width:20px;height:18px}
 #aemk .ach-mki{min-width:0}
 
-/* v0.108.4 成就編輯頁：預覽固定、中間滑、存好固定；貼紙左減右加 */
+/* v0.108.5 成就編輯頁：預覽固定、中間滑、存好固定；貼紙左減右加 */
 .ach-ov.ed .ach-sc{padding:0;display:flex;flex-direction:column;height:92vh;height:92dvh;max-height:92vh;max-height:92dvh;overflow:hidden}
 .ach-ov.ed .ach-ed{display:flex;flex-direction:column;flex:1;min-height:0}
 .ach-ov.ed .ach-sc{padding-top:0}
@@ -3178,6 +3178,11 @@ body:has(#view .shr:not(.vmode) > .shr-ed) .tabs{z-index:70}
 .ach-st.sel{outline:2px solid #fff;outline-offset:2px;border-radius:6px;box-shadow:0 0 0 4px rgba(58,42,0,.55)}
 .ach-ed #aeskw{padding-bottom:4px;border-bottom:1px solid #F1E6C4;margin-bottom:10px}
 
-/* v0.108.4 影片轉場：五格一排，字不換行 */
+/* v0.108.5 影片轉場：五格一排，字不換行 */
 .gs-chips.gs-tr{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px}
 .gs-chips.gs-tr button{white-space:nowrap;padding-left:0;padding-right:0;min-width:0}
+
+/* v0.108.5 成長短片的主題句：和「做成圖」同一個樣子 */
+.gs-theme .shr-chips{display:flex;gap:6px;flex-wrap:wrap}
+.gs-theme .shr-chips .shr-chip{height:28px;padding:0 11px;font-size:13px;display:inline-flex;align-items:center;white-space:nowrap}
+.gs-theme .shr-kwm{z-index:60}

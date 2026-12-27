@@ -394,3 +394,6 @@ Playwright chromium，390×844，`python3 -m http.server` 開資料夾；種資�
 
 ## v0.108.4
 - transition.js：`trPhase(種類,進度)` 回傳舊畫面 A／新畫面 B 的位置縮放透明度，`trWrap` 套用；video.js drawCard 與 growth.js 照片換照片使用；選擇存在設定 `videoTr`。
+
+## v0.108.5
+- transition.js：`trPicker(kind,seed)` 隨機挑轉場；`trPhase(kind,p,W,H,fo)` 的 fo 是放大要拉近的焦點；growth.js `focusPt`。adult.js growthSheet 主題句沿用 share.js 的 `.shr-tyrow/.shr-chip/.shr-kwm` 樣式。

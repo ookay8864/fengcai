@@ -5,7 +5,7 @@
 // ==========================================================
 import { pickMime } from './video.js';
 import { renderMusic } from './music.js';
-import { trPhase, trWrap, trKey, TRSEC } from './transition.js';
+import { trPhase, trWrap, trPicker, TRSEC } from './transition.js';
 
 const W = 1080, H = 1920, FPS = 30;
 const HONEY = '#F5A623';
@@ -24,6 +24,13 @@ async function loadImg(blob) {
   finally { setTimeout(() => URL.revokeObjectURL(u), 2000); }
 }
 // 照片蓋滿畫面（有設焦點就照焦點裁）
+// 焦點在畫面上的位置（放大轉場往這裡拉近）
+function focusPt(img, focus) {
+  const iw = img.videoWidth || img.width, ih = img.videoHeight || img.height;
+  const s = Math.max(W / iw, H / ih), w = iw * s, h = ih * s;
+  const fx = focus ? focus.x : 0.5, fy = focus ? focus.y : 0.5;
+  return { x: Math.min(0, Math.max(W - w, W / 2 - w * fx)) + w * fx, y: Math.min(0, Math.max(H - h, H / 2 - h * fy)) + h * fy };
+}
 function cover(g, img, focus) {
   const iw = img.videoWidth || img.width, ih = img.videoHeight || img.height;
   const s = Math.max(W / iw, H / ih), w = iw * s, h = ih * s;
@@ -64,6 +71,7 @@ function drawIcon(g, info, x, y, size) {
 // photos：[{ blob, ts, focus }]（已照時間排好）；info：{ title, e, count, prev, label }
 // onProgress(0~1)；回傳 { blob, ext }
 export async function makeGrowthVideo(photos, info, onProgress = () => {}, opt = {}) {
+  const trp = trPicker(opt.tr, (Math.random() * 1e9) | 0);
   const mime = pickMime();
   if (mime == null || !HTMLCanvasElement.prototype.captureStream) throw new Error('這支手機不能在網頁裡做短片');
   // 一張一張讀：只留目前和後面幾張在記憶體裡，照片多也不會閃退
@@ -128,12 +136,12 @@ export async function makeGrowthVideo(photos, info, onProgress = () => {}, opt =
       const im = ok ? cache[k] : lastImg;
       if (im) {
         // v0.85.0 影片前後 0.5 秒交叉淡化（和前一張疊一下），不要突然切
-        // v0.108.4 照片換照片用選的轉場（淡入／滑動／放大／彈跳／飄移）；影片前後至少 0.5 秒
-        const u = t - introS - starts[k], pv = k > 0 ? cache[k - 1] : null, trk = trKey(opt.tr);
+        // v0.108.5 照片換照片用選的轉場（淡入／滑動／放大／彈跳／飄移）；影片前後至少 0.5 秒
+        const u = t - introS - starts[k], pv = k > 0 ? cache[k - 1] : null, trk = trp(k);
         const TD = Math.min((isV(k) || isV(k - 1)) ? Math.max(TRSEC[trk], 0.5) : TRSEC[trk], durs[k] * .6);
         const pvOk = pv && (pv instanceof Image || (typeof HTMLVideoElement !== 'undefined' && pv instanceof HTMLVideoElement));
         if (k > 0 && pvOk && u < TD) {
-          const ph = trPhase(trk, u / TD, W, H);
+          const ph = trPhase(trk, u / TD, W, H, focusPt(pv, photos[k - 1].focus));
           trWrap(g, ph.A, W, H, a => { g.globalAlpha = a; try { cover(g, pv, photos[k - 1].focus); } catch (e) { /* 沒關係 */ } });
           trWrap(g, ph.B, W, H, a => { g.globalAlpha = a; try { cover(g, im, (ok ? photos[k] : {}).focus); } catch (e) { /* 影片還沒有畫面就先不畫 */ } });
         } else try { cover(g, im, (ok ? photos[k] : {}).focus); } catch (e) { /* 影片還沒有畫面就先不畫 */ }
