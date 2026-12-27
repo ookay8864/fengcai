@@ -400,3 +400,6 @@ Playwright chromium，390×844，`python3 -m http.server` 開資料夾；種資�
 
 ## v0.108.6
 - transition.js 只剩風格表 `TRANS/TRSEC/trKey/ez`；video.js 新版型 `push/sweep/still`（`layoutItems` 在 opt.tr 非 auto 時把自動版型換掉，自己指定的版型照舊），`drawItem` 的動作進度含淡入時間（il 可為負）；growth.js `motion()` 讓每張照片自己動。
+
+## v0.108.7
+- video.js／growth.js 錄影迴圈：`fn = floor(t*fps)`，每個整數格只畫一次、畫在 `fn/fps`；`imageSmoothingQuality='high'`；位元率 growth 9M／video 10M。

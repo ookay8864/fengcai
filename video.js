@@ -7,9 +7,9 @@
 import { CONFIG } from './config.js';
 import { store, isKid, isAdult } from './store.js';
 import { adultMapSVG, adultLayout, svgToImage, markerOnlySVG } from './map.js';
-import { renderPostcard, dateRange, statsLine, palette, rr, wrap, FONT } from './postcard.js?v=0.108.6';
+import { renderPostcard, dateRange, statsLine, palette, rr, wrap, FONT } from './postcard.js?v=0.108.7';
 import { renderMusic } from './music.js';
-import { fitLines } from './textfit.js?v=0.108.6';
+import { fitLines } from './textfit.js?v=0.108.7';
 import { fmtDate, dayKey } from './ui.js';
 import { blobDims } from './media.js';
 import { trKey, TRSEC, ez } from './transition.js';
@@ -248,7 +248,7 @@ export async function makeVideo(data, opt, ui) {
 
   // ---------- 畫面 ----------
   const cv = ui.canvas; cv.width = CW; cv.height = CH;
-  const ctx = cv.getContext('2d');
+  const ctx = cv.getContext('2d'); ctx.imageSmoothingQuality = 'high';
   const title = (opt.title || data.trip.name || '').trim();
   const playing = new Set();
 
@@ -530,7 +530,7 @@ export async function makeVideo(data, opt, ui) {
   const vstream = cv.captureStream(V.fps);
   const tracks = [...vstream.getVideoTracks(), ...dest.stream.getAudioTracks()];
   const mime = pickMime();
-  const rec = new MediaRecorder(new MediaStream(tracks), mime ? { mimeType: mime, videoBitsPerSecond: 8000000, audioBitsPerSecond: 128000 } : undefined);
+  const rec = new MediaRecorder(new MediaStream(tracks), mime ? { mimeType: mime, videoBitsPerSecond: 10000000, audioBitsPerSecond: 128000 } : undefined);
   const chunks = [];
   rec.ondataavailable = ev => { if (ev.data && ev.data.size) chunks.push(ev.data); };
   const stopped = new Promise(r => { rec.onstop = r; });
@@ -554,12 +554,15 @@ export async function makeVideo(data, opt, ui) {
   });
   if (music) { mg.gain.setValueAtTime(MV, t0 + total - 2.2); mg.gain.linearRampToValueAtTime(0.0001, t0 + total); }
 
-  let cancelled = false;
+  let cancelled = false, lastFn = -1;
   await new Promise(resolve => {
     const step = () => {
       if (ui.isCancelled()) { cancelled = true; resolve(); return; }
       const e = ac.currentTime - t0;
-      drawFrame(clamp(e, 0, total));
+      // v0.108.7 畫面照固定的節奏畫（每一格都畫在剛好的時間點），不要每次螢幕更新都畫：
+      // 手機螢幕一秒更新 60 次、影片一秒只錄 30 格，兩邊對不齊，動作就會一下快一下慢
+      const fn = Math.floor(e * V.fps);
+      if (fn !== lastFn) { lastFn = fn; drawFrame(clamp(fn / V.fps, 0, total)); }
       ui.onProgress(clamp(e / total, 0, 1), Math.max(0, e), total);
       if (e >= total + 0.2) { resolve(); return; }
       requestAnimationFrame(step);

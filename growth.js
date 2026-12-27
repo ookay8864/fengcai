@@ -123,7 +123,7 @@ export async function makeGrowthVideo(photos, info, onProgress = () => {}, opt =
   let vcur = -1;
   const vStop = () => { if (vcur >= 0 && photos[vcur].el) { try { photos[vcur].el.pause(); } catch (e) { /* 沒關係 */ } } vcur = -1; };
   const cv = document.createElement('canvas'); cv.width = W; cv.height = H;
-  const g = cv.getContext('2d');
+  const g = cv.getContext('2d'); g.imageSmoothingQuality = 'high';
   const md = t => { const d = new Date(t); return `${d.getMonth() + 1}/${d.getDate()}`; };
   const draw = t => {
     g.globalAlpha = 1;
@@ -150,7 +150,7 @@ export async function makeGrowthVideo(photos, info, onProgress = () => {}, opt =
       const im = ok ? cache[k] : lastImg;
       if (im) {
         // v0.85.0 影片前後 0.5 秒交叉淡化（和前一張疊一下），不要突然切
-        // v0.108.6 風格：每張照片自己會動（放大／掃過／拉遠／幾乎不動），換照片時新的一張邊淡入邊開始動
+        // v0.108.7 風格：每張照片自己會動（放大／掃過／拉遠／幾乎不動），換照片時新的一張邊淡入邊開始動
         const u = t - introS - starts[k], pv = k > 0 ? cache[k - 1] : null;
         const TD = Math.min((isV(k) || isV(k - 1)) ? Math.max(TDm, 0.5) : TDm, durs[k] * .6);
         const pvOk = pv && (pv instanceof Image || (typeof HTMLVideoElement !== 'undefined' && pv instanceof HTMLVideoElement));
@@ -213,7 +213,7 @@ export async function makeGrowthVideo(photos, info, onProgress = () => {}, opt =
     photos.forEach((p, i) => { if (!isV(i)) return; try { const vs = ac.createMediaElementSource(vel(i)), vg = ac.createGain(); vg.gain.value = Math.max(0, Math.min(1, (p.vol == null ? 100 : p.vol) / 100)); vs.connect(vg); vg.connect(dest); vgs[i] = vg; } catch (e) { /* 這支手機接不起來就沒有原聲 */ } });
     tracks.push(...dest.stream.getAudioTracks());
   }
-  const rec = new MediaRecorder(new MediaStream(tracks), mime ? { mimeType: mime, videoBitsPerSecond: 6000000, audioBitsPerSecond: 128000 } : undefined);
+  const rec = new MediaRecorder(new MediaStream(tracks), mime ? { mimeType: mime, videoBitsPerSecond: 9000000, audioBitsPerSecond: 128000 } : undefined);
   const chunks = [];
   rec.ondataavailable = e => { if (e.data && e.data.size) chunks.push(e.data); };
   const done = new Promise(res => { rec.onstop = res; });
@@ -229,10 +229,13 @@ export async function makeGrowthVideo(photos, info, onProgress = () => {}, opt =
     src.start();
   }
   const t0 = performance.now();
+  let lastFn = -1;
   await new Promise(res => {
     const tick = () => {
       const t = (performance.now() - t0) / 1000;
-      draw(Math.min(t, total));
+      // v0.108.7 照固定節奏畫（每一格剛好在它的時間點），螢幕 60 次更新對影片 30 格會不齊，動作會一下快一下慢
+      const fn = Math.floor(t * FPS);
+      if (fn !== lastFn) { lastFn = fn; draw(Math.min(fn / FPS, total)); }
       onProgress(0.3 + 0.7 * Math.min(1, t / total));
       if (t >= total) return res();
       requestAnimationFrame(tick);
