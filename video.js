@@ -7,9 +7,9 @@
 import { CONFIG } from './config.js';
 import { store, isKid, isAdult } from './store.js';
 import { adultMapSVG, adultLayout, svgToImage, markerOnlySVG } from './map.js';
-import { renderPostcard, dateRange, statsLine, palette, rr, wrap, FONT } from './postcard.js?v=0.108.7';
+import { renderPostcard, dateRange, statsLine, palette, rr, wrap, FONT } from './postcard.js?v=0.108.8';
 import { renderMusic } from './music.js';
-import { fitLines } from './textfit.js?v=0.108.7';
+import { fitLines } from './textfit.js?v=0.108.8';
 import { fmtDate, dayKey } from './ui.js';
 import { blobDims } from './media.js';
 import { trKey, TRSEC, ez } from './transition.js';
@@ -559,7 +559,7 @@ export async function makeVideo(data, opt, ui) {
     const step = () => {
       if (ui.isCancelled()) { cancelled = true; resolve(); return; }
       const e = ac.currentTime - t0;
-      // v0.108.7 畫面照固定的節奏畫（每一格都畫在剛好的時間點），不要每次螢幕更新都畫：
+      // v0.108.8 畫面照固定的節奏畫（每一格都畫在剛好的時間點），不要每次螢幕更新都畫：
       // 手機螢幕一秒更新 60 次、影片一秒只錄 30 格，兩邊對不齊，動作就會一下快一下慢
       const fn = Math.floor(e * V.fps);
       if (fn !== lastFn) { lastFn = fn; drawFrame(clamp(fn / V.fps, 0, total)); }

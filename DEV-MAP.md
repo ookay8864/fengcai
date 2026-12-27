@@ -403,3 +403,6 @@ Playwright chromium，390×844，`python3 -m http.server` 開資料夾；種資�
 
 ## v0.108.7
 - video.js／growth.js 錄影迴圈：`fn = floor(t*fps)`，每個整數格只畫一次、畫在 `fn/fps`；`imageSmoothingQuality='high'`；位元率 growth 9M／video 10M。
+
+## v0.108.8
+- growth.js：loadPrep 先縮圖（createImageBitmap，不支援就用 canvas）、okSrc 判斷可畫來源、停止錄影等待上限 5 秒；adult.js：growthSheet 製作後 finally 關閉 AudioContext

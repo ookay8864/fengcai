@@ -23,6 +23,20 @@ async function loadImg(blob) {
   try { const img = new Image(); img.src = u; await img.decode(); return img; }
   finally { setTimeout(() => URL.revokeObjectURL(u), 2000); }
 }
+// v0.108.8 照片先縮成「剛好夠用」的大小再放進快取：原本幾千萬像素的大圖，要到第一次畫的那一格才解碼、每一格都縮很大的比例，
+// 手機來不及就掉格（換照片時頓一下、有些照片整段變慢）。先縮好，畫的時候只剩輕輕一貼
+const ST = 1.3; // 最大放大倍率（掃過 1.3 倍）
+async function loadPrep(blob) {
+  const img = await loadImg(blob), iw = img.naturalWidth || img.width, ih = img.naturalHeight || img.height;
+  const k = Math.max(W / iw, H / ih) * ST;
+  if (!(k < 0.95)) return img; // 本來就不大，不用縮
+  const tw = Math.max(1, Math.round(iw * k)), th = Math.max(1, Math.round(ih * k));
+  try {
+    if (typeof createImageBitmap === 'function') { const bm = await createImageBitmap(img, { resizeWidth: tw, resizeHeight: th, resizeQuality: 'high' }); if (bm && Math.abs(bm.width - tw) <= 2) return bm; try { bm && bm.close(); } catch (e) { /* 沒關係 */ } }
+  } catch (e) { /* 這支手機不支援就用下面的 */ }
+  try { const c = document.createElement('canvas'); c.width = tw; c.height = th; const x = c.getContext('2d'); x.imageSmoothingQuality = 'high'; x.drawImage(img, 0, 0, tw, th); return c; } catch (e) { return img; }
+}
+const okSrc = o => !!o && (o instanceof Image || (typeof HTMLVideoElement !== 'undefined' && o instanceof HTMLVideoElement) || (typeof HTMLCanvasElement !== 'undefined' && o instanceof HTMLCanvasElement) || (typeof ImageBitmap !== 'undefined' && o instanceof ImageBitmap));
 // 照片蓋滿畫面（有設焦點就照焦點裁）
 // 焦點在畫面上的位置（放大轉場往這裡拉近）
 function focusPt(img, focus) {
@@ -94,8 +108,8 @@ export async function makeGrowthVideo(photos, info, onProgress = () => {}, opt =
   const vel = i => photos[i].el || (photos[i].el = primeClip(photos[i].blob));
   const prepped = {};
   const prep = i => { if (isV(i) && !prepped[i]) { prepped[i] = 1; try { vel(i).currentTime = photos[i].start || 0; } catch (e) { /* 沒關係 */ } } };
-  const ensure = i => { if (i < photos.length && !cache[i]) { if (isV(i)) { cache[i] = vel(i); } else { cache[i] = 'loading'; loadImg(photos[i].blob).then(im => { cache[i] = im; }).catch(() => { cache[i] = null; }); } } prep(i); };
-  for (let i = 0; i < Math.min(4, photos.length); i++) { cache[i] = isV(i) ? vel(i) : await loadImg(photos[i].blob); prep(i); onProgress((i + 1) / 4 * 0.3); }
+  const ensure = i => { if (i < photos.length && !cache[i]) { if (isV(i)) { cache[i] = vel(i); } else { cache[i] = 'loading'; loadPrep(photos[i].blob).then(im => { cache[i] = im; }).catch(() => { cache[i] = null; }); } } prep(i); };
+  for (let i = 0; i < Math.min(4, photos.length); i++) { cache[i] = isV(i) ? vel(i) : await loadPrep(photos[i].blob); prep(i); onProgress((i + 1) / 4 * 0.3); }
   let lastImg = null;
   // v0.70.0 孩子片尾的小夥伴：像素角色轉成圖；有些主題是表情符號，直接用字畫
   const buds = [];
@@ -146,14 +160,14 @@ export async function makeGrowthVideo(photos, info, onProgress = () => {}, opt =
       if (k >= 2 && !isV(k - 2)) delete cache[k - 2];
       if (isV(k)) { if (vcur !== k) { vStop(); vcur = k; const v = vel(k); try { v.currentTime = photos[k].start || 0; v.play().catch(() => {}); } catch (e) { /* 沒關係 */ } } }
       else if (vcur >= 0) vStop();
-      const ok = cache[k] instanceof Image || (typeof HTMLVideoElement !== 'undefined' && cache[k] instanceof HTMLVideoElement);
+      const ok = okSrc(cache[k]);
       const im = ok ? cache[k] : lastImg;
       if (im) {
         // v0.85.0 影片前後 0.5 秒交叉淡化（和前一張疊一下），不要突然切
-        // v0.108.7 風格：每張照片自己會動（放大／掃過／拉遠／幾乎不動），換照片時新的一張邊淡入邊開始動
+        // v0.108.8 風格：每張照片自己會動（放大／掃過／拉遠／幾乎不動），換照片時新的一張邊淡入邊開始動
         const u = t - introS - starts[k], pv = k > 0 ? cache[k - 1] : null;
         const TD = Math.min((isV(k) || isV(k - 1)) ? Math.max(TDm, 0.5) : TDm, durs[k] * .6);
-        const pvOk = pv && (pv instanceof Image || (typeof HTMLVideoElement !== 'undefined' && pv instanceof HTMLVideoElement));
+        const pvOk = okSrc(pv);
         const drawK = (img, kk, uu, a) => { g.globalAlpha = a; try { motion(g, img, photos[kk].focus, modeOf(kk), uu / (durs[kk] + TDm), isV(kk)); } catch (e) { /* 影片還沒有畫面就先不畫 */ } };
         if (k > 0 && pvOk && u < TD) { drawK(pv, k - 1, durs[k - 1] + u, 1); drawK(im, k, u, ez(u / TD)); }
         else drawK(im, k, u, 1);
@@ -201,7 +215,7 @@ export async function makeGrowthVideo(photos, info, onProgress = () => {}, opt =
   const hasMusic = !!(opt.music && opt.music !== 'none'), hasVid = photos.some((p, i) => isV(i));
   if (hasMusic || hasVid) {
     ac = opt.ac || new (window.AudioContext || window.webkitAudioContext)();
-    try { await ac.resume(); } catch (e) {}
+    try { await Promise.race([ac.resume(), new Promise(r => setTimeout(r, 1500))]); } catch (e) {} // v0.108.8 卡住就不等
     const dest = ac.createMediaStreamDestination();
     if (hasMusic) {
       const buf = await renderMusic(opt.music, total);
@@ -233,7 +247,7 @@ export async function makeGrowthVideo(photos, info, onProgress = () => {}, opt =
   await new Promise(res => {
     const tick = () => {
       const t = (performance.now() - t0) / 1000;
-      // v0.108.7 照固定節奏畫（每一格剛好在它的時間點），螢幕 60 次更新對影片 30 格會不齊，動作會一下快一下慢
+      // v0.108.8 照固定節奏畫（每一格剛好在它的時間點），螢幕 60 次更新對影片 30 格會不齊，動作會一下快一下慢
       const fn = Math.floor(t * FPS);
       if (fn !== lastFn) { lastFn = fn; draw(Math.min(fn / FPS, total)); }
       onProgress(0.3 + 0.7 * Math.min(1, t / total));
@@ -242,10 +256,16 @@ export async function makeGrowthVideo(photos, info, onProgress = () => {}, opt =
     };
     requestAnimationFrame(tick);
   });
-  vStop(); rec.stop(); await done;
+  vStop();
+  // v0.108.8 收尾不會卡住：先要最後一包資料，等不到停止的通知（iPhone 偶爾不回）最多等 5 秒就用已經收到的
+  try { rec.requestData(); } catch (e) { /* 沒關係 */ }
+  try { rec.stop(); } catch (e) { /* 已經停了 */ }
+  await Promise.race([done, new Promise(r => setTimeout(r, 5000))]);
+  if (src) { try { src.disconnect(); } catch (e) { /* 沒關係 */ } }
   photos.forEach(p => { if (p.el) { try { p.el.pause(); p.el.removeAttribute('src'); p.el.load(); } catch (e) { /* 沒關係 */ } if (p.el.__u) URL.revokeObjectURL(p.el.__u); } });
   if (src) { try { src.stop(); } catch (e) {} }
   stream.getTracks().forEach(tr => tr.stop());
   const type = rec.mimeType || mime || 'video/mp4';
+  if (!chunks.length) throw new Error('沒有錄到畫面，請再做一次');
   return { blob: new Blob(chunks, { type }), ext: type.includes('webm') ? 'webm' : 'mp4' };
 }
