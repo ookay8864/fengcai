@@ -7,12 +7,12 @@
 import { CONFIG } from './config.js';
 import { store, isKid, isAdult } from './store.js';
 import { adultMapSVG, adultLayout, svgToImage, markerOnlySVG } from './map.js';
-import { renderPostcard, dateRange, statsLine, palette, rr, wrap, FONT } from './postcard.js?v=0.108.5';
+import { renderPostcard, dateRange, statsLine, palette, rr, wrap, FONT } from './postcard.js?v=0.108.6';
 import { renderMusic } from './music.js';
-import { fitLines } from './textfit.js?v=0.108.5';
+import { fitLines } from './textfit.js?v=0.108.6';
 import { fmtDate, dayKey } from './ui.js';
 import { blobDims } from './media.js';
-import { trPhase, trWrap, trPicker, TRSEC } from './transition.js';
+import { trKey, TRSEC, ez } from './transition.js';
 import { customBeeImage } from './bee.js';
 
 const V = CONFIG.video;
@@ -141,7 +141,8 @@ export function layoutItems(c, sel, opt = {}) {
   for (const m of sel) {
     if (m.kind === 'video' && opt.clips !== false) { out.push({ m, layout: 'video', dur: Math.min(m.dur || V.clipSec, V.clipSec) }); continue; }
     const auto = !m.layout || m.layout === 'auto';
-    const lay = auto ? (isLand(m) ? 'pan' : 'zoom') : m.layout;
+    let lay = auto ? (isLand(m) ? 'pan' : 'zoom') : m.layout;
+    if (auto && opt.tr && opt.tr !== 'auto') lay = opt.tr === 'zoom' ? 'push' : opt.tr === 'slide' ? 'sweep' : 'still'; // 選了風格：自動配的版型換成這個風格（自己指定的版型照舊）
     const it = { m, layout: lay, dur: lay === 'pan' ? V.panSec : lay === 'card' ? V.cardSec : V.photoSec };
     if (auto && lay === 'pan') autoLand.push(it);
     out.push(it);
@@ -166,7 +167,7 @@ export async function makeVideo(data, opt, ui) {
   const ac = opt.ac;
   // 地圖可加可不加；沒有任何定位時自動不放地圖
   const svg = opt.map !== false && data.cs.filter(c => c.lat != null).length >= 2 ? adultMapSVG(data.cs, opt.style, MW, MH, data.trip.id, { video: true }) : '';
-  const trp = trPicker(opt.tr, (Math.random() * 1e9) | 0); let trN = 0;
+  const trk = trKey(opt.tr), TDm = TRSEC[trk];
   const useMap = !!svg, endMode = opt.end === 'line' || opt.end === 'none' ? opt.end : 'card';
   if (useMap) ui.onStatus('準備地圖…');
   const bgImg = useMap ? await svgToImage(svg, MW, MH, K, s => s.querySelectorAll('.rt,.pick,.bee,.daypill').forEach(e => e.remove())) : null;
@@ -356,13 +357,23 @@ export async function makeVideo(data, opt, ui) {
     ctx.shadowColor = 'transparent'; ctx.drawImage(img, -w / 2, -h / 2, w, h);
     ctx.restore();
   }
+  // 風格的三種動法：push 往焦點拉近、sweep 從左掃到右、still 幾乎不動
+  function drawSweep(img, e, f) {
+    const iw = img.width, ih = img.height, sc = Math.max(CW / iw, CH / ih) * 1.3, dw = iw * sc, dh = ih * sc;
+    const y = clamp(CH / 2 - (f ? f.y : .5) * dh, CH - dh, 0);
+    ctx.drawImage(img, lerp(0, CW - dw, e), y, dw, dh);
+  }
   function drawItem(it, il, alpha) {
-    const p = clamp(il / (it.d || it.dur), 0, 1), e = ease(p), f = it.m.focus;
+    // 動作從「換照片的淡入」那一刻就開始（il 可以是負的），所以前後兩張換的時候都在動，不會先停住再跳
+    const p = clamp((il + TDm) / ((it.d || it.dur) + TDm), 0, 1), e = ease(p), f = it.m.focus;
     ctx.save(); ctx.globalAlpha = alpha;
     if (it.layout === 'video') {
       if (!playing.has(it.el)) { playing.add(it.el); try { it.el.currentTime = 0; it.el.play().catch(() => {}); } catch (er) {} }
       drawCover(it.el, 0, 0, CW, CH, 1, f);
-    } else if (it.layout === 'zoom') {
+    } else if (it.layout === 'push') drawCover(it.el, 0, 0, CW, CH, lerp(1.0, 1.22, e), f);
+    else if (it.layout === 'sweep') drawSweep(it.el, e, f);
+    else if (it.layout === 'still') drawCover(it.el, 0, 0, CW, CH, lerp(1.02, 1.06, p), f);
+    else if (it.layout === 'zoom') {
       if (f) drawCover(it.el, 0, 0, CW, CH, lerp(1.5, 1.0, e), f);
       else drawCover(it.el, 0, 0, CW, CH, lerp(1.03, 1.12, p), null);
     } else if (it.layout === 'pan') drawPan(it.el, e, f);
@@ -382,13 +393,11 @@ export async function makeVideo(data, opt, ui) {
       const idx = Math.max(0, s.items.findIndex(it => lt >= it.s && lt < it.s + it.d));
       const cur = s.items[lt >= s.d ? s.items.length - 1 : idx];
       const ni = s.items.indexOf(cur) + 1;
-      if (cur.tk == null) cur.tk = trN++;
-      const trk = trp(cur.tk), TD = Math.min(TRSEC[trk], cur.d * .6), ts = cur.s + cur.d - TD;
-      if (ni < s.items.length && lt > ts) { // 這一張換下一張：照選的轉場畫（隨機就每次換一種）
-        const f0 = cur.m && cur.m.focus, fo = f0 ? { x: CW * (.5 + (f0.x - .5) * .6), y: CH * (.5 + (f0.y - .5) * .6) } : null;
-        const ph = trPhase(trk, (lt - ts) / TD, CW, CH, fo);
-        trWrap(ctx, ph.A, CW, CH, a => drawItem(cur, lt - cur.s, a));
-        trWrap(ctx, ph.B, CW, CH, a => drawItem(s.items[ni], 0, a));
+      const TD = Math.min(TDm, cur.d * .6), ts = cur.s + cur.d - TD;
+      if (ni < s.items.length && lt > ts) { // 這一張換下一張：新的一張邊淡入邊開始動，舊的一張還在動
+        const nx = s.items[ni];
+        drawItem(cur, lt - cur.s, 1);
+        drawItem(nx, lt - nx.s, ez((lt - ts) / TD));
       } else drawItem(cur, lt - cur.s, 1);
       s.items.forEach(it => { if (it.layout === 'video' && it !== cur && playing.has(it.el) && lt > it.s + it.d) it.el.pause(); });
     } else {

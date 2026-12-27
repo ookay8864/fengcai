@@ -5,7 +5,7 @@
 // ==========================================================
 import { pickMime } from './video.js';
 import { renderMusic } from './music.js';
-import { trPhase, trWrap, trPicker, TRSEC } from './transition.js';
+import { trKey, TRSEC, ez } from './transition.js';
 
 const W = 1080, H = 1920, FPS = 30;
 const HONEY = '#F5A623';
@@ -30,6 +30,19 @@ function focusPt(img, focus) {
   const s = Math.max(W / iw, H / ih), w = iw * s, h = ih * s;
   const fx = focus ? focus.x : 0.5, fy = focus ? focus.y : 0.5;
   return { x: Math.min(0, Math.max(W - w, W / 2 - w * fx)) + w * fx, y: Math.min(0, Math.max(H - h, H / 2 - h * fy)) + h * fy };
+}
+// 風格：每張照片怎麼動。p 0→1，慢→快→慢
+const MODES = { auto: null, zoom: 'in', slide: 'pan', fade: 'still' };
+function motion(g, img, focus, mode, p, isVideo) {
+  p = Math.max(0, Math.min(1, p)); const e = ez(p);
+  if (isVideo || !mode) { cover(g, img, focus); return; }
+  const iw = img.videoWidth || img.width, ih = img.videoHeight || img.height;
+  if (mode === 'pan') {
+    const sc = Math.max(W / iw, H / ih) * 1.3, w = iw * sc, h = ih * sc, y = Math.min(0, Math.max(H - h, H / 2 - h * (focus ? focus.y : .5)));
+    g.drawImage(img, (W - w) * e, y, w, h); return;
+  }
+  const z = mode === 'in' ? 1 + .2 * e : mode === 'out' ? 1.2 - .2 * e : 1.02 + .04 * p, fp = focusPt(img, focus);
+  g.save(); g.translate(fp.x, fp.y); g.scale(z, z); g.translate(-fp.x, -fp.y); cover(g, img, focus); g.restore();
 }
 function cover(g, img, focus) {
   const iw = img.videoWidth || img.width, ih = img.videoHeight || img.height;
@@ -71,7 +84,8 @@ function drawIcon(g, info, x, y, size) {
 // photos：[{ blob, ts, focus }]（已照時間排好）；info：{ title, e, count, prev, label }
 // onProgress(0~1)；回傳 { blob, ext }
 export async function makeGrowthVideo(photos, info, onProgress = () => {}, opt = {}) {
-  const trp = trPicker(opt.tr, (Math.random() * 1e9) | 0);
+  const trk = trKey(opt.tr), TDm = TRSEC[trk];
+  const modeOf = k => MODES[trk] || ['in', 'pan', 'out'][k % 3]; // 自動：輪流放大、掃過、拉遠
   const mime = pickMime();
   if (mime == null || !HTMLCanvasElement.prototype.captureStream) throw new Error('這支手機不能在網頁裡做短片');
   // 一張一張讀：只留目前和後面幾張在記憶體裡，照片多也不會閃退
@@ -136,15 +150,13 @@ export async function makeGrowthVideo(photos, info, onProgress = () => {}, opt =
       const im = ok ? cache[k] : lastImg;
       if (im) {
         // v0.85.0 影片前後 0.5 秒交叉淡化（和前一張疊一下），不要突然切
-        // v0.108.5 照片換照片用選的轉場（淡入／滑動／放大／彈跳／飄移）；影片前後至少 0.5 秒
-        const u = t - introS - starts[k], pv = k > 0 ? cache[k - 1] : null, trk = trp(k);
-        const TD = Math.min((isV(k) || isV(k - 1)) ? Math.max(TRSEC[trk], 0.5) : TRSEC[trk], durs[k] * .6);
+        // v0.108.6 風格：每張照片自己會動（放大／掃過／拉遠／幾乎不動），換照片時新的一張邊淡入邊開始動
+        const u = t - introS - starts[k], pv = k > 0 ? cache[k - 1] : null;
+        const TD = Math.min((isV(k) || isV(k - 1)) ? Math.max(TDm, 0.5) : TDm, durs[k] * .6);
         const pvOk = pv && (pv instanceof Image || (typeof HTMLVideoElement !== 'undefined' && pv instanceof HTMLVideoElement));
-        if (k > 0 && pvOk && u < TD) {
-          const ph = trPhase(trk, u / TD, W, H, focusPt(pv, photos[k - 1].focus));
-          trWrap(g, ph.A, W, H, a => { g.globalAlpha = a; try { cover(g, pv, photos[k - 1].focus); } catch (e) { /* 沒關係 */ } });
-          trWrap(g, ph.B, W, H, a => { g.globalAlpha = a; try { cover(g, im, (ok ? photos[k] : {}).focus); } catch (e) { /* 影片還沒有畫面就先不畫 */ } });
-        } else try { cover(g, im, (ok ? photos[k] : {}).focus); } catch (e) { /* 影片還沒有畫面就先不畫 */ }
+        const drawK = (img, kk, uu, a) => { g.globalAlpha = a; try { motion(g, img, photos[kk].focus, modeOf(kk), uu / (durs[kk] + TDm), isV(kk)); } catch (e) { /* 影片還沒有畫面就先不畫 */ } };
+        if (k > 0 && pvOk && u < TD) { drawK(pv, k - 1, durs[k - 1] + u, 1); drawK(im, k, u, ez(u / TD)); }
+        else drawK(im, k, u, 1);
         g.globalAlpha = 1;
         if (!isV(k)) lastImg = im;
       }

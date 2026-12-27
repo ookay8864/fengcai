@@ -397,3 +397,6 @@ Playwright chromium，390×844，`python3 -m http.server` 開資料夾；種資�
 
 ## v0.108.5
 - transition.js：`trPicker(kind,seed)` 隨機挑轉場；`trPhase(kind,p,W,H,fo)` 的 fo 是放大要拉近的焦點；growth.js `focusPt`。adult.js growthSheet 主題句沿用 share.js 的 `.shr-tyrow/.shr-chip/.shr-kwm` 樣式。
+
+## v0.108.6
+- transition.js 只剩風格表 `TRANS/TRSEC/trKey/ez`；video.js 新版型 `push/sweep/still`（`layoutItems` 在 opt.tr 非 auto 時把自動版型換掉，自己指定的版型照舊），`drawItem` 的動作進度含淡入時間（il 可為負）；growth.js `motion()` 讓每張照片自己動。
