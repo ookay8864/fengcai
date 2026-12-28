@@ -409,3 +409,6 @@ Playwright chromium，390×844，`python3 -m http.server` 開資料夾；種資�
 
 ## v0.108.9
 - growth.js／video.js：trk==='fade' 換照片時用 clip 的方塊（12 欄、亂數固定）；adult.js：片頭 #gi1 改 textarea（introEd），移除 #gi2／#gdt
+
+## v0.108.10
+- adult.js growthSheet 區塊順序：長度→音樂→風格→照片效果→地圖→更多設定（片頭／片尾 .gs-rowr／主題句／小夥伴）
