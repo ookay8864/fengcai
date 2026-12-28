@@ -415,3 +415,6 @@ Playwright chromium，390×844，`python3 -m http.server` 開資料夾；種資�
 
 ## v0.108.11
 - adult.js growthSheet：標題進 gs-top、移除 h2/gs-sub/.gs-add、.gs-chipf（手機相簿 input#gaddf）、.gs-hint、照片效果移到照片條下；growth.js：panZ/panTravel、slide 模式依掃過距離拉長 durs、進度回呼節流
+
+## v0.108.12
+- growth.js motion(..., gentle)：自動＝in/out 交替 5%、橫拍 fit-width＋blurBg（27×48 縮圖放大，WeakMap 快取）；pan 改為最多 700px；移除 panZ/panTravel/dims 拉長秒數
