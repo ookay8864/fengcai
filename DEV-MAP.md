@@ -434,3 +434,7 @@ Playwright chromium，390×844，`python3 -m http.server` 開資料夾；種資�
 ## v0.109.0
 - growth.js：makeGrowthVideo 新增 opt.preview（opt.canvas 畫在畫面、不錄影、聲音接 ac.destination）、opt.arrange／onArrange（自動風格動作安排沿用）、onPlay、isCancelled；繪圖迴圈改為每次 rAF 都畫。
 - adult.js：growthSheet 新增 #gprev 預覽與 .gs-vpo 預覽全螢幕層（gInfo、fxOf 快取、useArr）。
+
+## v0.109.1
+- growth.js：fitLines 改為「縮一點放一行→標點處平均兩行→避免孤字」；進度條 by 對齊 middle 基線。
+- adult.js：growthSheet 更多設定順序（片頭→主題→片尾），移除 data-om=custom chip，#ggo 左／#gprev 右。
