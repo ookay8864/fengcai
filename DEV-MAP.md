@@ -424,3 +424,6 @@ Playwright chromium，390×844，`python3 -m http.server` 開資料夾；種資�
 
 ## v0.108.14
 - music.js：kick 0.7→0.2＋起音 30ms、shaker 大幅變小、bell 起音參數 at 預設 0.03；adult/gift/growth/video 的 import './music.js?v=' 帶版本
+
+## v0.108.15
+- growth.js：autoM（隨機且不連續相同）、pdir（滑動方向交替）、motion gentle 分 pan／其他；方塊淡入 blk 也用在自動的 still 照片
