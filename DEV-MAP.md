@@ -446,3 +446,7 @@ Playwright chromium，390×844，`python3 -m http.server` 開資料夾；種資�
 ## v0.110.0
 - growth.js：commaTwo（逗號分兩行）、fitLines 回傳 left（B 對齊）、drawLs；片尾 info.outro 只有 def（例行統計）／custom／none，新增 info.outroDate；none 也會畫小夥伴。
 - adult.js：growthSheet 更多設定＝句子風格＋片頭(#gi1,#gdi,#gpr1/#gnx1)＋片尾(#got,#gdo,#gpr2/#gnx2)＋#gstat；狀態 introTxt／outroT／introDate／outroDate／statsOn。
+
+## v0.111.0
+- growth.js：opt.ctl（paused／seek）＋opt.onTime；音樂 playFrom(off)；片頭片尾版面改成一組置中、tfont（info.fontKey：std／thin／kai）。
+- adult.js：日期 pill（#gd1/#gd2、改日期面板 #gdp1/#gdp2、dFrom／dTo）、#gfont 字體、預覽進度拉桿（#vpr／#vppl）；dotRange 同年省略年份。
