@@ -430,3 +430,7 @@ Playwright chromium，390×844，`python3 -m http.server` 開資料夾；種資�
 
 ## v0.108.16
 - growth.js：進度條移到畫面下方，與計數同一排
+
+## v0.109.0
+- growth.js：makeGrowthVideo 新增 opt.preview（opt.canvas 畫在畫面、不錄影、聲音接 ac.destination）、opt.arrange／onArrange（自動風格動作安排沿用）、onPlay、isCancelled；繪圖迴圈改為每次 rAF 都畫。
+- adult.js：growthSheet 新增 #gprev 預覽與 .gs-vpo 預覽全螢幕層（gInfo、fxOf 快取、useArr）。
