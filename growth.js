@@ -4,7 +4,7 @@
 // 深色、節奏快，和旅行短片分開；只在這支手機上產生，不上傳。
 // ==========================================================
 import { pickMime } from './video.js';
-import { renderMusic } from './music.js?v=0.108.15';
+import { renderMusic } from './music.js?v=0.108.16';
 import { trKey, TRSEC, ez } from './transition.js';
 
 const W = 1080, H = 1920, FPS = 30;
@@ -23,7 +23,7 @@ async function loadImg(blob) {
   try { const img = new Image(); img.src = u; await img.decode(); return img; }
   finally { setTimeout(() => URL.revokeObjectURL(u), 2000); }
 }
-// v0.108.15 照片先縮成「剛好夠用」的大小再放進快取：原本幾千萬像素的大圖，要到第一次畫的那一格才解碼、每一格都縮很大的比例，
+// v0.108.16 照片先縮成「剛好夠用」的大小再放進快取：原本幾千萬像素的大圖，要到第一次畫的那一格才解碼、每一格都縮很大的比例，
 // 手機來不及就掉格（換照片時頓一下、有些照片整段變慢）。先縮好，畫的時候只剩輕輕一貼
 const ST = 1.3; // 最大放大倍率（掃過 1.3 倍）
 async function loadPrep(blob) {
@@ -47,7 +47,7 @@ function focusPt(img, focus) {
 }
 // 風格：每張照片怎麼動。p 0→1，慢→快→慢
 const MODES = { auto: null, zoom: 'in', slide: 'pan', fade: 'still' };
-// v0.108.15 動作改輕：自動＝每張只慢慢放大或拉遠一點點（約 5%）；橫拍的照片整張放進畫面（寬度剛好），後面墊模糊的同一張照片，不會甩來甩去
+// v0.108.16 動作改輕：自動＝每張只慢慢放大或拉遠一點點（約 5%）；橫拍的照片整張放進畫面（寬度剛好），後面墊模糊的同一張照片，不會甩來甩去
 // 滑動＝只掃一小段（最多 700 像素，每秒約 230 像素），從照片中間附近慢慢移過去
 const bgs = new WeakMap();
 function blurBg(img) { // 超小的縮圖再放大＝柔焦背景，只做一次
@@ -61,7 +61,7 @@ function motion(g, img, focus, mode, p, isVideo, gentle, dir) {
   p = Math.max(0, Math.min(1, p)); const e = ez(p);
   if (isVideo || !mode) { cover(g, img, focus); return; }
   const iw = img.videoWidth || img.width, ih = img.videoHeight || img.height;
-  if (gentle && mode !== 'pan') { // v0.108.15 自動的放大／淡入：只有直線的輕微放大（放大 8%、淡入 2→5%），不飄；橫拍的照片整張放進畫面＋柔焦背景
+  if (gentle && mode !== 'pan') { // v0.108.16 自動的放大／淡入：只有直線的輕微放大（放大 8%、淡入 2→5%），不飄；橫拍的照片整張放進畫面＋柔焦背景
     const fit = iw / ih > 1.2, z = mode === 'still' ? 1.02 + .03 * e : 1 + .08 * e, s = fit ? W / iw * z : Math.max(W / iw, H / ih) * z, w = iw * s, h = ih * s, fx = focus ? focus.x : .5, fy = focus ? focus.y : .5;
     let x = fit ? (W - w) / 2 : W / 2 - w * fx, y = fit ? (H - h) / 2 : H / 2 - h * fy;
     x = Math.min(0, Math.max(W - w, x)); if (!fit) y = Math.min(0, Math.max(H - h, y));
@@ -116,10 +116,10 @@ function drawIcon(g, info, x, y, size) {
 // onProgress(0~1)；回傳 { blob, ext }
 export async function makeGrowthVideo(photos, info, onProgress = () => {}, opt = {}) {
   const trk = trKey(opt.tr), TDm = TRSEC[trk];
-  // v0.108.15 方塊淡入：整個畫面切成 12 欄的小方塊，每一塊有自己亮起來的時間（每張照片固定一組亂數）
+  // v0.108.16 方塊淡入：整個畫面切成 12 欄的小方塊，每一塊有自己亮起來的時間（每張照片固定一組亂數）
   const BC = 12, BS = W / BC, BN = BC * Math.ceil(H / BS), bk = {};
   const blocks = k => bk[k] || (bk[k] = (() => { let s = (k + 1) * 2654435761 >>> 0; const r = () => { s = (s * 1664525 + 1013904223) >>> 0; return s / 4294967296; }; return Array.from({ length: BN }, r); })());
-  // v0.108.15 自動：每張照片隨機抽一種（放大／滑動／淡入），不會連續兩張一樣；滑動的方向一張往右、下一張往左。每次做都不一樣
+  // v0.108.16 自動：每張照片隨機抽一種（放大／滑動／淡入），不會連續兩張一樣；滑動的方向一張往右、下一張往左。每次做都不一樣
   const autoM = [], pdir = []; { let prev = null, pc = 0; for (let i = 0; i < photos.length; i++) { if (photos[i].kind === 'video') { prev = null; continue; } const c = ['in', 'pan', 'still'].filter(o => o !== prev), m = c[Math.floor(Math.random() * c.length)]; autoM[i] = m; if (m === 'pan') pdir[i] = (pc++ % 2) ? -1 : 1; prev = m; } }
   const modeOf = k => trk === 'auto' ? (autoM[k] || 'in') : MODES[trk];
   const dirOf = k => trk === 'auto' ? (pdir[k] || 1) : (k % 2 ? -1 : 1);
@@ -162,7 +162,7 @@ export async function makeGrowthVideo(photos, info, onProgress = () => {}, opt =
   const cv = document.createElement('canvas'); cv.width = W; cv.height = H;
   const g = cv.getContext('2d'); g.imageSmoothingQuality = 'medium';
   const md = t => { const d = new Date(t); return `${d.getMonth() + 1}/${d.getDate()}`; };
-  const grd = g.createLinearGradient(0, H - 420, 0, H); grd.addColorStop(0, 'rgba(0,0,0,0)'); grd.addColorStop(1, 'rgba(0,0,0,.7)'); // v0.108.15 漸層只做一次
+  const grd = g.createLinearGradient(0, H - 420, 0, H); grd.addColorStop(0, 'rgba(0,0,0,0)'); grd.addColorStop(1, 'rgba(0,0,0,.7)'); // v0.108.16 漸層只做一次
   const draw = t => {
     g.globalAlpha = 1;
     g.fillStyle = '#16130f'; g.fillRect(0, 0, W, H);
@@ -171,7 +171,7 @@ export async function makeGrowthVideo(photos, info, onProgress = () => {}, opt =
       g.globalAlpha = Math.min(1, t / 1.5); // 片頭文字跟著聲音慢慢浮現
       drawIcon(g, info, W / 2, H / 2 - 220, 170);
       { // v0.91.0 片頭預設放日期範圍（可在「更多設定」取消）；沒有日期時，標題變主角
-        const ls = (info.intro1 || '').split('\n').map(x => x.trim()).filter(Boolean); // v0.108.15 片頭一格：第一行大字、第二行小字；整格清空就改放標題
+        const ls = (info.intro1 || '').split('\n').map(x => x.trim()).filter(Boolean); // v0.108.16 片頭一格：第一行大字、第二行小字；整格清空就改放標題
         const l1 = ls[0] || (info.dates !== false ? info.label : ''), l2 = ls[1] || (ls[0] ? '' : (info.intro2 || `${info.title}成長紀錄`));
         const top = l1 || l2; let f1 = null; // 第一行盡量一行放得下（慢慢縮小），真的放不下才拆成兩行
         for (let sz = 96; sz >= 52 && !f1; sz -= 4) { g.font = font(900, sz); if (g.measureText(top).width <= W - 120) f1 = { ls: [top], sz }; }
@@ -191,14 +191,14 @@ export async function makeGrowthVideo(photos, info, onProgress = () => {}, opt =
       const im = ok ? cache[k] : lastImg;
       if (im) {
         // v0.85.0 影片前後 0.5 秒交叉淡化（和前一張疊一下），不要突然切
-        // v0.108.15 風格：每張照片自己會動（放大／掃過／拉遠／幾乎不動），換照片時新的一張邊淡入邊開始動
+        // v0.108.16 風格：每張照片自己會動（放大／掃過／拉遠／幾乎不動），換照片時新的一張邊淡入邊開始動
         const u = t - introS - starts[k], pv = k > 0 ? cache[k - 1] : null;
         const blk = trk === 'fade' || (trk === 'auto' && autoM[k] === 'still'), TD = Math.min((isV(k) || isV(k - 1)) ? Math.max(TDm, 0.5) : (blk ? .9 : TDm), durs[k] * .6);
         const pvOk = okSrc(pv);
         const drawK = (img, kk, uu, a) => { g.globalAlpha = a; try { motion(g, img, photos[kk].focus, modeOf(kk), uu / (durs[kk] + TDm), isV(kk), trk === 'auto', dirOf(kk)); } catch (e) { /* 影片還沒有畫面就先不畫 */ } };
         if (k > 0 && pvOk && u < TD) {
           drawK(pv, k - 1, durs[k - 1] + u, 1);
-          if (blk) { // v0.108.15 淡入＝方塊一格一格閃出來：底下先柔柔淡入一層，再讓亂數排好的方塊一塊一塊亮起來
+          if (blk) { // v0.108.16 淡入＝方塊一格一格閃出來：底下先柔柔淡入一層，再讓亂數排好的方塊一塊一塊亮起來
             const pr = ez(u / TD), th = blocks(k);
             drawK(im, k, u, pr * .35);
             g.save(); g.beginPath();
@@ -212,10 +212,12 @@ export async function makeGrowthVideo(photos, info, onProgress = () => {}, opt =
       }
       // 下方日期＋第幾次
       g.fillStyle = grd; g.fillRect(0, H - 420, W, 420);
-      g.fillStyle = HONEY; g.font = font(700, 46); g.textAlign = 'right'; g.fillText(`${k + 1} / ${imgs.length}`, W - 56, H - 64); g.textAlign = 'center'; // v0.89.0 第幾張移到右下角
-      // 上方進度條
-      g.fillStyle = 'rgba(255,255,255,.25)'; g.fillRect(80, 120, W - 160, 12);
-      g.fillStyle = HONEY; g.fillRect(80, 120, (W - 160) * (k + 1) / imgs.length, 12);
+      // v0.108.16 進度條移到下面：左邊是「第幾張／全部」，右邊接進度條，同一排
+      g.font = font(700, 46); g.textAlign = 'left'; g.fillStyle = HONEY;
+      const cw = g.measureText(`${imgs.length} / ${imgs.length}`).width, bx = 80 + cw + 28, by = H - 64 - 17;
+      g.fillText(`${k + 1} / ${imgs.length}`, 80, H - 64); g.textAlign = 'center';
+      g.fillStyle = 'rgba(255,255,255,.28)'; g.fillRect(bx, by - 6, W - 80 - bx, 12);
+      g.fillStyle = HONEY; g.fillRect(bx, by - 6, (W - 80 - bx) * (k + 1) / imgs.length, 12);
       return;
     }
     // 片尾：選的日期範圍、去了幾次、拍了幾張；最後 3 秒字幕慢慢消失（和音樂淡出同步）
@@ -250,7 +252,7 @@ export async function makeGrowthVideo(photos, info, onProgress = () => {}, opt =
   const hasMusic = !!(opt.music && opt.music !== 'none'), hasVid = photos.some((p, i) => isV(i));
   if (hasMusic || hasVid) {
     ac = opt.ac || new (window.AudioContext || window.webkitAudioContext)();
-    try { await Promise.race([ac.resume(), new Promise(r => setTimeout(r, 1500))]); } catch (e) {} // v0.108.15 卡住就不等
+    try { await Promise.race([ac.resume(), new Promise(r => setTimeout(r, 1500))]); } catch (e) {} // v0.108.16 卡住就不等
     const dest = ac.createMediaStreamDestination();
     if (hasMusic) {
       const buf = await renderMusic(opt.music, total);
@@ -282,17 +284,17 @@ export async function makeGrowthVideo(photos, info, onProgress = () => {}, opt =
   await new Promise(res => {
     const tick = () => {
       const t = (performance.now() - t0) / 1000;
-      // v0.108.15 照固定節奏畫（每一格剛好在它的時間點），螢幕 60 次更新對影片 30 格會不齊，動作會一下快一下慢
+      // v0.108.16 照固定節奏畫（每一格剛好在它的時間點），螢幕 60 次更新對影片 30 格會不齊，動作會一下快一下慢
       const fn = Math.floor(t * FPS);
       if (fn !== lastFn) { lastFn = fn; draw(Math.min(fn / FPS, total)); }
-      if (fn - lastP >= 8 || t >= total) { lastP = fn; onProgress(0.3 + 0.7 * Math.min(1, t / total)); } // v0.108.15 進度條不要每一格都改（改畫面會讓錄影頓一下），約每 0.27 秒一次
+      if (fn - lastP >= 8 || t >= total) { lastP = fn; onProgress(0.3 + 0.7 * Math.min(1, t / total)); } // v0.108.16 進度條不要每一格都改（改畫面會讓錄影頓一下），約每 0.27 秒一次
       if (t >= total) return res();
       requestAnimationFrame(tick);
     };
     requestAnimationFrame(tick);
   });
   vStop();
-  // v0.108.15 收尾不會卡住：先要最後一包資料，等不到停止的通知（iPhone 偶爾不回）最多等 5 秒就用已經收到的
+  // v0.108.16 收尾不會卡住：先要最後一包資料，等不到停止的通知（iPhone 偶爾不回）最多等 5 秒就用已經收到的
   try { rec.requestData(); } catch (e) { /* 沒關係 */ }
   try { rec.stop(); } catch (e) { /* 已經停了 */ }
   await Promise.race([done, new Promise(r => setTimeout(r, 5000))]);
@@ -300,7 +302,7 @@ export async function makeGrowthVideo(photos, info, onProgress = () => {}, opt =
   photos.forEach(p => { if (p.el) { try { p.el.pause(); p.el.removeAttribute('src'); p.el.load(); } catch (e) { /* 沒關係 */ } if (p.el.__u) URL.revokeObjectURL(p.el.__u); } });
   if (src) { try { src.stop(); } catch (e) {} }
   stream.getTracks().forEach(tr => tr.stop());
-  // v0.108.15 用完全部放掉：連做第二支以後 iPhone 常常因為上一支的畫布、圖、錄影器沒放掉而錄不到畫面
+  // v0.108.16 用完全部放掉：連做第二支以後 iPhone 常常因為上一支的畫布、圖、錄影器沒放掉而錄不到畫面
   tracks.forEach(tr => { try { tr.stop(); } catch (e) { /* 沒關係 */ } });
   try { rec.ondataavailable = null; rec.onstop = null; } catch (e) { /* 沒關係 */ }
   Object.keys(cache).forEach(k => { const c = cache[k]; try { if (typeof ImageBitmap !== 'undefined' && c instanceof ImageBitmap) c.close(); } catch (e) { /* 沒關係 */ } delete cache[k]; });
