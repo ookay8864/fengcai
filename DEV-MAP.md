@@ -421,3 +421,6 @@ Playwright chromium，390×844，`python3 -m http.server` 開資料夾；種資�
 
 ## v0.108.13
 - growth.js 結尾釋放資源（tracks/cache bitmap/cv.width=0）、motion gentle 加 dir 飄移；adult.js ggo 沒錄到畫面自動重試一次、rvClose 釋放 video
+
+## v0.108.14
+- music.js：kick 0.7→0.2＋起音 30ms、shaker 大幅變小、bell 起音參數 at 預設 0.03；adult/gift/growth/video 的 import './music.js?v=' 帶版本

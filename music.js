@@ -25,8 +25,8 @@ export async function renderMusic(kind, seconds) {
   const OAC = window.OfflineAudioContext || window.webkitOfflineAudioContext;
   const ctx = new OAC(2, len, sr);
   const master = ctx.createGain();
-  master.gain.setValueAtTime(0.55, 0);
-  master.gain.setValueAtTime(0.55, Math.max(0, seconds - 2.2));
+  master.gain.setValueAtTime(0.75, 0);
+  master.gain.setValueAtTime(0.75, Math.max(0, seconds - 2.2));
   master.gain.linearRampToValueAtTime(0.0001, seconds);
   master.connect(ctx.destination);
 
@@ -39,11 +39,11 @@ export async function renderMusic(kind, seconds) {
     g.gain.exponentialRampToValueAtTime(peak, t + a);
     g.gain.exponentialRampToValueAtTime(0.0001, t + a + d);
   };
-  const bell = (t, n, v = 0.22, d = 1.1) => {
+  const bell = (t, n, v = 0.22, d = 1.1, at = 0.03) => { // v0.108.14 起音放軟（原本 6 毫秒，像「叮」的一下一下）
     [[1, v], [2.0, v * 0.25], [3.01, v * 0.12]].forEach(([m, vv]) => {
       const o = ctx.createOscillator(), g = ctx.createGain();
       o.type = 'sine'; o.frequency.value = hz(n) * m;
-      env(g, t, 0.006, vv, d / m);
+      env(g, t, at, vv, d / m);
       o.connect(g).connect(master); o.start(t); o.stop(t + d + 0.05);
     });
   };
@@ -51,7 +51,7 @@ export async function renderMusic(kind, seconds) {
     const o = ctx.createOscillator(), g = ctx.createGain(), f = ctx.createBiquadFilter();
     o.type = 'triangle'; o.frequency.value = hz(n);
     f.type = 'lowpass'; f.frequency.value = 600;
-    env(g, t, 0.02, 0.3, d);
+    env(g, t, 0.035, 0.2, d);
     o.connect(f).connect(g).connect(master); o.start(t); o.stop(t + d + 0.05);
   };
   const pad = (t, notes, d) => {
@@ -67,14 +67,14 @@ export async function renderMusic(kind, seconds) {
   const shaker = (t, v = 0.05) => {
     const s = ctx.createBufferSource(), f = ctx.createBiquadFilter(), g = ctx.createGain();
     s.buffer = noise; f.type = 'highpass'; f.frequency.value = 7000;
-    env(g, t, 0.003, v, 0.06);
+    env(g, t, 0.012, v, 0.08);
     s.connect(f).connect(g).connect(master); s.start(t); s.stop(t + 0.12);
   };
 
   const kick = t => {
     const o = ctx.createOscillator(), g = ctx.createGain();
-    o.type = 'sine'; o.frequency.setValueAtTime(140, t); o.frequency.exponentialRampToValueAtTime(45, t + 0.12);
-    env(g, t, 0.003, 0.7, 0.18);
+    o.type = 'sine'; o.frequency.setValueAtTime(85, t); o.frequency.exponentialRampToValueAtTime(48, t + 0.14);
+    env(g, t, 0.03, 0.2, 0.22); // v0.108.14 大鼓變小聲、軟一點（原本 0.7、3 毫秒，手機喇叭會「叭叭叭」）
     o.connect(g).connect(master); o.start(t); o.stop(t + 0.25);
   };
   const beat = 60 / T.bpm, bar = beat * 4, e8 = beat / 2;
@@ -83,20 +83,20 @@ export async function renderMusic(kind, seconds) {
     if (kind === 'power') {
       // 四拍大鼓＋反拍沙鈴＋八分音貝斯＋短促鐘琴（節奏感強）
       for (let i = 0; i < 4; i++) kick(t + i * beat);
-      for (let i = 0; i < 8; i++) { bass(t + i * e8, ch[0] - 24 + (i % 4 === 3 ? 7 : 0), e8 * 0.8); shaker(t + i * e8 + e8 / 2, 0.07); }
-      for (let i = 0; i < 8; i++) if (mo[i] >= 0) bell(t + i * e8, mo[i] === 3 ? ch[0] + 24 : ch[mo[i]] + 12, 0.13, 0.45);
+      for (let i = 0; i < 8; i++) { bass(t + i * e8, ch[0] - 24 + (i % 4 === 3 ? 7 : 0), e8 * 0.8); shaker(t + i * e8 + e8 / 2, 0.014); }
+      for (let i = 0; i < 8; i++) if (mo[i] >= 0) bell(t + i * e8, mo[i] === 3 ? ch[0] + 24 : ch[mo[i]] + 12, 0.09, 0.5, 0.025);
     } else if (kind === 'gentle') {
       pad(t, ch.map(n => n - 12), bar * 1.1);
       bass(t, ch[0] - 24, bar * 0.9);
-      [0, 1, 2, 1].forEach((k, i) => bell(t + i * beat, ch[k] + 12, 0.16, 1.6));
+      [0, 1, 2, 1].forEach((k, i) => bell(t + i * beat, ch[k] + 12, 0.14, 1.6, 0.04));
       if (b % 2 === 1) bell(t + 3.5 * beat, ch[2] + 24, 0.07, 1.4);
     } else {
       bass(t, ch[0] - 24, beat * 0.9); bass(t + 2 * beat, ch[0] - 24, beat * 0.9);
       for (let i = 0; i < 8; i++) {
         const k = [0, 1, 2, 1, 0, 1, 2, 1][i];
-        bell(t + i * e8, ch[k], 0.07, 0.5);
-        if (mo[i] >= 0) bell(t + i * e8, mo[i] === 3 ? ch[0] + 24 : ch[mo[i]] + 12, 0.15, 0.9);
-        if (i % 2 === 1) shaker(t + i * e8);
+        bell(t + i * e8, ch[k], 0.035, 0.6, 0.03);
+        if (mo[i] >= 0) bell(t + i * e8, mo[i] === 3 ? ch[0] + 24 : ch[mo[i]] + 12, 0.11, 1.0, 0.035);
+        if (i % 2 === 1) shaker(t + i * e8, 0.01);
       }
     }
   }
