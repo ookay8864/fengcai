@@ -438,3 +438,7 @@ Playwright chromium，390×844，`python3 -m http.server` 開資料夾；種資�
 ## v0.109.1
 - growth.js：fitLines 改為「縮一點放一行→標點處平均兩行→避免孤字」；進度條 by 對齊 middle 基線。
 - adult.js：growthSheet 更多設定順序（片頭→主題→片尾），移除 data-om=custom chip，#ggo 左／#gprev 右。
+
+## v0.109.2
+- growth.js：fitLines 改為包 textfit.js（fitLines／wrapBalanced）。
+- adult.js：片尾加 #gpr／#gnx（句子歷史 gh／gp）；share.js 匯出 LINES。

@@ -39,7 +39,7 @@ export async function renderMusic(kind, seconds) {
     g.gain.exponentialRampToValueAtTime(peak, t + a);
     g.gain.exponentialRampToValueAtTime(0.0001, t + a + d);
   };
-  const bell = (t, n, v = 0.22, d = 1.1, at = 0.03) => { // v0.109.1 起音放軟（原本 6 毫秒，像「叮」的一下一下）
+  const bell = (t, n, v = 0.22, d = 1.1, at = 0.03) => { // v0.109.2 起音放軟（原本 6 毫秒，像「叮」的一下一下）
     [[1, v], [2.0, v * 0.25], [3.01, v * 0.12]].forEach(([m, vv]) => {
       const o = ctx.createOscillator(), g = ctx.createGain();
       o.type = 'sine'; o.frequency.value = hz(n) * m;
@@ -74,7 +74,7 @@ export async function renderMusic(kind, seconds) {
   const kick = t => {
     const o = ctx.createOscillator(), g = ctx.createGain();
     o.type = 'sine'; o.frequency.setValueAtTime(85, t); o.frequency.exponentialRampToValueAtTime(48, t + 0.14);
-    env(g, t, 0.03, 0.2, 0.22); // v0.109.1 大鼓變小聲、軟一點（原本 0.7、3 毫秒，手機喇叭會「叭叭叭」）
+    env(g, t, 0.03, 0.2, 0.22); // v0.109.2 大鼓變小聲、軟一點（原本 0.7、3 毫秒，手機喇叭會「叭叭叭」）
     o.connect(g).connect(master); o.start(t); o.stop(t + 0.25);
   };
   const beat = 60 / T.bpm, bar = beat * 4, e8 = beat / 2;

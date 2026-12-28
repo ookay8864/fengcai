@@ -3155,7 +3155,7 @@ body:has(#view .shr:not(.vmode) > .shr-ed) .tabs{z-index:70}
 .ach-dc .ach-pin-s{width:20px;height:18px}
 #aemk .ach-mki{min-width:0}
 
-/* v0.109.1 成就編輯頁：預覽固定、中間滑、存好固定；貼紙左減右加 */
+/* v0.109.2 成就編輯頁：預覽固定、中間滑、存好固定；貼紙左減右加 */
 .ach-ov.ed .ach-sc{padding:0;display:flex;flex-direction:column;height:92vh;height:92dvh;max-height:92vh;max-height:92dvh;overflow:hidden}
 .ach-ov.ed .ach-ed{display:flex;flex-direction:column;flex:1;min-height:0}
 .ach-ov.ed .ach-sc{padding-top:0}
@@ -3178,22 +3178,22 @@ body:has(#view .shr:not(.vmode) > .shr-ed) .tabs{z-index:70}
 .ach-st.sel{outline:2px solid #fff;outline-offset:2px;border-radius:6px;box-shadow:0 0 0 4px rgba(58,42,0,.55)}
 .ach-ed #aeskw{padding-bottom:4px;border-bottom:1px solid #F1E6C4;margin-bottom:10px}
 
-/* v0.109.1 影片轉場：五格一排，字不換行 */
+/* v0.109.2 影片轉場：五格一排，字不換行 */
 .gs-chips.gs-tr{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}
 .gs-chips.gs-tr button{white-space:nowrap;padding-left:0;padding-right:0;min-width:0}
 
-/* v0.109.1 成長短片的主題句：和「做成圖」同一個樣子 */
+/* v0.109.2 成長短片的主題句：和「做成圖」同一個樣子 */
 .gs-theme .shr-chips{display:flex;gap:6px;flex-wrap:wrap}
 .gs-theme .shr-chips .shr-chip{height:28px;padding:0 11px;font-size:13px;display:inline-flex;align-items:center;white-space:nowrap}
 .gs-theme .shr-kwm{z-index:60}
 
-/* v0.109.1 做成短片：更多設定移到最下面；片尾的標題和按鈕同一行 */
+/* v0.109.2 做成短片：更多設定移到最下面；片尾的標題和按鈕同一行 */
 .gs-rowr{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:2px 0 6px}
 .gs-rowr .gs-lbl{margin:0}
 .gs-rowr .gs-chips{margin:0;flex:none}
 .gs-more .gs-theme{margin-top:2px}
 
-/* v0.109.1 做成短片：標題放上面那條、加照片放同一排、照片條變高 */
+/* v0.109.2 做成短片：標題放上面那條、加照片放同一排、照片條變高 */
 .gs-chips:has(.gs-chipf){gap:6px}
 .gs-chips:has(.gs-chipf) > button,.gs-chipf{flex:1 1 0;min-width:0;padding:7px 2px;text-align:center;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .gs-chipf{display:block;border-radius:16px;background:#fff;border:1.5px dashed var(--honey,#e9a825);font:600 13px var(--font);color:var(--honey-deep,#7a4b00);padding:5.5px 2px}
@@ -3202,7 +3202,7 @@ body:has(#view .shr:not(.vmode) > .shr-ed) .tabs{z-index:70}
 .gs .gs-film i{height:104px}
 .gs .gs-sum2{margin:8px 0}
 
-/* v0.109.1 做成短片：預覽 */
+/* v0.109.2 做成短片：預覽 */
 .gs-gorow{position:sticky;bottom:-4px;z-index:3;display:flex;gap:8px;box-shadow:0 -10px 10px -8px #FFF4DC;background:inherit}
 .sheet.gsheet:has(.gs-top) .gs .gs-gorow{bottom:0}
 .gs .gs-gorow .gs-go{position:static;box-shadow:none;flex:1.5;width:auto;min-width:0}
@@ -3215,3 +3215,6 @@ body:has(#view .shr:not(.vmode) > .shr-ed) .tabs{z-index:70}
 .gs-vpn{margin:8px 0 6px;color:#bbb;font-size:12px}
 .gs-vpb{display:flex;gap:8px;width:100%;max-width:420px}
 .gs-vpb .btn{flex:1;min-width:0}
+
+/* v0.109.2 做成短片：片尾「上一句／換一句」，和做圖同一個樣子 */
+.gs-ynav{margin:-2px 0 6px}
