@@ -418,3 +418,6 @@ Playwright chromium，390×844，`python3 -m http.server` 開資料夾；種資�
 
 ## v0.108.12
 - growth.js motion(..., gentle)：自動＝in/out 交替 5%、橫拍 fit-width＋blurBg（27×48 縮圖放大，WeakMap 快取）；pan 改為最多 700px；移除 panZ/panTravel/dims 拉長秒數
+
+## v0.108.13
+- growth.js 結尾釋放資源（tracks/cache bitmap/cv.width=0）、motion gentle 加 dir 飄移；adult.js ggo 沒錄到畫面自動重試一次、rvClose 釋放 video
