@@ -450,3 +450,9 @@ Playwright chromium，390×844，`python3 -m http.server` 開資料夾；種資�
 ## v0.111.0
 - growth.js：opt.ctl（paused／seek）＋opt.onTime；音樂 playFrom(off)；片頭片尾版面改成一組置中、tfont（info.fontKey：std／thin／kai）。
 - adult.js：日期 pill（#gd1/#gd2、改日期面板 #gdp1/#gdp2、dFrom／dTo）、#gfont 字體、預覽進度拉桿（#vpr／#vppl）；dotRange 同年省略年份。
+
+## v0.111.1
+- adult.js：gtg（句子目標）改由 #gi1／#got 的 focus 決定，gtgHint 標示；類型 chip 點下去一律 gpick(gtg)。
+
+## v0.111.2
+- adult.js／app.css：.gs-rowt（標題＋chips 同一行）；#gfont 改 shr-chip；拿掉 #gtgh 提示字（目標格仍用框線標示）。
