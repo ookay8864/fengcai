@@ -462,3 +462,6 @@ Playwright chromium，390×844，`python3 -m http.server` 開資料夾；種資�
 
 ## v0.111.4
 - adult.js：日期 pill 只剩 #gd2（introDate 固定 false、outroDate 預設 true）；預覽按鈕字改「返回修改／確定製作」。
+
+## v0.111.5
+- adult.js：字體只剩 std（粗體）／thin（細體），舊設定 kai 視為 std；growth.js 的 kai 分支保留但不會被選到。
