@@ -488,3 +488,8 @@ Playwright chromium，390×844，`python3 -m http.server` 開資料夾；種資�
 - adult.js：`trip()` 內 `drawMv(day, info)` 移到日常（全部／單天）；`attachMap` 的 `onDay` 回呼；設定頁讀 localStorage `fc-perf` 顯示上次製作流暢度。
 - video.js：`drawPlane`／`trailTo`／`landPlane`（小飛機，取代蜜蜂）；`makeVideo` 結尾寫入 `fc-perf`。
 - growth.js：結尾寫入 `fc-perf`。
+
+## v0.115.0
+- video.js：`makeTripMap(data,opt)`（旅行地圖，整張地圖不動、小飛機沿路線飛）；`drawLanding`（片尾小飛機降落，從 makeVideo 裡抽出來給兩邊共用）。
+- growth.js：`opt.travel = { map, labels, dayCards, postcard }`；`introBase`＋`mapS` 組成 `introS`（地圖接在片頭後面，不動照片時間軸）；`info.outro === 'postcard'` 畫結尾明信片。
+- adult.js：`growthSheet` 的 `isTrip`／`tv`／`travelOpt`／`tInfo`；inPh 帶 `cid`。

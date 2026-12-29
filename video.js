@@ -7,9 +7,9 @@
 import { CONFIG } from './config.js';
 import { store, isKid, isAdult } from './store.js';
 import { adultMapSVG, adultLayout, svgToImage, markerOnlySVG } from './map.js';
-import { renderPostcard, dateRange, statsLine, palette, rr, wrap, FONT } from './postcard.js?v=0.114.0';
-import { renderMusic } from './music.js?v=0.114.0';
-import { fitLines } from './textfit.js?v=0.114.0';
+import { renderPostcard, dateRange, statsLine, palette, rr, wrap, FONT } from './postcard.js?v=0.115.0';
+import { renderMusic } from './music.js?v=0.115.0';
+import { fitLines } from './textfit.js?v=0.115.0';
 import { fmtDate, dayKey } from './ui.js';
 import { blobDims } from './media.js';
 import { trKey, TRSEC, ez } from './transition.js';
@@ -84,7 +84,7 @@ function drawBee(ctx, x, y, s, t, P, flip = 1) {
   ctx.fillStyle = P.ink; ctx.beginPath(); ctx.arc(0, -10, 4.5, 0, Math.PI * 2); ctx.fill();
   ctx.restore();
 }
-// v0.114.0 小飛機（折紙線稿：白底黑邊）：ang＝機頭朝向（弧度，0＝朝右）；s＝大小（1＝約 100 像素寬）
+// v0.115.0 小飛機（折紙線稿：白底黑邊）：ang＝機頭朝向（弧度，0＝朝右）；s＝大小（1＝約 100 像素寬）
 const PLANE_A = new Path2D('M6 46 L94 8 L60 90 L46 64 Z'), PLANE_B = new Path2D('M94 8 L46 64 L48 84 L60 90');
 function drawPlane(ctx, x, y, s, ang, P, lw = 4, a = 1) {
   ctx.save(); ctx.translate(x, y); ctx.rotate(ang + 0.76); ctx.scale(s, s); ctx.translate(-50, -50); ctx.globalAlpha *= a;
@@ -175,6 +175,74 @@ export function stopDuration(items, vd) {
 // ---------- 主程式 ----------
 // opt: { style, title, music:'bright'|'gentle'|'file'|'none', musicFile, voices, clips, ac }
 // ui:  { canvas, onStatus(text), onProgress(ratio, sec, total), isCancelled() }
+// v0.115.0 片尾：小飛機從左邊飛進來，降落在右下角；虛線尾跡只畫飛過的那一段，停下後慢慢淡掉
+export function drawLanding(ctx, P, lt, t0, dur, ex, ey, sc) {
+  if (lt < t0) return;
+  const u = clamp((lt - t0) / dur, 0, 1), p0 = [-120, ey - 480], p1 = [ex * .25, ey - 640], p2 = [ex * .72, ey - 330], p3 = [ex, ey];
+  const bz = q => { const m = 1 - q; return [m * m * m * p0[0] + 3 * m * m * q * p1[0] + 3 * m * q * q * p2[0] + q * q * q * p3[0], m * m * m * p0[1] + 3 * m * m * q * p1[1] + 3 * m * q * q * p2[1] + q * q * q * p3[1]]; };
+  const e = ease(u), q = bz(e), q2 = bz(Math.min(1, e + .02));
+  let ang = Math.atan2(q2[1] - q[1], q2[0] - q[0]); if (u > .82) ang = lerp(Math.abs(q2[0] - q[0]) + Math.abs(q2[1] - q[1]) < .01 ? .4 : ang, -.14, ease((u - .82) / .18));
+  const fade = u < 1 ? 1 : clamp(1 - (lt - t0 - dur) / 1.2, 0, 1);
+  if (fade > 0) trailTo(ctx, bz, e, P.deep, .45 * fade, 6);
+  drawPlane(ctx, q[0], q[1], sc, ang, P, 3);
+}
+
+// v0.115.0 旅行地圖：給「做成短片」用。整張地圖不動，小飛機沿著路線飛，飛到的地點依序亮起來
+export async function makeTripMap(data, opt = {}) {
+  const P = palette(), cs = data.cs;
+  if (cs.filter(c => c.lat != null).length < 2) return null;
+  const svg = adultMapSVG(cs, opt.style, MW, MH, data.trip.id, { video: true });
+  const bgImg = await svgToImage(svg, MW, MH, K, s => s.querySelectorAll('.rt,.pick,.bee,.daypill').forEach(e => e.remove()));
+  const L = adultLayout(cs, opt.style, MW, MH); L.segs = segments(L.xy);
+  const mkImg = {};
+  for (const [k, c] of [['a', { adult: true, kid: false }], ['k', { adult: false, kid: true }], ['b', { adult: true, kid: true }]]) mkImg[k] = await svgToImage(markerOnlySVG(c), 48, 48, 8).catch(() => null);
+  const mkOf = c => mkImg[isKid(c) && isAdult(c) ? 'b' : isKid(c) ? 'k' : 'a'];
+  const col = opt.style === 'cute' ? (P.routeC || P.petal) : opt.style === 'night' ? (P.nightGold || '#E8B84A') : (P.routeN || P.deep);
+  const nSeg = L.segs.length, n = L.pts.length;
+  const trace = (ctx, upto) => {
+    ctx.beginPath(); const full = Math.floor(upto), fr = upto - full;
+    ctx.moveTo(L.segs[0][0][0], L.segs[0][0][1]);
+    for (let i = 0; i < nSeg && i <= full; i++) {
+      const seg = L.segs[i];
+      if (i < full) seg.forEach(p => ctx.lineTo(p[0], p[1]));
+      else if (fr > 0) { const m = Math.floor(fr * (seg.length - 1)); for (let k = 0; k <= m; k++) ctx.lineTo(seg[k][0], seg[k][1]); const p = along(seg, fr); ctx.lineTo(p[0], p[1]); }
+    }
+  };
+  const sec = clamp(1.6 + .9 * nSeg, 3.2, 7);
+  let ang = 0;
+  return {
+    n, sec,
+    draw(ctx, e) {
+      const T = sec, pr = ease(clamp((e - .6) / (T - 1.1), 0, 1)) * nSeg, fi = Math.min(nSeg - 1, Math.floor(pr)), fr = pr - fi;
+      ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.globalAlpha = 1;
+      ctx.fillStyle = P.mapBg || P.bg; ctx.fillRect(0, 0, CW, CH);
+      ctx.setTransform(K, 0, 0, K, 0, 0); ctx.drawImage(bgImg, 0, 0, MW, MH);
+      ctx.lineCap = 'butt'; ctx.lineJoin = 'round'; ctx.setLineDash([8, 6]); ctx.strokeStyle = col;
+      ctx.globalAlpha = .26; ctx.lineWidth = 2.4; trace(ctx, nSeg); ctx.stroke();
+      if (pr > 0) { ctx.globalAlpha = 1; ctx.lineWidth = 3; trace(ctx, pr); ctx.stroke(); }
+      ctx.setLineDash([]); ctx.globalAlpha = 1;
+      const lit = Math.min(n, (pr >= nSeg ? n : Math.floor(pr) + 1)), pop = pr >= nSeg ? clamp((e - .6 - (T - 1.1)) / .25, 0, 1) : (e < .6 ? clamp(e / .5, 0, 1) : clamp(fr / .15, 0, 1));
+      L.xy.forEach((q, i) => {
+        if (i < lit) {
+          const newest = i === lit - 1, z = newest ? Math.max(.01, back(clamp(pop, 0, 1))) : 1;
+          const g = ctx.createRadialGradient(q[0], q[1], 1, q[0], q[1], 18 * z);
+          g.addColorStop(0, 'rgba(255,214,90,.6)'); g.addColorStop(1, 'rgba(255,214,90,0)');
+          ctx.fillStyle = g; ctx.beginPath(); ctx.arc(q[0], q[1], 18 * z, 0, 6.3); ctx.fill();
+          const im = mkOf(L.pts[i]); if (im) { const sz = 19 * z; ctx.drawImage(im, q[0] - sz / 2, q[1] - sz / 2 - 1, sz, sz); }
+        } else {
+          ctx.beginPath(); ctx.arc(q[0], q[1], 2.7, 0, 6.3); ctx.fillStyle = '#fff'; ctx.fill();
+          ctx.lineWidth = 1.3; ctx.strokeStyle = col; ctx.globalAlpha = .55; ctx.stroke(); ctx.globalAlpha = 1;
+        }
+      });
+      if (pr < nSeg) { const seg = L.segs[fi], b = along(seg, fr), b2 = along(seg, Math.min(1, fr + .04)); if (Math.hypot(b2[0] - b[0], b2[1] - b[1]) > .01) ang = Math.atan2(b2[1] - b[1], b2[0] - b[0]); drawPlane(ctx, b[0], b[1], .17, ang, P, 3.6); }
+      ctx.restore();
+      ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.globalAlpha = clamp(e / .4, 0, 1);
+      pill(ctx, `${n} 個地點，出發！`, CW / 2, 150, `800 52px ${FONT}`, '#fff', P.ink, 44, 104, 'center');
+      ctx.restore();
+    }
+  };
+}
+
 export async function makeVideo(data, opt, ui) {
   const P = palette();
   const ac = opt.ac;
@@ -308,7 +376,7 @@ export async function makeVideo(data, opt, ui) {
         ctx.lineWidth = 1.3; ctx.strokeStyle = col; ctx.globalAlpha = .55; ctx.stroke(); ctx.globalAlpha = 1;
       }
     });
-    if (Array.isArray(cur)) drawPlane(ctx, cur[0], cur[1], .17, curAng, P, 3.6); // v0.114.0 飛行中的標記改成小飛機，機頭朝著前進方向
+    if (Array.isArray(cur)) drawPlane(ctx, cur[0], cur[1], .17, curAng, P, 3.6); // v0.115.0 飛行中的標記改成小飛機，機頭朝著前進方向
     ctx.restore();
   }
   const stopXY = i => L.xy[i];
@@ -409,7 +477,7 @@ export async function makeVideo(data, opt, ui) {
       if (ni < s.items.length && lt > ts) { // 這一張換下一張：新的一張邊淡入邊開始動，舊的一張還在動
         const nx = s.items[ni];
         drawItem(cur, lt - cur.s, 1);
-        if (trk === 'fade') { // v0.114.0 淡入＝方塊一格一格閃出來（和成長短片同一個效果）
+        if (trk === 'fade') { // v0.115.0 淡入＝方塊一格一格閃出來（和成長短片同一個效果）
           const pr = ez((lt - ts) / TD), th = fadeBlocks(ni), BCw = 12, BSz = CW / BCw;
           drawItem(nx, lt - nx.s, pr * .35);
           ctx.save(); ctx.beginPath();
@@ -485,17 +553,7 @@ export async function makeVideo(data, opt, ui) {
     const o = clamp((d - lt) / .7, 0, 1);
     if (o < 1) { ctx.fillStyle = `rgba(27,18,8,${1 - o})`; ctx.fillRect(0, 0, CW, CH); }
   }
-  // v0.114.0 片尾：小飛機從左邊飛進來，降落在右下角；虛線尾跡只畫飛過的那一段，停下後慢慢淡掉
-  function landPlane(lt, t0, dur, ex, ey, sc) {
-    if (lt < t0) return;
-    const u = clamp((lt - t0) / dur, 0, 1), p0 = [-120, ey - 480], p1 = [ex * .25, ey - 640], p2 = [ex * .72, ey - 330], p3 = [ex, ey];
-    const bz = q => { const m = 1 - q; return [m * m * m * p0[0] + 3 * m * m * q * p1[0] + 3 * m * q * q * p2[0] + q * q * q * p3[0], m * m * m * p0[1] + 3 * m * m * q * p1[1] + 3 * m * q * q * p2[1] + q * q * q * p3[1]]; };
-    const e = ease(u), q = bz(e), q2 = bz(Math.min(1, e + .02));
-    let ang = Math.atan2(q2[1] - q[1], q2[0] - q[0]); if (u > .82) ang = lerp(Math.abs(q2[0] - q[0]) + Math.abs(q2[1] - q[1]) < .01 ? .4 : ang, -.14, ease((u - .82) / .18));
-    const fade = u < 1 ? 1 : clamp(1 - (lt - t0 - dur) / 1.2, 0, 1);
-    if (fade > 0) trailTo(ctx, bz, e, P.deep, .45 * fade, 6);
-    drawPlane(ctx, q[0], q[1], sc, ang, P, 3);
-  }
+  const landPlane = (lt, t0, dur, ex, ey, sc) => drawLanding(ctx, P, lt, t0, dur, ex, ey, sc); // v0.115.0 片尾：小飛機從左邊飛進來降落（畫法在最上面的 drawLanding）
   function drawOutro(lt, d) {
     if (endMode === 'line') { drawLineOutro(lt, d); return; }
     const last = L.xy[L.xy.length - 1], k = ease(clamp(lt / 1.4, 0, 1)), T0 = useMap ? 1.2 : .3;
@@ -588,13 +646,13 @@ export async function makeVideo(data, opt, ui) {
   if (music) { mg.gain.setValueAtTime(MV, t0 + total - 2.2); mg.gain.linearRampToValueAtTime(0.0001, t0 + total); }
 
   let cancelled = false, lastFn = -1;
-  const perf = { gaps: 0, worst: 0, last: 0 }; // v0.114.0 量流暢度：兩次畫面更新之間超過 50 毫秒就算卡一下
+  const perf = { gaps: 0, worst: 0, last: 0 }; // v0.115.0 量流暢度：兩次畫面更新之間超過 50 毫秒就算卡一下
   await new Promise(resolve => {
     const step = () => {
       { const nw = performance.now(); if (perf.last) { const gp = nw - perf.last; if (gp > 50) perf.gaps++; if (gp > perf.worst) perf.worst = gp; } perf.last = nw; }
       if (ui.isCancelled()) { cancelled = true; resolve(); return; }
       const e = ac.currentTime - t0;
-      // v0.114.0 畫面照固定的節奏畫（每一格都畫在剛好的時間點），不要每次螢幕更新都畫：
+      // v0.115.0 畫面照固定的節奏畫（每一格都畫在剛好的時間點），不要每次螢幕更新都畫：
       // 手機螢幕一秒更新 60 次、影片一秒只錄 30 格，兩邊對不齊，動作就會一下快一下慢
       const fn = Math.floor(e * V.fps);
       if (fn !== lastFn) { lastFn = fn; drawFrame(clamp(fn / V.fps, 0, total)); }
