@@ -474,3 +474,6 @@ Playwright chromium，390×844，`python3 -m http.server` 開資料夾；種資�
 - adult.js：rangeVideo 帶進影片（最多 2）、依打卡時間分組排序（x.o 是順序，byOrd 排序）、整理錄音給 growthSheet(extra.sounds)；全域 click 處理 [data-vg="trip:ID"] / [data-vg="day:日期"]；growthSheet 新增錄音列 #gsn、openSnd 面板、sndOpt()；openClip 改 3～8 秒；tLo()/tHi() 取範圍內最早／最晚時間。
 - growth.js：opt.sounds 混音（sndPlan／sndFrom／sndStop），錄音期間音樂 duck；影片長度 1～8 秒。
 - 舊的 #video/ 頁面程式還在（只是沒有按鈕連過去）。
+
+## v0.112.1
+- adult.js：HIVE_IC（三個蜂巢圖示）取代時光蜂巢的文字按鈕。app.css 最後面：.topright／.topgear／.safety-btn 圖示統一（無圓圈、42px）；標題 flex:1 加省略號，不再被圖示壓到。之後新增頁面右上角圖示，放進 .topright 就會自動一致。
