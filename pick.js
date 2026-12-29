@@ -1,4 +1,4 @@
-// 蜂采 從記錄挑（pick.js，v0.111.6）
+// 蜂采 從記錄挑（pick.js，v0.112.0）
 // 發朋友圈用：先選來源（旅行／日常／小孩／例行），再選範圍（哪一趟，或哪幾天），拿到要用的照片。
 // 「做圖」和「做短片」共用這一份，畫面只有一套。
 // 所有畫面上的字都集中在下面的 TXT，之後做英文版只要換這一張表。
@@ -70,6 +70,8 @@ async function scan(sel) {
     const seen = new Set();
     for (const t of [...trips, ...boxes]) for (const c of await store.listCheckins(t.id)) { if (seen.has(c.id) || !inR(c)) continue; seen.add(c.id); c._tr = t; cs.push(c); }
     pickMedia = (m, c) => (c && isKid(c)) || m.by !== 'kid';
+  } else if (sel.src === 'ids') { // v0.112.0 指定幾筆打卡（某一天的短片）
+    for (const id of sel.cids || []) { const c = await store.getCheckin(id); if (c) cs.push(c); }
   } else if (sel.src === 'trip') {
     const t = trips.find(x => x.id === sel.tripId); if (t) { cs = await store.listCheckins(t.id); place = t.name || ''; }
   } else if (sel.src === 'daily') {
@@ -98,14 +100,15 @@ export async function dayCounts(sel, y, m) {
 // 依選擇取出照片（含影片數）。回傳 { photos:[{id,blob,thumb}], videos, place, ts, cs }
 export async function collectPick(sel, all = false) {
   const { cs, place, pickMedia } = await scan(sel);
-  const photos = []; let videos = 0;
+  const photos = [], vids = [], auds = []; let videos = 0; // v0.112.0 影片和錄音也一起帶回去（做成短片用）
   for (const c of cs) for (const m of await store.listMedia(c.id)) {
     if (!pickMedia(m, c)) continue;
     if (m.kind === 'photo') photos.push({ id: m.id, blob: m.blob, thumb: m.thumb, star: m.star, focus: m.focus, ts: m.ts || c.ts, cid: c.id });
-    else if (m.kind === 'video') videos++;
+    else if (m.kind === 'video') { videos++; vids.push({ id: m.id, blob: m.blob, thumb: m.thumb, dur: m.dur, star: m.star, ts: m.ts || c.ts, cid: c.id, kind: 'video' }); }
+    else if (m.kind === 'audio') auds.push({ id: m.id, blob: m.blob, dur: m.dur, ts: m.ts || c.ts, cid: c.id, by: m.by });
   }
   photos.sort((p, q) => (q.star ? 1 : 0) - (p.star ? 1 : 0) || p.ts - q.ts);
-  return { photos: all ? photos : photos.slice(0, 30), videos, total: photos.length, place, ts: cs.length ? cs[0].ts : Date.now(), cs: cs.length, csList: cs };
+  return { photos: all ? photos : photos.slice(0, 30), videos, total: photos.length, vids, auds, place, ts: cs.length ? cs[0].ts : Date.now(), cs: cs.length, csList: cs };
 }
 
 // 最近有記錄的日子（依目前「只看」的來源）：每天一列 { key, n, thumbs, tags, places }

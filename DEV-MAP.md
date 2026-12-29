@@ -468,3 +468,9 @@ Playwright chromium，390×844，`python3 -m http.server` 開資料夾；種資�
 
 ## v0.111.6
 - adult.js growthSheet：修 const dlab 被行內註解吃掉（0.111.5 的錯）。教訓：行內加註解要放在句尾。
+
+## v0.112.0
+- pick.js：scan 新增 src 'ids'（指定打卡編號）；collectPick 多回傳 vids（打卡影片）、auds（錄音）。
+- adult.js：rangeVideo 帶進影片（最多 2）、依打卡時間分組排序（x.o 是順序，byOrd 排序）、整理錄音給 growthSheet(extra.sounds)；全域 click 處理 [data-vg="trip:ID"] / [data-vg="day:日期"]；growthSheet 新增錄音列 #gsn、openSnd 面板、sndOpt()；openClip 改 3～8 秒；tLo()/tHi() 取範圍內最早／最晚時間。
+- growth.js：opt.sounds 混音（sndPlan／sndFrom／sndStop），錄音期間音樂 duck；影片長度 1～8 秒。
+- 舊的 #video/ 頁面程式還在（只是沒有按鈕連過去）。
