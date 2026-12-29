@@ -477,3 +477,9 @@ Playwright chromium，390×844，`python3 -m http.server` 開資料夾；種資�
 
 ## v0.112.1
 - adult.js：HIVE_IC（三個蜂巢圖示）取代時光蜂巢的文字按鈕。app.css 最後面：.topright／.topgear／.safety-btn 圖示統一（無圓圈、42px）；標題 flex:1 加省略號，不再被圖示壓到。之後新增頁面右上角圖示，放進 .topright 就會自動一致。
+
+## v0.113.0
+- adult.js growthSheet：統計 `.gs-sum2` 改一行；移除頂部 `#gsgo2`；`#gfx/#glum` 移進 `.gs-more`；新增 `#gcpb`（給照片加一句話，資料存在照片物件 `x.cap`，傳進 makeGrowthVideo 的 photos[k].cap）。
+- growth.js：`motion()` 自動風格遇到橫拍（寬高比 > 1.2）改走 pan；`dirOf` 非 pan 照片方向交替；每張 `cap` 在 draw() 底部畫一行字（tfont 700 76px、描邊、淡入淡出）。
+- adult.js：旅行頁／打卡頁的做成短片回到 `#video/ID`（舊頁）；日常打卡頁 `data-vg="ck:ID"`；這一天 `addDayToTripDlg()`；錄音標籤用 `kidById(x.kidId)`。
+- pick.js：「從記錄挑」下拉不再隱藏旅行。

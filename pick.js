@@ -1,4 +1,4 @@
-// 蜂采 從記錄挑（pick.js，v0.112.1）
+// 蜂采 從記錄挑（pick.js，v0.113.0）
 // 發朋友圈用：先選來源（旅行／日常／小孩／例行），再選範圍（哪一趟，或哪幾天），拿到要用的照片。
 // 「做圖」和「做短片」共用這一份，畫面只有一套。
 // 所有畫面上的字都集中在下面的 TXT，之後做英文版只要換這一張表。
@@ -70,7 +70,7 @@ async function scan(sel) {
     const seen = new Set();
     for (const t of [...trips, ...boxes]) for (const c of await store.listCheckins(t.id)) { if (seen.has(c.id) || !inR(c)) continue; seen.add(c.id); c._tr = t; cs.push(c); }
     pickMedia = (m, c) => (c && isKid(c)) || m.by !== 'kid';
-  } else if (sel.src === 'ids') { // v0.112.1 指定幾筆打卡（某一天的短片）
+  } else if (sel.src === 'ids') { // v0.113.0 指定幾筆打卡（某一天的短片）
     for (const id of sel.cids || []) { const c = await store.getCheckin(id); if (c) cs.push(c); }
   } else if (sel.src === 'trip') {
     const t = trips.find(x => x.id === sel.tripId); if (t) { cs = await store.listCheckins(t.id); place = t.name || ''; }
@@ -100,7 +100,7 @@ export async function dayCounts(sel, y, m) {
 // 依選擇取出照片（含影片數）。回傳 { photos:[{id,blob,thumb}], videos, place, ts, cs }
 export async function collectPick(sel, all = false) {
   const { cs, place, pickMedia } = await scan(sel);
-  const photos = [], vids = [], auds = []; let videos = 0; // v0.112.1 影片和錄音也一起帶回去（做成短片用）
+  const photos = [], vids = [], auds = []; let videos = 0; // v0.113.0 影片和錄音也一起帶回去（做成短片用）
   for (const c of cs) for (const m of await store.listMedia(c.id)) {
     if (!pickMedia(m, c)) continue;
     if (m.kind === 'photo') photos.push({ id: m.id, blob: m.blob, thumb: m.thumb, star: m.star, focus: m.focus, ts: m.ts || c.ts, cid: c.id });
@@ -211,7 +211,7 @@ export function mountPicker(box, opts = {}) {
   function draw() {
     const kids = getKids(), rts = getRoutines();
     let h = '';
-    if (needRange()) h += `<div class="pk-flt"><span class="pk-hint">${TXT.pickHint}</span><label>${TXT.only}<select data-pflt aria-label="${TXT.only}">${srcs.filter(([k]) => k !== 'trip').map(([k, n]) => `<option value="${k}"${sel.src === k ? ' selected' : ''}>${esc(n)}</option>`).join('')}</select></label></div>`;
+    if (needRange()) h += `<div class="pk-flt"><span class="pk-hint">${TXT.pickHint}</span><label>${TXT.only}<select data-pflt aria-label="${TXT.only}">${srcs.map(([k, n]) => `<option value="${k}"${sel.src === k ? ' selected' : ''}>${esc(n)}</option>`).join('')}</select></label></div>`;
     if (sel.src === 'trip') h += `<p class="shr-lab">${TXT.whichTrip}</p>` + tripHTML();
     if (sel.src === 'rt') {
       h += `<p class="shr-lab">${TXT.whichRt}</p>` + (rts.length ? `<div class="pk-rts">${rts.map(r => `<button type="button" class="pk-r${sel.rtId === r.id ? ' on' : ''}" data-pr="${esc(r.id)}">${esc((r.e && r.e !== '🔁' ? r.e + ' ' : '') + r.name)}</button>`).join('')}</div>` : `<p class="shr-hint">${TXT.noRt}</p>`);
