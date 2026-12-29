@@ -459,3 +459,6 @@ Playwright chromium，390×844，`python3 -m http.server` 開資料夾；種資�
 
 ## v0.111.3
 - adult.js：預覽 setPause()（SVG 圖示、點 .gs-vpw 切換、.gs-vpp 暫停符號）；gtg 預設 1。
+
+## v0.111.4
+- adult.js：日期 pill 只剩 #gd2（introDate 固定 false、outroDate 預設 true）；預覽按鈕字改「返回修改／確定製作」。
