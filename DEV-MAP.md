@@ -483,3 +483,8 @@ Playwright chromium，390×844，`python3 -m http.server` 開資料夾；種資�
 - growth.js：`motion()` 自動風格遇到橫拍（寬高比 > 1.2）改走 pan；`dirOf` 非 pan 照片方向交替；每張 `cap` 在 draw() 底部畫一行字（tfont 700 76px、描邊、淡入淡出）。
 - adult.js：旅行頁／打卡頁的做成短片回到 `#video/ID`（舊頁）；日常打卡頁 `data-vg="ck:ID"`；這一天 `addDayToTripDlg()`；錄音標籤用 `kidById(x.kidId)`。
 - pick.js：「從記錄挑」下拉不再隱藏旅行。
+
+## v0.114.0
+- adult.js：`trip()` 內 `drawMv(day, info)` 移到日常（全部／單天）；`attachMap` 的 `onDay` 回呼；設定頁讀 localStorage `fc-perf` 顯示上次製作流暢度。
+- video.js：`drawPlane`／`trailTo`／`landPlane`（小飛機，取代蜜蜂）；`makeVideo` 結尾寫入 `fc-perf`。
+- growth.js：結尾寫入 `fc-perf`。
