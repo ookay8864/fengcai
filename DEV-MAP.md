@@ -456,3 +456,6 @@ Playwright chromium，390×844，`python3 -m http.server` 開資料夾；種資�
 
 ## v0.111.2
 - adult.js／app.css：.gs-rowt（標題＋chips 同一行）；#gfont 改 shr-chip；拿掉 #gtgh 提示字（目標格仍用框線標示）。
+
+## v0.111.3
+- adult.js：預覽 setPause()（SVG 圖示、點 .gs-vpw 切換、.gs-vpp 暫停符號）；gtg 預設 1。
