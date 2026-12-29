@@ -465,3 +465,6 @@ Playwright chromium，390×844，`python3 -m http.server` 開資料夾；種資�
 
 ## v0.111.5
 - adult.js：字體只剩 std（粗體）／thin（細體），舊設定 kai 視為 std；growth.js 的 kai 分支保留但不會被選到。
+
+## v0.111.6
+- adult.js growthSheet：修 const dlab 被行內註解吃掉（0.111.5 的錯）。教訓：行內加註解要放在句尾。
