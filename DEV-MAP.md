@@ -496,3 +496,6 @@ Playwright chromium，390×844，`python3 -m http.server` 開資料夾；種資�
 
 ## v0.115.1
 - adult.js：旅行頁／旅行打卡頁「做成短片」改用 `data-vg="trip:ID"` 開 growthSheet；舊頁 `#video/ID` 留一個小連結對照。
+
+## v0.115.2
+- growth.js：`motion()` 的 pan 分支，有 focus 時 end＝停在焦點、start＝焦點另一側（距離 ≤ tr），沒 focus 維持原樣。
