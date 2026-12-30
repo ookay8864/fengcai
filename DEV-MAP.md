@@ -511,3 +511,7 @@ Playwright chromium，390×844，`python3 -m http.server` 開資料夾；種資�
 
 ## v0.115.5
 - growth.js `loadImg`：`img.decode()` 失敗時改用 `createImageBitmap(blob)`；開頭預載四張加 `.catch` 跳過壞圖。
+
+## v0.115.6
+- adult.js：`canMove` 加入旅行，`mvTo` 旅行只允許同 cid（同一站）互換，否則 toast。
+- growth.js：站名標籤改白字＋深色陰影；明信片縮放 `zs`（1→1.12），`drawLanding` t0=2.6，片尾 6.6 秒。
