@@ -515,3 +515,6 @@ Playwright chromium，390×844，`python3 -m http.server` 開資料夾；種資�
 ## v0.115.6
 - adult.js：`canMove` 加入旅行，`mvTo` 旅行只允許同 cid（同一站）互換，否則 toast。
 - growth.js：站名標籤改白字＋深色陰影；明信片縮放 `zs`（1→1.12），`drawLanding` t0=2.6，片尾 6.6 秒。
+
+## v0.115.7
+- growth.js：`ensure(k)` 含目前這一張；`notReady(t)` 為 'loading' 時 tick 凍結時鐘（tS 補償）、預覽停聲音，讀好後 `playFrom(t)` 接續。以前會 `lastImg` 頂替造成重複畫面。
