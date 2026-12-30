@@ -508,3 +508,6 @@ Playwright chromium，390×844，`python3 -m http.server` 開資料夾；種資�
 - growth.js：`drawIcon` 遇到 ✈ 改畫 `drawPlane`；站名／一句話改用 `sprite()`（先畫成小圖快取）；`info.pair` 兩張上下拼：`a.pair`＋`b.skip`（b 長度 0，編號不變），`pairDraw`；轉場前一張遇到 skip 改用 `pk`；快取多留一張。
 - adult.js：`#gpair` 開關、`pairOn`、inPh 帶 `thumb`（用縮圖判斷橫拍）。
 - video.js：匯出 `drawPlane`。
+
+## v0.115.5
+- growth.js `loadImg`：`img.decode()` 失敗時改用 `createImageBitmap(blob)`；開頭預載四張加 `.catch` 跳過壞圖。
