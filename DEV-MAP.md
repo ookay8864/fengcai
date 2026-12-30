@@ -503,3 +503,8 @@ Playwright chromium，390×844，`python3 -m http.server` 開資料夾；種資�
 ## v0.115.3
 - adult.js：growthSheet 的 `#gcpb` 改「調整每張照片」列表（`data-gf` 點照片→`focusEditor`，沒有存在 store 的照片用 `__tmp` 暫存物件）；viewer 存焦點時 `__tmp` 不寫 store。
 - app.css：`.gcth`／`.gcdot`，`.pv{z-index:250}` 讓設焦點畫面蓋過 `.dlg`。
+
+## v0.115.4
+- growth.js：`drawIcon` 遇到 ✈ 改畫 `drawPlane`；站名／一句話改用 `sprite()`（先畫成小圖快取）；`info.pair` 兩張上下拼：`a.pair`＋`b.skip`（b 長度 0，編號不變），`pairDraw`；轉場前一張遇到 skip 改用 `pk`；快取多留一張。
+- adult.js：`#gpair` 開關、`pairOn`、inPh 帶 `thumb`（用縮圖判斷橫拍）。
+- video.js：匯出 `drawPlane`。
