@@ -499,3 +499,7 @@ Playwright chromium，390×844，`python3 -m http.server` 開資料夾；種資�
 
 ## v0.115.2
 - growth.js：`motion()` 的 pan 分支，有 focus 時 end＝停在焦點、start＝焦點另一側（距離 ≤ tr），沒 focus 維持原樣。
+
+## v0.115.3
+- adult.js：growthSheet 的 `#gcpb` 改「調整每張照片」列表（`data-gf` 點照片→`focusEditor`，沒有存在 store 的照片用 `__tmp` 暫存物件）；viewer 存焦點時 `__tmp` 不寫 store。
+- app.css：`.gcth`／`.gcdot`，`.pv{z-index:250}` 讓設焦點畫面蓋過 `.dlg`。
