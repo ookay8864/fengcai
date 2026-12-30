@@ -518,3 +518,6 @@ Playwright chromium，390×844，`python3 -m http.server` 開資料夾；種資�
 
 ## v0.115.7
 - growth.js：`ensure(k)` 含目前這一張；`notReady(t)` 為 'loading' 時 tick 凍結時鐘（tS 補償）、預覽停聲音，讀好後 `playFrom(t)` 接續。以前會 `lastImg` 頂替造成重複畫面。
+
+## v0.115.8
+- growth.js：`loadSafe(i)`（原圖 7 秒逾時→縮圖 4 秒→null）取代直接 loadPrep；`ensure` 只在 `cache[i]===undefined` 時載入（失敗 null 不再每格重試）；`stl` 等待時在畫面中央畫轉圈圈＋讀取中。

@@ -3155,7 +3155,7 @@ body:has(#view .shr:not(.vmode) > .shr-ed) .tabs{z-index:70}
 .ach-dc .ach-pin-s{width:20px;height:18px}
 #aemk .ach-mki{min-width:0}
 
-/* v0.115.7 成就編輯頁：預覽固定、中間滑、存好固定；貼紙左減右加 */
+/* v0.115.8 成就編輯頁：預覽固定、中間滑、存好固定；貼紙左減右加 */
 .ach-ov.ed .ach-sc{padding:0;display:flex;flex-direction:column;height:92vh;height:92dvh;max-height:92vh;max-height:92dvh;overflow:hidden}
 .ach-ov.ed .ach-ed{display:flex;flex-direction:column;flex:1;min-height:0}
 .ach-ov.ed .ach-sc{padding-top:0}
@@ -3178,22 +3178,22 @@ body:has(#view .shr:not(.vmode) > .shr-ed) .tabs{z-index:70}
 .ach-st.sel{outline:2px solid #fff;outline-offset:2px;border-radius:6px;box-shadow:0 0 0 4px rgba(58,42,0,.55)}
 .ach-ed #aeskw{padding-bottom:4px;border-bottom:1px solid #F1E6C4;margin-bottom:10px}
 
-/* v0.115.7 影片轉場：五格一排，字不換行 */
+/* v0.115.8 影片轉場：五格一排，字不換行 */
 .gs-chips.gs-tr{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}
 .gs-chips.gs-tr button{white-space:nowrap;padding-left:0;padding-right:0;min-width:0}
 
-/* v0.115.7 成長短片的主題句：和「做成圖」同一個樣子 */
+/* v0.115.8 成長短片的主題句：和「做成圖」同一個樣子 */
 .gs-theme .shr-chips{display:flex;gap:6px;flex-wrap:wrap}
 .gs-theme .shr-chips .shr-chip{height:28px;padding:0 11px;font-size:13px;display:inline-flex;align-items:center;white-space:nowrap}
 .gs-theme .shr-kwm{z-index:60}
 
-/* v0.115.7 做成短片：更多設定移到最下面；片尾的標題和按鈕同一行 */
+/* v0.115.8 做成短片：更多設定移到最下面；片尾的標題和按鈕同一行 */
 .gs-rowr{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:2px 0 6px}
 .gs-rowr .gs-lbl{margin:0}
 .gs-rowr .gs-chips{margin:0;flex:none}
 .gs-more .gs-theme{margin-top:2px}
 
-/* v0.115.7 做成短片：標題放上面那條、加照片放同一排、照片條變高 */
+/* v0.115.8 做成短片：標題放上面那條、加照片放同一排、照片條變高 */
 .gs-chips:has(.gs-chipf){gap:6px}
 .gs-chips:has(.gs-chipf) > button,.gs-chipf{flex:1 1 0;min-width:0;padding:7px 2px;text-align:center;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .gs-chipf{display:block;border-radius:16px;background:#fff;border:1.5px dashed var(--honey,#e9a825);font:600 13px var(--font);color:var(--honey-deep,#7a4b00);padding:5.5px 2px}
@@ -3202,7 +3202,7 @@ body:has(#view .shr:not(.vmode) > .shr-ed) .tabs{z-index:70}
 .gs .gs-film i{height:104px}
 .gs .gs-sum2{margin:8px 0}
 
-/* v0.115.7 做成短片：預覽 */
+/* v0.115.8 做成短片：預覽 */
 .gs-gorow{position:sticky;bottom:-4px;z-index:3;display:flex;gap:8px;box-shadow:0 -10px 10px -8px #FFF4DC;background:inherit}
 .sheet.gsheet:has(.gs-top) .gs .gs-gorow{bottom:0}
 .gs .gs-gorow .gs-go{position:static;box-shadow:none;flex:1.5;width:auto;min-width:0}
@@ -3216,13 +3216,13 @@ body:has(#view .shr:not(.vmode) > .shr-ed) .tabs{z-index:70}
 .gs-vpb{display:flex;gap:8px;width:100%;max-width:420px}
 .gs-vpb .btn{flex:1;min-width:0}
 
-/* v0.115.7 做成短片：片尾「上一句／換一句」，和做圖同一個樣子 */
+/* v0.115.8 做成短片：片尾「上一句／換一句」，和做圖同一個樣子 */
 .gs-ynav{margin:-2px 0 6px}
-/* v0.115.7 片頭／片尾：日期小按鈕和主題按鈕同大小 */
+/* v0.115.8 片頭／片尾：日期小按鈕和主題按鈕同大小 */
 .gs-ynav .shr-chip{flex:none;width:auto;min-width:0;height:auto;padding:4px 12px;font-size:13px;line-height:1.5}
 .gs-more[open]{padding-bottom:18px}
 
-/* v0.115.7 預覽：進度拉桿；日期「改日期」面板；打字時多留空間讓 iPhone 少推一下 */
+/* v0.115.8 預覽：進度拉桿；日期「改日期」面板；打字時多留空間讓 iPhone 少推一下 */
 .gs-vpt{display:flex;align-items:center;gap:10px;width:100%;max-width:420px;margin-top:8px}
 .gs-vpt button{flex:none;width:40px;height:40px;border-radius:50%;border:0;background:rgba(255,255,255,.18);color:#fff;font-size:16px}
 .gs-vpt input{flex:1;min-width:0;accent-color:#F9B700}
@@ -3238,10 +3238,10 @@ body:has(#view .shr:not(.vmode) > .shr-ed) .tabs{z-index:70}
 .gs .gs-ynav .shr-dseg{max-width:100%}
 .gs .gs-ynav .shr-nav{margin-left:auto}
 
-/* v0.115.7 句子會放進的那一格：框線標出來 */
+/* v0.115.8 句子會放進的那一格：框線標出來 */
 .gs .gs-more textarea.gs-tgt{border-color:var(--honey-deep,#B07A00);box-shadow:0 0 0 2px var(--honey-soft,#FFF1C2)}
 
-/* v0.115.7 字體／文案：標題和按鈕同一行 */
+/* v0.115.8 字體／文案：標題和按鈕同一行 */
 .gs-rowt{display:flex;align-items:flex-start;gap:10px;margin:2px 0 8px}
 .gs-rowt .gs-lbl{margin:0;padding-top:5px;white-space:nowrap;flex:none}
 .gs-rowt .gs-theme{flex:1;min-width:0;margin:0}
@@ -3255,7 +3255,7 @@ body:has(#view .shr:not(.vmode) > .shr-ed) .tabs{z-index:70}
 .gs-vpt button{display:flex;align-items:center;justify-content:center;padding:0}
 .gs-vps[hidden]{display:none}
 
-/* v0.115.7 錄音列和錄音面板（長相和影片片段面板一樣） */
+/* v0.115.8 錄音列和錄音面板（長相和影片片段面板一樣） */
 .gs-snd{margin:2px 0 10px}
 .gs-snd .gs-lbl{margin:0 0 6px}
 .sn-chips{flex-wrap:wrap;margin-bottom:0}
@@ -3265,9 +3265,9 @@ body:has(#view .shr:not(.vmode) > .shr-ed) .tabs{z-index:70}
 .sn-strip i.on{border-color:#f5b400}
 .sn-strip i em{position:absolute;right:3px;bottom:1px;font:700 10px var(--font);font-style:normal;color:#fff;text-shadow:0 0 3px rgba(0,0,0,.75)}
 .cp-row .gs-chips button:disabled{opacity:.35}
-.gs-clip{width:min(calc(90vw - 40px),340px)} /* v0.115.7 面板右邊不再貼邊（卡片左右各 20px） */
+.gs-clip{width:min(calc(90vw - 40px),340px)} /* v0.115.8 面板右邊不再貼邊（卡片左右各 20px） */
 
-/* v0.115.7 頁面右上角的圖示：全部沒有圓圈、一樣大、間距一樣；標題不會被壓到 */
+/* v0.115.8 頁面右上角的圖示：全部沒有圓圈、一樣大、間距一樣；標題不會被壓到 */
 .row.between:has(> .topright) > .h1{flex:1 1 0;min-width:0;overflow:hidden;text-overflow:ellipsis}
 .row.between > .topright{gap:0;margin-right:-8px}
 .topright .topsearch,.topright .trophybtn,.topright .hivebtn,.topgear{width:42px;height:42px;min-width:42px;min-height:42px;padding:0;margin:0;border:0;border-radius:12px;background:transparent;box-shadow:none;display:inline-grid;place-items:center;color:var(--ink);font-size:0}
@@ -3278,7 +3278,7 @@ body:has(#view .shr:not(.vmode) > .shr-ed) .tabs{z-index:70}
 .top .topgear,.top .safety-btn{border:0;border-radius:12px;background:transparent;box-shadow:none}
 .top .topgear .ic,.top .safety-btn .ic{width:24px;height:24px}
 .top .topgear:active,.top .safety-btn:active{background:rgba(0,0,0,.07)}
-/* v0.115.7 做成短片畫面整理：標題置中、統計變一行、底部按鈕有底色不蓋住內容 */
+/* v0.115.8 做成短片畫面整理：標題置中、統計變一行、底部按鈕有底色不蓋住內容 */
 .gs-sp{display:block;width:38px;height:38px;flex:0 0 38px}
 .gs .gs-sum2{background:none;border-radius:0;margin:2px 0 6px;overflow:visible;display:flex;flex-wrap:wrap;justify-content:center;align-items:baseline;gap:2px 14px}
 .gs .gs-sum2 .d{border:0;padding:0;font:800 14px var(--font);color:var(--honey-deep,#B86E00)}
