@@ -493,3 +493,6 @@ Playwright chromium，390×844，`python3 -m http.server` 開資料夾；種資�
 - video.js：`makeTripMap(data,opt)`（旅行地圖，整張地圖不動、小飛機沿路線飛）；`drawLanding`（片尾小飛機降落，從 makeVideo 裡抽出來給兩邊共用）。
 - growth.js：`opt.travel = { map, labels, dayCards, postcard }`；`introBase`＋`mapS` 組成 `introS`（地圖接在片頭後面，不動照片時間軸）；`info.outro === 'postcard'` 畫結尾明信片。
 - adult.js：`growthSheet` 的 `isTrip`／`tv`／`travelOpt`／`tInfo`；inPh 帶 `cid`。
+
+## v0.115.1
+- adult.js：旅行頁／旅行打卡頁「做成短片」改用 `data-vg="trip:ID"` 開 growthSheet；舊頁 `#video/ID` 留一個小連結對照。
