@@ -529,3 +529,7 @@ Playwright chromium，390×844，`python3 -m http.server` 開資料夾；種資�
 ## v0.115.10
 - growth.js：一句話改成 `capAt(txt,y0)`，拼圖時 a 的字畫在上半張底（hh-190）、b 的字畫在 H-360。
 - video.js `drawLanding(...,box)`：路線改成 `NP` 正規化點（畫面比例）＋終點 (ex,ey)，Catmull-Rom 依弧長取點；growth.js 片尾 t0=2.2 dur=3.6。
+
+## v0.115.11
+- store.js `capGet/capSet`（localStorage fc-caps）；pick.js cap 優先讀 capGet 否則 m.cap；adult.js 一句話 oninput 直接 capSet，不再 updateMedia。
+- video.js `drawLanding(...,box)`：路線改 6 段三次貝茲（`Q()` 把盒子座標轉畫面比例）＋弧長取點。

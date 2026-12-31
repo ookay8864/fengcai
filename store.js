@@ -7,7 +7,7 @@
 import { CONFIG } from './config.js';
 import { uid } from './ui.js';
 import { distM } from './geo.js';
-import { workAllRaw, workGet, workPut, workCountSince } from './works.js?v=0.115.10';
+import { workAllRaw, workGet, workPut, workCountSince } from './works.js?v=0.115.11';
 
 const DB_NAME = 'fengcai-v1';
 let dbp = null;
@@ -93,6 +93,9 @@ export const LocalStore = {
   saveMedia: m => put('media', m),
   // 改已經存好的檔案（精選、焦點…）：iPhone 把從資料庫讀出來的照片原樣存回去，照片會壞掉變成「?」，
   // 所以先把照片和縮圖複製成新的一份再存
+  // v0.115.11 照片的「一句話」另外存在小小的文字紀錄（手機的 localStorage），不再把照片重存一次（iPhone 重存照片有時會弄壞）
+  capGet(id) { try { const o = JSON.parse(localStorage.getItem('fc-caps') || '{}'); return o[id]; } catch (e) { return undefined; } },
+  capSet(id, txt) { try { const o = JSON.parse(localStorage.getItem('fc-caps') || '{}'); const t = String(txt || '').trim().slice(0, 10); if (t) o[id] = t; else o[id] = ''; localStorage.setItem('fc-caps', JSON.stringify(o)); } catch (e) { /* 存不到就算了，這次照用 */ } },
   async updateMedia(m) {
     const copy = async b => { if (!(b instanceof Blob)) return b; try { return new Blob([await b.arrayBuffer()], { type: b.type }); } catch (e) { return b; } };
     const x = { ...m, blob: await copy(m.blob), thumb: await copy(m.thumb) };
