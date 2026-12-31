@@ -533,3 +533,6 @@ Playwright chromium，390×844，`python3 -m http.server` 開資料夾；種資�
 ## v0.115.11
 - store.js `capGet/capSet`（localStorage fc-caps）；pick.js cap 優先讀 capGet 否則 m.cap；adult.js 一句話 oninput 直接 capSet，不再 updateMedia。
 - video.js `drawLanding(...,box)`：路線改 6 段三次貝茲（`Q()` 把盒子座標轉畫面比例）＋弧長取點。
+
+## v0.115.12
+- localStorage `fc-smooth`='1' → growth.js `SM/SC`：畫布 720×1280、每次 draw 先 `setTransform(SC...)`、碼率 4Mbps；預設關。設定頁 `#smoothmode`。
