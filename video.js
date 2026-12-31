@@ -7,9 +7,9 @@
 import { CONFIG } from './config.js';
 import { store, isKid, isAdult } from './store.js';
 import { adultMapSVG, adultLayout, svgToImage, markerOnlySVG } from './map.js';
-import { renderPostcard, dateRange, statsLine, palette, rr, wrap, FONT } from './postcard.js?v=0.115.9';
-import { renderMusic } from './music.js?v=0.115.9';
-import { fitLines } from './textfit.js?v=0.115.9';
+import { renderPostcard, dateRange, statsLine, palette, rr, wrap, FONT } from './postcard.js?v=0.115.10';
+import { renderMusic } from './music.js?v=0.115.10';
+import { fitLines } from './textfit.js?v=0.115.10';
 import { fmtDate, dayKey } from './ui.js';
 import { blobDims } from './media.js';
 import { trKey, TRSEC, ez } from './transition.js';
@@ -84,7 +84,7 @@ function drawBee(ctx, x, y, s, t, P, flip = 1) {
   ctx.fillStyle = P.ink; ctx.beginPath(); ctx.arc(0, -10, 4.5, 0, Math.PI * 2); ctx.fill();
   ctx.restore();
 }
-// v0.115.9 小飛機（折紙線稿：白底黑邊）：ang＝機頭朝向（弧度，0＝朝右）；s＝大小（1＝約 100 像素寬）
+// v0.115.10 小飛機（折紙線稿：白底黑邊）：ang＝機頭朝向（弧度，0＝朝右）；s＝大小（1＝約 100 像素寬）
 const PLANE_A = new Path2D('M6 46 L94 8 L60 90 L46 64 Z'), PLANE_B = new Path2D('M94 8 L46 64 L48 84 L60 90');
 export function drawPlane(ctx, x, y, s, ang, P, lw = 4, a = 1) {
   ctx.save(); ctx.translate(x, y); ctx.rotate(ang + 0.76); ctx.scale(s, s); ctx.translate(-50, -50); ctx.globalAlpha *= a;
@@ -175,13 +175,17 @@ export function stopDuration(items, vd) {
 // ---------- 主程式 ----------
 // opt: { style, title, music:'bright'|'gentle'|'file'|'none', musicFile, voices, clips, ac }
 // ui:  { canvas, onStatus(text), onProgress(ratio, sec, total), isCancelled() }
-// v0.115.9 片尾：小飛機從左邊飛進來，降落在右下角；虛線尾跡只畫飛過的那一段，停下後慢慢淡掉
+// v0.115.10 片尾：小飛機從左邊飛進來，降落在右下角；虛線尾跡只畫飛過的那一段，停下後慢慢淡掉
 export function drawLanding(ctx, P, lt, t0, dur, ex, ey, sc, box) {
   if (lt < t0) return;
   const u = clamp((lt - t0) / dur, 0, 1), p0 = [-120, ey - 480], p1 = [ex * .25, ey - 640], p2 = [ex * .72, ey - 330], p3 = [ex, ey];
-  const pts = box ? [[-140, box.y + box.h * .6], [box.x - 20, box.y + box.h * .12], [box.x + box.w * .5, box.y - 120], [box.x + box.w + 30, box.y + box.h * .12], [box.x + box.w + 55, box.y + box.h * .62], [ex, ey]] : null; // v0.115.9 繞著明信片飛一大圈再降落（box＝明信片的位置和大小）
+  const W0 = ctx.canvas.width, H0 = ctx.canvas.height; // v0.115.10 照你畫的：從左邊中下方進來，往右上拐、逆時針繞一個大圈，交叉後沿底部滑到右下角
+  const NP = [[-.11, .667], [.227, .682], [.379, .663], [.606, .47], [.705, .305], [.645, .119], [.455, .076], [.227, .119], [.152, .252], [.174, .436], [.212, .536], [.379, .663], [.531, .735], [.645, .748]];
+  const pts = box ? NP.map(q => [q[0] * W0, q[1] * H0]).concat([[ex, ey]]) : null;
   const cr = (a, b, c, d, s) => .5 * ((2 * b) + (-a + c) * s + (2 * a - 5 * b + 4 * c - d) * s * s + (-a + 3 * b - 3 * c + d) * s * s * s);
-  const bzLoop = q => { const n = pts.length - 1, f = Math.min(q, .9999) * n, i = Math.floor(f), s = f - i, g2 = k => pts[Math.max(0, Math.min(n, k))]; return [0, 1].map(d => cr(g2(i - 1)[d], g2(i)[d], g2(i + 1)[d], g2(i + 2)[d], s)); };
+  const rawLoop = q => { const n = pts.length - 1, f = Math.min(q, .9999) * n, i2 = Math.floor(f), s = f - i2, g2 = k => pts[Math.max(0, Math.min(n, k))]; return [0, 1].map(d => cr(g2(i2 - 1)[d], g2(i2)[d], g2(i2 + 1)[d], g2(i2 + 2)[d], s)); };
+  let tab = null; if (box) { tab = [0]; let pp = rawLoop(0); for (let s = 1; s <= 240; s++) { const c = rawLoop(s / 240); tab.push(tab[s - 1] + Math.hypot(c[0] - pp[0], c[1] - pp[1])); pp = c; } }
+  const bzLoop = q => { const L = tab[240] * Math.max(0, Math.min(1, q)); let lo = 0, hi = 240; while (hi - lo > 1) { const m = (lo + hi) >> 1; if (tab[m] <= L) lo = m; else hi = m; } const fr = tab[hi] > tab[lo] ? (L - tab[lo]) / (tab[hi] - tab[lo]) : 0; return rawLoop((lo + fr) / 240); }; // 依路徑長度走，速度才平均
   const bz = box ? bzLoop : q => { const m = 1 - q; return [m * m * m * p0[0] + 3 * m * m * q * p1[0] + 3 * m * q * q * p2[0] + q * q * q * p3[0], m * m * m * p0[1] + 3 * m * m * q * p1[1] + 3 * m * q * q * p2[1] + q * q * q * p3[1]]; };
   const e = ease(u), q = bz(e), q2 = bz(Math.min(1, e + .02));
   let ang = Math.atan2(q2[1] - q[1], q2[0] - q[0]); if (u > .82) ang = lerp(Math.abs(q2[0] - q[0]) + Math.abs(q2[1] - q[1]) < .01 ? .4 : ang, -.14, ease((u - .82) / .18));
@@ -190,7 +194,7 @@ export function drawLanding(ctx, P, lt, t0, dur, ex, ey, sc, box) {
   drawPlane(ctx, q[0], q[1], sc, ang, P, 3);
 }
 
-// v0.115.9 旅行地圖：給「做成短片」用。整張地圖不動，小飛機沿著路線飛，飛到的地點依序亮起來
+// v0.115.10 旅行地圖：給「做成短片」用。整張地圖不動，小飛機沿著路線飛，飛到的地點依序亮起來
 export async function makeTripMap(data, opt = {}) {
   const P = palette(), cs = data.cs;
   if (cs.filter(c => c.lat != null).length < 2) return null;
@@ -379,7 +383,7 @@ export async function makeVideo(data, opt, ui) {
         ctx.lineWidth = 1.3; ctx.strokeStyle = col; ctx.globalAlpha = .55; ctx.stroke(); ctx.globalAlpha = 1;
       }
     });
-    if (Array.isArray(cur)) drawPlane(ctx, cur[0], cur[1], .17, curAng, P, 3.6); // v0.115.9 飛行中的標記改成小飛機，機頭朝著前進方向
+    if (Array.isArray(cur)) drawPlane(ctx, cur[0], cur[1], .17, curAng, P, 3.6); // v0.115.10 飛行中的標記改成小飛機，機頭朝著前進方向
     ctx.restore();
   }
   const stopXY = i => L.xy[i];
@@ -480,7 +484,7 @@ export async function makeVideo(data, opt, ui) {
       if (ni < s.items.length && lt > ts) { // 這一張換下一張：新的一張邊淡入邊開始動，舊的一張還在動
         const nx = s.items[ni];
         drawItem(cur, lt - cur.s, 1);
-        if (trk === 'fade') { // v0.115.9 淡入＝方塊一格一格閃出來（和成長短片同一個效果）
+        if (trk === 'fade') { // v0.115.10 淡入＝方塊一格一格閃出來（和成長短片同一個效果）
           const pr = ez((lt - ts) / TD), th = fadeBlocks(ni), BCw = 12, BSz = CW / BCw;
           drawItem(nx, lt - nx.s, pr * .35);
           ctx.save(); ctx.beginPath();
@@ -556,7 +560,7 @@ export async function makeVideo(data, opt, ui) {
     const o = clamp((d - lt) / .7, 0, 1);
     if (o < 1) { ctx.fillStyle = `rgba(27,18,8,${1 - o})`; ctx.fillRect(0, 0, CW, CH); }
   }
-  const landPlane = (lt, t0, dur, ex, ey, sc) => drawLanding(ctx, P, lt, t0, dur, ex, ey, sc); // v0.115.9 片尾：小飛機從左邊飛進來降落（畫法在最上面的 drawLanding）
+  const landPlane = (lt, t0, dur, ex, ey, sc) => drawLanding(ctx, P, lt, t0, dur, ex, ey, sc); // v0.115.10 片尾：小飛機從左邊飛進來降落（畫法在最上面的 drawLanding）
   function drawOutro(lt, d) {
     if (endMode === 'line') { drawLineOutro(lt, d); return; }
     const last = L.xy[L.xy.length - 1], k = ease(clamp(lt / 1.4, 0, 1)), T0 = useMap ? 1.2 : .3;
@@ -649,13 +653,13 @@ export async function makeVideo(data, opt, ui) {
   if (music) { mg.gain.setValueAtTime(MV, t0 + total - 2.2); mg.gain.linearRampToValueAtTime(0.0001, t0 + total); }
 
   let cancelled = false, lastFn = -1;
-  const perf = { gaps: 0, worst: 0, last: 0 }; // v0.115.9 量流暢度：兩次畫面更新之間超過 50 毫秒就算卡一下
+  const perf = { gaps: 0, worst: 0, last: 0 }; // v0.115.10 量流暢度：兩次畫面更新之間超過 50 毫秒就算卡一下
   await new Promise(resolve => {
     const step = () => {
       { const nw = performance.now(); if (perf.last) { const gp = nw - perf.last; if (gp > 50) perf.gaps++; if (gp > perf.worst) perf.worst = gp; } perf.last = nw; }
       if (ui.isCancelled()) { cancelled = true; resolve(); return; }
       const e = ac.currentTime - t0;
-      // v0.115.9 畫面照固定的節奏畫（每一格都畫在剛好的時間點），不要每次螢幕更新都畫：
+      // v0.115.10 畫面照固定的節奏畫（每一格都畫在剛好的時間點），不要每次螢幕更新都畫：
       // 手機螢幕一秒更新 60 次、影片一秒只錄 30 格，兩邊對不齊，動作就會一下快一下慢
       const fn = Math.floor(e * V.fps);
       if (fn !== lastFn) { lastFn = fn; drawFrame(clamp(fn / V.fps, 0, total)); }

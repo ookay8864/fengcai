@@ -525,3 +525,7 @@ Playwright chromium，390×844，`python3 -m http.server` 開資料夾；種資�
 ## v0.115.9
 - pick.js collectPick 帶 `cap`；adult.js 一句話 oninput 防抖後 `store.updateMedia`（用 `x.rid||x.id`），焦點同樣改用 `x.rid||x.id`。
 - video.js `drawLanding(..., box)`：有 box 時走 Catmull-Rom 穿過明信片外圍 6 點；growth.js 傳放大後的明信片框，t0=2.4 dur=2.6。
+
+## v0.115.10
+- growth.js：一句話改成 `capAt(txt,y0)`，拼圖時 a 的字畫在上半張底（hh-190）、b 的字畫在 H-360。
+- video.js `drawLanding(...,box)`：路線改成 `NP` 正規化點（畫面比例）＋終點 (ex,ey)，Catmull-Rom 依弧長取點；growth.js 片尾 t0=2.2 dur=3.6。
